@@ -14,11 +14,10 @@
   limitations under the License.
 */
 
-import { AuthenticationError, ConfigError, UserError } from '@lowdefy/errors';
+import { AuthenticationError, ConfigError } from '@lowdefy/errors';
 import { type } from '@lowdefy/helpers';
 
-const otherBuildMessage =
-  'This page is from an earlier version of the app. Reload the page to continue.';
+import otherBuildError from './otherBuildError.js';
 
 // The error for a request or endpoint id this build has no config for.
 //
@@ -52,14 +51,7 @@ function missingConfigError(
   if (type.isNone(user) && !type.isNone(authEnforcement) && system !== true) {
     return new AuthenticationError(authMessage);
   }
-  const buildId = appMeta?.buildId;
-  if (!type.isNone(callerBuildId) && !type.isNone(buildId) && callerBuildId !== buildId) {
-    const error = new UserError(otherBuildMessage);
-    // The server's error handler answers an error carrying buildId with 409.
-    error.buildId = buildId;
-    return error;
-  }
-  return new ConfigError(message);
+  return otherBuildError({ appMeta }, { callerBuildId }) ?? new ConfigError(message);
 }
 
 export default missingConfigError;

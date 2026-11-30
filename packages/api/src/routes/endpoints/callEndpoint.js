@@ -19,7 +19,9 @@ import { serializer, type } from '@lowdefy/helpers';
 import authorizeApiEndpoint from './authorizeApiEndpoint.js';
 import buildEndpointResult from '../../response/buildEndpointResult.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
-import getEndpointConfig, { endpointMissing } from './getEndpointConfig.js';
+import otherBuildError from '../otherBuildError.js';
+import endpointMissing from './endpointMissing.js';
+import getEndpointConfig from './getEndpointConfig.js';
 import runRoutine from './runRoutine.js';
 import scheduleBackground from './scheduleBackground.js';
 import validatePayload from './validatePayload.js';
@@ -60,12 +62,19 @@ async function callEndpoint(
   // A page's CallAPI names its page, whose config built the payload. A call that
   // names no page is an API client's own, as is an MCP tool call
   // (outsideCaller), so a refusal is that caller's mistake (validatePayload).
+  // A page on an earlier build built its payload for the endpoint as it was
+  // then, so a refusal is neither a config fault nor the user's mistake: it is
+  // answered as from another build, and the tab reloads onto the current one.
   const deserializedPayload = serializer.deserialize(payload ?? {});
-  validatePayload({
-    endpointConfig,
-    payload: deserializedPayload,
-    outsideCaller: outsideCaller || type.isNone(pageId),
-  });
+  try {
+    validatePayload({
+      endpointConfig,
+      payload: deserializedPayload,
+      outsideCaller: outsideCaller || type.isNone(pageId),
+    });
+  } catch (error) {
+    throw otherBuildError(context, { callerBuildId }) ?? error;
+  }
 
   const routineContext = {
     steps: {},

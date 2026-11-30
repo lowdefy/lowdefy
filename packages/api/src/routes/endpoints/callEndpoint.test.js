@@ -564,6 +564,15 @@ describe('a page call from another build', () => {
         routine: { ':return': 'public_data' },
       };
     }
+    if (path === 'api/schema_ep.json') {
+      return {
+        endpointId: 'schema_ep',
+        type: 'Api',
+        auth: { public: true },
+        payloadSchema: { type: 'object', required: ['quantity'] },
+        routine: { ':return': 'ran' },
+      };
+    }
     if (path === 'api/internal_ep.json') {
       return {
         endpointId: 'internal_ep',
@@ -599,6 +608,21 @@ describe('a page call from another build', () => {
       await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
     }
   );
+
+  test('refuses a payload the current payloadSchema rejects as from another build', async () => {
+    const call = callEndpoint(otherBuildContext(), params('schema_ep'));
+    await expect(call).rejects.toThrow(UserError);
+    await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
+  });
+
+  test('runs a payload the current payloadSchema accepts', async () => {
+    const result = await callEndpoint(otherBuildContext(), {
+      ...params('schema_ep'),
+      payload: { quantity: 2 },
+    });
+    expect(result.success).toBe(true);
+    expect(result.response).toBe('ran');
+  });
 
   test.each(['missing_ep', 'internal_ep'])(
     "tells an anonymous human on an auth'd app to authenticate for %s",
