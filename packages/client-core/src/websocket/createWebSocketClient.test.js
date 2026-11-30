@@ -778,6 +778,18 @@ describe('onConnected resubscribed', () => {
     ]);
   });
 
+  test('a first subscribe whose socket closed before its ack is not a resubscribe when acked after the reconnect', () => {
+    const { client, close, open, receive } = createTestClient();
+    const handlers = createHandlers();
+    client.subscribe({ handlers, payload: {}, websocketId: 'chat' });
+    open();
+    close();
+    vi.advanceTimersByTime(0);
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
+    expect(handlers.onConnected.mock.calls).toEqual([[{ resubscribed: false }]]);
+  });
+
   test('a subscribe with a new payload is acked as not a resubscribe', () => {
     const { client, open, receive } = createTestClient();
     const firstHandlers = createHandlers();

@@ -249,9 +249,10 @@ function createWebSocketClient(lowdefy) {
           return;
         }
         clearAckTimer(subscription);
-        // No subscribe() call waits on an ack that answers a reconnect's
-        // resubscribeAll or the server's resend after a source restart. The
-        // page was subscribed before the gap and missed what changed in it.
+        // A resubscribe is an ack that no subscribe() call is still waiting
+        // on: the feed was subscribed before a reconnect or a source restart
+        // and missed what changed in the gap. A first subscribe resent after
+        // a reconnect, its caller still waiting, is the page's own subscribe.
         const resubscribed = !subscription.pending;
         if (subscription.pending) {
           subscription.pending.resolve();
