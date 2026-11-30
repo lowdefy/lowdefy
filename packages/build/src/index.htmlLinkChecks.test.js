@@ -156,12 +156,17 @@ api:
 `,
     },
   });
-  // Both endpoints hold the routine's node, so its link is one warning at the
+  // Each endpoint holds its own copy of the routine, so each warns, at the
   // routine's line.
   expect(warnings).toEqual([
     {
       message:
         'data-page-id="contact-detail" in endpoint "workflows/step-one" links to a page that does not exist. Did you mean "contact-details"?',
+      source: expect.stringMatching(/config\/routine\.yaml:9$/),
+    },
+    {
+      message:
+        'data-page-id="contact-detail" in endpoint "workflows/step-two" links to a page that does not exist. Did you mean "contact-details"?',
       source: expect.stringMatching(/config\/routine\.yaml:9$/),
     },
   ]);
@@ -266,4 +271,52 @@ api:
   expect(mod.map((warning) => warning.message)).toEqual([
     'data-page-id="contact-detail" in endpoint "workflows/step-two" links to a page that does not exist. Did you mean "contact-details"?',
   ]);
+});
+
+test('two missing links in one string each warn', async () => {
+  const warnings = await runFixture({
+    name: 'two-links',
+    files: {
+      'lowdefy.yaml': `lowdefy: local
+pages:
+  - id: home
+    type: Box
+    blocks:
+      - id: note
+        type: Html
+        properties:
+          html: <a data-page-id="missing-one">A</a> <a data-page-id="missing-two">B</a>
+`,
+    },
+  });
+  expect(warnings.map((warning) => warning.message)).toEqual([
+    'data-page-id="missing-one" in page "home" links to a page that does not exist.',
+    'data-page-id="missing-two" in page "home" links to a page that does not exist.',
+  ]);
+});
+
+test('a link whose tag _string.concat puts together at runtime builds', async () => {
+  const warnings = await runFixture({
+    name: 'concat',
+    files: {
+      'lowdefy.yaml': `lowdefy: local
+pages:
+  - id: ticket
+    type: Box
+    path: tickets/{ticket_id}
+  - id: home
+    type: Box
+    blocks:
+      - id: link
+        type: Html
+        properties:
+          html:
+            _string.concat:
+              - <a data-page-id="ticket" data-path-params='{"ticket_id":"
+              - _state: id
+              - '"}''>Ticket</a>'
+`,
+    },
+  });
+  expect(warnings).toEqual([]);
 });

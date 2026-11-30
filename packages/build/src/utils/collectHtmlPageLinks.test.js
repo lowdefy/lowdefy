@@ -105,3 +105,23 @@ test('collectHtmlPageLinks pairs each data-page-id with the data-path-params of 
     { pageId: 'home', pathParams: undefined, pathParamsDynamic: false },
   ]);
 });
+
+test('collectHtmlPageLinks marks data-path-params cut off by the end of the string as dynamic', () => {
+  expect(
+    collectHtmlPageLinks({
+      text: `<a data-page-id="ticket" data-path-params='{"ticket_id":"`,
+    })
+  ).toEqual([{ pageId: 'ticket', pathParams: undefined, pathParamsDynamic: true }]);
+  expect(collectHtmlPageLinks({ text: '<a data-page-id="ticket" data-path-params="' })).toEqual([
+    { pageId: 'ticket', pathParams: undefined, pathParamsDynamic: true },
+  ]);
+});
+
+test('collectHtmlPageLinks marks a link in an element another string ends or starts as dynamic', () => {
+  expect(collectHtmlPageLinks({ text: '<a data-page-id="ticket"' })).toEqual([
+    { pageId: 'ticket', pathParams: undefined, pathParamsDynamic: true },
+  ]);
+  expect(collectHtmlPageLinks({ text: ' data-page-id="ticket">Ticket</a>' })).toEqual([
+    { pageId: 'ticket', pathParams: undefined, pathParamsDynamic: true },
+  ]);
+});
