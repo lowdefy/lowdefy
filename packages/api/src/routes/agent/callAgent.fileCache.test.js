@@ -51,6 +51,18 @@ const agentConfig = {
   },
 };
 
+const subAgentConfig = {
+  agentId: 'researcher',
+  auth: { public: true },
+  id: 'agent:researcher',
+  type: 'ClaudeAgent',
+  connectionId: 'anthropic',
+  properties: {
+    model: 'test-model',
+    instructions: { '_string.concat': ['Research for ', { _user: 'name' }, '.'] },
+  },
+};
+
 const anthropicConnectionConfig = {
   connectionId: 'anthropic',
   id: 'connection:anthropic',
@@ -77,6 +89,10 @@ beforeAll(async () => {
   await fs.writeFile(
     path.join(buildDirectory, 'agents/assistant.json'),
     JSON.stringify(agentConfig)
+  );
+  await fs.writeFile(
+    path.join(buildDirectory, 'agents/researcher.json'),
+    JSON.stringify(subAgentConfig)
   );
   await fs.writeFile(
     path.join(buildDirectory, 'connections/anthropic.json'),
@@ -118,7 +134,8 @@ function createServer() {
     });
     context.agents = { ClaudeAgent: { resolver, schema: {} } };
     await callAgent(context, { agentId: 'assistant', pageId: 'home', messages: [], sharedState });
-    return resolver.mock.lastCall[0].properties.agent;
+    const [{ properties, context: resolverContext }] = resolver.mock.lastCall;
+    return { ...properties.agent, prepareSubAgent: resolverContext.prepareSubAgent };
   }
 
   return { chat, readConfigFile };
@@ -163,4 +180,17 @@ test('callAgent leaves the cached agent config as the build wrote it', async () 
   });
 
   expect(await readConfigFile('agents/assistant.json')).toEqual(agentConfig);
+});
+
+test('callAgent evaluates sub-agent properties for each caller when chats share the config file cache', async () => {
+  const { chat, readConfigFile } = createServer();
+
+  const first = await chat({ user: { sub: 'user-a', name: 'Alex' }, sharedState: {} });
+  const firstSubAgent = await first.prepareSubAgent({ agentId: 'researcher' });
+  const second = await chat({ user: { sub: 'user-b', name: 'Blake' }, sharedState: {} });
+  const secondSubAgent = await second.prepareSubAgent({ agentId: 'researcher' });
+
+  expect(firstSubAgent.agentConfig.properties.instructions).toBe('Research for Alex.');
+  expect(secondSubAgent.agentConfig.properties.instructions).toBe('Research for Blake.');
+  expect(await readConfigFile('agents/researcher.json')).toEqual(subAgentConfig);
 });

@@ -15,31 +15,12 @@
 */
 
 import { handleAgentChat } from '@lowdefy/ai-utils';
+import prepareProperties from './prepareProperties.js';
 import schema from './schema.js';
 
 async function resolver({ connection, properties, context }) {
-  const props = properties.agent.properties;
-  const google = {};
-  if (props.thinkingConfig) google.thinkingConfig = props.thinkingConfig;
-  if (props.safetySettings) google.safetySettings = props.safetySettings;
-
-  if (Object.keys(google).length === 0) {
-    return handleAgentChat({ connection, properties, context });
-  }
-  // A new agent object, so the provider options never land on a config another request reads.
-  const providerOptions = {
-    ...props.providerOptions,
-    google: { ...props.providerOptions?.google, ...google },
-  };
-  return handleAgentChat({
-    connection,
-    properties: {
-      ...properties,
-      agent: { ...properties.agent, properties: { ...props, providerOptions } },
-    },
-    context,
-  });
+  return handleAgentChat({ connection, properties, context });
 }
 
-const GeminiAgent = { schema, resolver };
+const GeminiAgent = { schema, resolver, prepareProperties };
 export default GeminiAgent;

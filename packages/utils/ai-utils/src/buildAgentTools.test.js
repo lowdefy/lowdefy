@@ -90,31 +90,34 @@ test('buildAgentTools creates sub-agent tools from agent.agents references', asy
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue(mockSubConnection),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi
+      .fn()
+      .mockResolvedValue({ agentConfig: subAgentConfig, connection: mockSubConnection }),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
 
-  expect(context.getAgentConfig).toHaveBeenCalledWith({ agentId: 'researcher' });
-  expect(context.getConnectionForAgent).toHaveBeenCalledWith({ agentConfig: subAgentConfig });
+  expect(context.prepareSubAgent).toHaveBeenCalledWith({ agentId: 'researcher' });
+  expect(mockSubConnection.provider).toHaveBeenCalledWith('claude-haiku-4-5-20251001');
   expect(tools.researcher).toBeDefined();
   expect(tools.researcher.description).toBe('Delegate task to the researcher agent');
 });
 
-test('buildAgentTools leaves the sub-agent config getAgentConfig returns unchanged', async () => {
+test('buildAgentTools builds the sub-agent from the properties prepareSubAgent evaluated', async () => {
   const { default: buildAgentTools } = await import('./buildAgentTools.js');
 
-  // getAgentConfig returns the one cached config object every request on the server shares.
+  // prepareSubAgent returns the sub-agent with its properties already evaluated for the caller.
   const subAgentConfig = {
     agentId: 'researcher',
     connectionId: 'anthropic',
     tools: [],
-    mcp: [{ connectionId: 'docs-mcp' }],
-    properties: { model: 'test', maxSteps: 5 },
+    mcp: [],
+    properties: {
+      model: 'test',
+      instructions: 'You research for Alex.',
+      providerOptions: { anthropic: { effort: 'high' } },
+    },
   };
-  const original = structuredClone(subAgentConfig);
 
   const agent = { tools: [], mcp: [], agents: [{ agentId: 'researcher' }] };
 
@@ -123,17 +126,82 @@ test('buildAgentTools leaves the sub-agent config getAgentConfig returns unchang
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi
-      .fn()
-      .mockResolvedValue({ provider: vi.fn().mockReturnValue('sub-model') }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue('sub-model') },
+    }),
   };
 
   await buildAgentTools({ agent, context });
 
-  expect(context.resolveMcpSources).toHaveBeenCalledWith({ agentConfig: subAgentConfig });
-  expect(subAgentConfig).toEqual(original);
+  expect(lastAgentConfig.instructions).toBe('You research for Alex.');
+  expect(lastAgentConfig.providerOptions).toEqual({ anthropic: { effort: 'high' } });
+});
+
+test('buildAgentTools returns sub-agent MCP clients with its own so the run closes them', async () => {
+  const { default: buildAgentTools } = await import('./buildAgentTools.js');
+
+  const parentClient = { tools: vi.fn().mockResolvedValue({}), close: vi.fn() };
+  const subClient = { tools: vi.fn().mockResolvedValue({}), close: vi.fn() };
+  mockCreateMCPClient.mockResolvedValueOnce(parentClient).mockResolvedValueOnce(subClient);
+
+  const subAgentConfig = {
+    agentId: 'researcher',
+    tools: [],
+    mcp: [{ transport: 'http', url: 'https://sub.example.com' }],
+    properties: { model: 'test' },
+  };
+  const agent = {
+    tools: [],
+    mcp: [{ transport: 'http', url: 'https://parent.example.com' }],
+    agents: [{ agentId: 'researcher' }],
+  };
+  const context = {
+    logger: testLogger,
+    getEndpointConfig: vi.fn(),
+    callEndpoint: vi.fn(),
+    evaluateOperators: vi.fn((x) => x),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue('sub-model') },
+    }),
+  };
+
+  const { mcpClients } = await buildAgentTools({ agent, context });
+
+  expect(mcpClients.map(({ client }) => client)).toEqual([parentClient, subClient]);
+});
+
+test('buildAgentTools keeps sub-agent MCP clients open across sub-agent calls', async () => {
+  const { default: buildAgentTools } = await import('./buildAgentTools.js');
+
+  const subClient = { tools: vi.fn().mockResolvedValue({}), close: vi.fn() };
+  mockCreateMCPClient.mockResolvedValueOnce(subClient);
+
+  const subAgentConfig = {
+    agentId: 'researcher',
+    tools: [],
+    mcp: [{ transport: 'http', url: 'https://sub.example.com' }],
+    properties: { model: 'test' },
+  };
+  const agent = { tools: [], mcp: [], agents: [{ agentId: 'researcher' }] };
+  const context = {
+    logger: testLogger,
+    getEndpointConfig: vi.fn(),
+    callEndpoint: vi.fn(),
+    evaluateOperators: vi.fn((x) => x),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue('sub-model') },
+    }),
+  };
+
+  const { tools } = await buildAgentTools({ agent, context });
+  await tools.researcher.execute({ task: 'First' }, { abortSignal: null });
+  await tools.researcher.execute({ task: 'Second' }, { abortSignal: null });
+
+  expect(mockGenerate).toHaveBeenCalledTimes(2);
+  expect(subClient.close).not.toHaveBeenCalled();
 });
 
 test('buildAgentTools sub-agent tool uses custom description when provided', async () => {
@@ -158,9 +226,10 @@ test('buildAgentTools sub-agent tool uses custom description when provided', asy
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn().mockReturnValue({}) }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue({}) },
+    }),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
@@ -190,9 +259,10 @@ test('buildAgentTools sub-agent tool execute calls generate and returns text', a
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn().mockReturnValue({}) }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue({}) },
+    }),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
@@ -234,9 +304,10 @@ test('buildAgentTools sub-agent tool uses custom inputSchema', async () => {
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn().mockReturnValue({}) }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue({}) },
+    }),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
@@ -267,9 +338,10 @@ test('buildAgentTools throws when sub-agent nesting exceeds max depth', async ()
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn().mockReturnValue({}) }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue({}) },
+    }),
   };
 
   await expect(buildAgentTools({ agent, context, depth: 5 })).rejects.toThrow(
@@ -299,9 +371,10 @@ test('buildAgentTools sub-agent tool has toModelOutput that returns text type', 
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn().mockReturnValue({}) }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue({}) },
+    }),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
@@ -431,11 +504,10 @@ test('buildAgentTools keys sub-agent tools by name', async () => {
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi
-      .fn()
-      .mockResolvedValue({ provider: vi.fn().mockReturnValue('sub-model') }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi.fn().mockResolvedValue({
+      agentConfig: subAgentConfig,
+      connection: { provider: vi.fn().mockReturnValue('sub-model') },
+    }),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
@@ -469,9 +541,7 @@ test('buildAgentTools throws ConfigError when sub-agent id collides with reserve
   };
   const context = {
     logger: testLogger,
-    getAgentConfig: vi.fn(),
-    getConnectionForAgent: vi.fn(),
-    resolveMcpSources: vi.fn(),
+    prepareSubAgent: vi.fn(),
   };
 
   await expect(buildAgentTools({ agent, context })).rejects.toThrow(/reserved platform tool name/i);
@@ -764,9 +834,9 @@ test('buildAgentTools propagates autoApprove into recursive sub-agent tool build
       payloadSchema: { type: 'object' },
     }),
     callEndpoint: vi.fn(),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn() }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi
+      .fn()
+      .mockResolvedValue({ agentConfig: subAgentConfig, connection: { provider: vi.fn() } }),
   };
 
   await buildAgentTools({ agent, context, autoApprove: true });
@@ -791,7 +861,6 @@ test('buildAgentTools throws a LowdefyInternalError for an endpoint tool named w
     }),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
   };
 
   await expect(buildAgentTools({ agent, context })).rejects.toThrow(
@@ -820,15 +889,15 @@ test('buildAgentTools throws a LowdefyInternalError for a sub-agent tool named w
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    getAgentConfig: vi.fn().mockResolvedValue(subAgentConfig),
-    getConnectionForAgent: vi.fn().mockResolvedValue({ provider: vi.fn() }),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
+    prepareSubAgent: vi
+      .fn()
+      .mockResolvedValue({ agentConfig: subAgentConfig, connection: { provider: vi.fn() } }),
   };
 
   await expect(buildAgentTools({ agent, context })).rejects.toThrow(
     'Sub-agent tool "constructor" uses a reserved key name.'
   );
-  expect(context.getAgentConfig).not.toHaveBeenCalledWith({ agentId: 'constructor' });
+  expect(context.prepareSubAgent).not.toHaveBeenCalledWith({ agentId: 'constructor' });
 });
 
 test('buildAgentTools warns and skips an MCP tool whose name is a reserved key', async () => {
@@ -848,7 +917,6 @@ test('buildAgentTools warns and skips an MCP tool whose name is a reserved key',
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
   };
 
   const { tools } = await buildAgentTools({ agent, context });
@@ -875,7 +943,6 @@ test('buildAgentTools registers an MCP tool named after an inherited Object prot
     getEndpointConfig: vi.fn(),
     callEndpoint: vi.fn(),
     evaluateOperators: vi.fn((x) => x),
-    resolveMcpSources: vi.fn().mockResolvedValue([]),
   };
 
   const { tools } = await buildAgentTools({ agent, context });

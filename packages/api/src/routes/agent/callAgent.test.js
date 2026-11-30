@@ -777,7 +777,7 @@ test('callAgent passes null userId when no user session', async () => {
   expect(resolverContext.agentContext.userId).toBeNull();
 });
 
-test('callAgent passes getAgentConfig in resolver context', async () => {
+test('callAgent resolverContext.prepareSubAgent loads a sub-agent with its own connection', async () => {
   const mockResolver = vi.fn().mockResolvedValue({ response: {} });
   const mockCreate = vi.fn().mockReturnValue({ provider: 'mock-provider' });
 
@@ -826,59 +826,13 @@ test('callAgent passes getAgentConfig in resolver context', async () => {
   await callAgent(context, { agentId: 'my-agent', pageId: 'page1', messages: [] });
 
   const resolverContext = mockResolver.mock.calls[0][0].context;
-  expect(resolverContext.getAgentConfig).toBeDefined();
-
-  const loadedConfig = await resolverContext.getAgentConfig({ agentId: 'sub-agent' });
-  expect(loadedConfig.agentId).toBe('sub-agent');
-});
-
-test('callAgent passes getConnectionForAgent in resolver context', async () => {
-  const mockResolver = vi.fn().mockResolvedValue({ response: {} });
-  const mockCreate = vi.fn().mockReturnValue({ provider: 'mock-provider' });
-
-  const agentConfig = {
-    auth: { public: true },
-    agentId: 'my-agent',
-    id: 'agent:my-agent',
-    type: 'ClaudeAgent',
-    connectionId: 'my-anthropic',
-    tools: [],
-    properties: { model: 'claude-3-5-sonnet' },
-  };
-  const connectionConfig = {
-    connectionId: 'my-anthropic',
-    id: 'connection:my-anthropic',
-    type: 'Anthropic',
-    properties: { apiKey: 'sk-test' },
-  };
-
-  const readConfigFile = vi.fn((path) => {
-    if (path === 'agents/my-agent.json') return agentConfig;
-    if (path === 'connections/my-anthropic.json') return connectionConfig;
-    return null;
+  const { agentConfig: subAgent, connection } = await resolverContext.prepareSubAgent({
+    agentId: 'sub-agent',
   });
-
-  const context = testContext({
-    logger,
-    readConfigFile,
-    connections: {
-      Anthropic: { create: mockCreate, requests: {} },
-    },
-    user: { id: 'user_1' },
-  });
-  context.agents = { ClaudeAgent: { resolver: mockResolver, schema: {} } };
-
-  await callAgent(context, { agentId: 'my-agent', pageId: 'page1', messages: [] });
-
-  const resolverContext = mockResolver.mock.calls[0][0].context;
-  expect(resolverContext.getConnectionForAgent).toBeDefined();
-
-  const connInstance = await resolverContext.getConnectionForAgent({
-    agentConfig: { connectionId: 'my-anthropic', agentId: 'sub-agent', '~k': 'agents.1' },
-  });
-  expect(connInstance).toBeDefined();
-  // mockCreate is called once for the parent agent, then again for getConnectionForAgent
-  expect(mockCreate.mock.calls.length).toBeGreaterThanOrEqual(2);
+  expect(subAgent).toEqual({ ...subAgentConfig, mcp: [] });
+  expect(connection).toEqual({ provider: 'mock-provider' });
+  // Once for the agent the chat runs, once for the sub-agent.
+  expect(mockCreate).toHaveBeenCalledTimes(2);
 });
 
 test('callAgent evaluates operators in agent properties before passing to resolver', async () => {
@@ -986,57 +940,6 @@ test('callAgent provides agentContext as payload for operator evaluation', async
   expect(resolvedAgent.properties.instructions).toBe('principle-view');
 });
 
-test('callAgent passes resolveMcpSources in resolver context', async () => {
-  const mockResolver = vi.fn().mockResolvedValue({ response: {} });
-  const mockCreate = vi.fn().mockReturnValue({ provider: 'mock-provider' });
-  const mockMcpCreate = vi.fn().mockReturnValue({ url: 'http://mcp.test', transport: 'http' });
-
-  const agentConfig = {
-    auth: { public: true },
-    agentId: 'my-agent',
-    id: 'agent:my-agent',
-    type: 'ClaudeAgent',
-    connectionId: 'my-anthropic',
-    tools: [],
-    properties: { model: 'claude-3-5-sonnet' },
-  };
-  const connectionConfig = {
-    connectionId: 'my-anthropic',
-    id: 'connection:my-anthropic',
-    type: 'Anthropic',
-    properties: { apiKey: 'sk-test' },
-  };
-  const mcpConnectionConfig = {
-    connectionId: 'my-mcp',
-    id: 'connection:my-mcp',
-    type: 'McpServer',
-    properties: { url: 'http://mcp.test' },
-  };
-
-  const readConfigFile = vi.fn((path) => {
-    if (path === 'agents/my-agent.json') return agentConfig;
-    if (path === 'connections/my-anthropic.json') return connectionConfig;
-    if (path === 'connections/my-mcp.json') return mcpConnectionConfig;
-    return null;
-  });
-
-  const context = testContext({
-    logger,
-    readConfigFile,
-    connections: {
-      Anthropic: { create: mockCreate, requests: {} },
-      McpServer: { create: mockMcpCreate, requests: {} },
-    },
-    user: { id: 'user_1' },
-  });
-  context.agents = { ClaudeAgent: { resolver: mockResolver, schema: {} } };
-
-  await callAgent(context, { agentId: 'my-agent', pageId: 'page1', messages: [] });
-
-  const resolverContext = mockResolver.mock.calls[0][0].context;
-  expect(resolverContext.resolveMcpSources).toBeDefined();
-});
-
 test('callAgent rejects a protected agent when there is no session', async () => {
   const mockResolver = vi.fn();
   const agentConfig = {
@@ -1091,7 +994,7 @@ test('callAgent runs a protected agent when a session exists', async () => {
   expect(mockResolver).toHaveBeenCalled();
 });
 
-test('callAgent resolverContext.getAgentConfig authorizes sub-agents against the session', async () => {
+test('callAgent resolverContext.prepareSubAgent authorizes sub-agents against the session', async () => {
   const mockStream = { toUIMessageStreamResponse: vi.fn() };
   const mockResolver = vi.fn().mockResolvedValue({ response: mockStream });
   const mockCreate = vi.fn().mockReturnValue({ provider: 'mock-provider' });
@@ -1135,12 +1038,13 @@ test('callAgent resolverContext.getAgentConfig authorizes sub-agents against the
   await callAgent(context, { agentId: 'parent-agent', pageId: 'page1', messages: [] });
   const resolverContext = mockResolver.mock.calls[0][0].context;
 
-  await expect(resolverContext.getAgentConfig({ agentId: 'protected-sub' })).rejects.toThrow(
+  await expect(resolverContext.prepareSubAgent({ agentId: 'protected-sub' })).rejects.toThrow(
     'Authentication required for agent "protected-sub".'
   );
-  await expect(resolverContext.getAgentConfig({ agentId: 'parent-agent' })).resolves.toEqual(
-    agentConfig
-  );
+  const { agentConfig: subAgent } = await resolverContext.prepareSubAgent({
+    agentId: 'parent-agent',
+  });
+  expect(subAgent).toEqual({ ...agentConfig, mcp: [] });
 });
 
 describe('redact', () => {

@@ -20,24 +20,23 @@ import buildEndpointResult from '../../response/buildEndpointResult.js';
 import createWireProjection from '../../response/createWireProjection.js';
 import getEndpointConfig from '../endpoints/getEndpointConfig.js';
 import invokeEndpoint from '../endpoints/invokeEndpoint.js';
-import authorizeAgent from './authorizeAgent.js';
-import getAgentConfig from './getAgentConfig.js';
-import getAgentResolver from './getAgentResolver.js';
-import getConnectionConfig from '../connections/getConnectionConfig.js';
-import getConnection from '../connections/getConnection.js';
+import loadAgent from './loadAgent.js';
 
 // Shared agent invocation construction for the streaming chat route (callAgent)
-// and the headless CallAgent routine step (handleAgentCall): loads the agent
-// config, evaluates operators, creates the provider connection, and builds the
-// resolver context. mode ('chat' | 'generate') selects the resolver's execution
-// path; endpointDepth threads the endpoint call depth cap through agent tool
-// and hook endpoint calls; files are the chat's attached files `_agent: files` reads.
+// and the headless CallAgent routine step (handleAgentCall): loads the agent for
+// this caller (see loadAgent) and builds the resolver context. mode ('chat' |
+// 'generate') selects the resolver's execution path; endpointDepth threads the
+// endpoint call depth cap through agent tool and hook endpoint calls; files are
+// the chat's attached files `_agent: files` reads.
 async function prepareAgent(
   context,
   { agentId, agentContext, endpointDepth = 0, files, mode = 'chat' }
 ) {
-  const agentConfig = await getAgentConfig(context, { agentId });
-  authorizeAgent(context, { agentConfig });
+  const {
+    agentConfig,
+    agentType,
+    connection: connectionInstance,
+  } = await loadAgent(context, { agentId, agentContext });
 
   // What `_agent` reads in the tool and hook endpoints this agent calls. Built here from the
   // agent being run, its conversation and the files of the chat request, so no tool input can
@@ -50,41 +49,6 @@ async function prepareAgent(
     files,
     sharedState: agentContext.sharedState ?? null,
   };
-
-  // Evaluate operators in agent properties (e.g. _user, _secret, _payload). The result is kept
-  // apart from agentConfig: readConfigFile hands every request on this server process the same
-  // cached object, so a value written onto it would be what the next caller's chat reads.
-  const properties = context.evaluateOperators({
-    input: agentConfig.properties ?? {},
-    location: agentConfig.agentId,
-    payload: agentContext,
-    state: {},
-    steps: {},
-  });
-
-  // Load connection config from build artifacts using agent's connectionId
-  const connectionConfig = await getConnectionConfig(context, {
-    connectionId: agentConfig.connectionId,
-    configKey: agentConfig['~k'],
-  });
-
-  // Get connection plugin from registry
-  const connection = getConnection(context, { connectionConfig });
-
-  // Evaluate operators in connection properties
-  const connectionProperties = context.evaluateOperators({
-    input: connectionConfig.properties || {},
-    location: connectionConfig.connectionId,
-    payload: {},
-    state: {},
-    steps: {},
-  });
-
-  // Create connection instance (e.g., Anthropic provider)
-  const connectionInstance = connection.create({ connection: connectionProperties });
-
-  // Get agent type from plugin registry
-  const agentType = getAgentResolver(context, { agentConfig });
 
   // Build resolver context with callEndpoint that allows InternalApi endpoints
   const resolverContext = {
@@ -124,64 +88,18 @@ async function prepareAgent(
     getEndpointConfig: async ({ endpointId }) => {
       return getEndpointConfig(context, { endpointId });
     },
-    getAgentConfig: async ({ agentId: subAgentId }) => {
-      const subAgentConfig = await getAgentConfig(context, { agentId: subAgentId });
-      authorizeAgent(context, { agentConfig: subAgentConfig });
-      return subAgentConfig;
-    },
-    getConnectionForAgent: async ({ agentConfig: subAgentConfig }) => {
-      const subConnectionConfig = await getConnectionConfig(context, {
-        connectionId: subAgentConfig.connectionId,
-        configKey: subAgentConfig['~k'],
+    // A sub-agent is loaded the same way as the agent it serves, for the same caller, so its
+    // properties read the same _user and _payload.
+    prepareSubAgent: async ({ agentId: subAgentId }) => {
+      const { agentConfig: subAgentConfig, connection } = await loadAgent(context, {
+        agentId: subAgentId,
+        agentContext,
       });
-      const subConnection = getConnection(context, { connectionConfig: subConnectionConfig });
-      const subConnectionProperties = context.evaluateOperators({
-        input: subConnectionConfig.properties || {},
-        location: subConnectionConfig.connectionId,
-        payload: {},
-        state: {},
-        steps: {},
-      });
-      return subConnection.create({ connection: subConnectionProperties });
-    },
-    resolveMcpSources: async ({ agentConfig: subAgentConfig }) => {
-      const resolvedMcp = [];
-      for (const mcpSource of subAgentConfig.mcp ?? []) {
-        if (!type.isNone(mcpSource.connectionId)) {
-          const mcpConnConfig = await getConnectionConfig(context, {
-            connectionId: mcpSource.connectionId,
-            configKey: subAgentConfig['~k'],
-          });
-          const mcpConnection = getConnection(context, { connectionConfig: mcpConnConfig });
-          const mcpConnProps = context.evaluateOperators({
-            input: mcpConnConfig.properties || {},
-            location: mcpConnConfig.connectionId,
-            payload: {},
-            state: {},
-            steps: {},
-          });
-          const mcpConfig = mcpConnection.create({ connection: mcpConnProps });
-          const { connectionId: _, ...overrides } = mcpSource;
-          resolvedMcp.push({ ...mcpConfig, ...overrides });
-        } else {
-          resolvedMcp.push(mcpSource);
-        }
-      }
-      return resolvedMcp;
+      return { agentConfig: subAgentConfig, connection };
     },
   };
 
-  // Resolve MCP connection references to inline config.
-  // Agent-level overrides (like confirm) may still contain operators —
-  // handleAgentChat evaluates those via its existing evaluateOperators call.
-  const mcp = await resolverContext.resolveMcpSources({ agentConfig });
-
-  return {
-    agentConfig: { ...agentConfig, properties, mcp },
-    connectionInstance,
-    agentType,
-    resolverContext,
-  };
+  return { agentConfig, connectionInstance, agentType, resolverContext };
 }
 
 export default prepareAgent;

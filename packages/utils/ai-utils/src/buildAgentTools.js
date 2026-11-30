@@ -202,14 +202,10 @@ async function buildAgentTools({ agent, context, depth = 0, autoApprove = false 
         `Sub-agent tool "${subAgentToolName}" uses a reserved key name.`
       );
     }
-    // getAgentConfig returns the config object every request on the server process shares, so
-    // the resolved MCP sources go on a new object rather than onto it.
-    const subAgentFileConfig = await context.getAgentConfig({ agentId: subAgentRef.agentId });
-    const subConnection = await context.getConnectionForAgent({ agentConfig: subAgentFileConfig });
-    const subAgentConfig = {
-      ...subAgentFileConfig,
-      mcp: await context.resolveMcpSources({ agentConfig: subAgentFileConfig }),
-    };
+    // The sub-agent's properties are evaluated for this caller and its MCP sources resolved,
+    // the same way as the agent the chat runs.
+    const { agentConfig: subAgentConfig, connection: subConnection } =
+      await context.prepareSubAgent({ agentId: subAgentRef.agentId });
 
     // Recursively build sub-agent's tools
     const {
@@ -222,6 +218,9 @@ async function buildAgentTools({ agent, context, depth = 0, autoApprove = false 
       depth: depth + 1,
       autoApprove,
     });
+    // The model can delegate to a sub-agent any number of times in one run, or never, so its
+    // MCP clients stay open for the whole run and close with this agent's own.
+    mcpClients.push(...subMcpClients);
 
     const subModel = subConnection.provider(subAgentConfig.properties.model);
 
@@ -257,10 +256,6 @@ async function buildAgentTools({ agent, context, depth = 0, autoApprove = false 
         execute: async (input, { abortSignal }) => {
           const prompt = input.task ?? JSON.stringify(input);
           const result = await subAgent.generate({ prompt, abortSignal });
-
-          // Cleanup sub-agent's MCP clients
-          await Promise.all(subMcpClients.map(({ client }) => client.close().catch(() => {})));
-
           return { _subAgent: true, agentId: subAgentRef.agentId, text: result.text };
         },
         toModelOutput: ({ output }) => ({
