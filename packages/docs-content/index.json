@@ -3183,7 +3183,7 @@
         "version.yaml",
         "websockets/subscriptions.yaml"
       ],
-      "hash": "5ac50cfa0c54160632bf1de3b2a8ca95adb32232ca5252431e0d1fe15b273870"
+      "hash": "1c0057c38a2e1cda0789ad96345818d422549e88787707a89fc5dff64c25b0a5"
     },
     "websockets/websocket-publish": {
       "files": [
