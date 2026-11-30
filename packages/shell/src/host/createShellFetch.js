@@ -21,13 +21,15 @@ const BUILD_HEADER = 'x-lowdefy-build';
  *
  * - A page request carries the build of the root the shell holds (the core stamps the build it was
  *   created with; the shell keeps it current without rebuilding the core).
- * - The server refuses a page request from another build with a 409. The shell then syncs: it
- *   refetches the root and the changed pages. When the request's own page did not change with the
- *   build, its payload is still the shape the new build expects, so the request is retried once,
- *   stamped with the new build. When the page changed, the 409 goes to the core, which hands it to
+ * - The server runs a page request from another build, and refuses one with a 409 only when the
+ *   current build no longer has that request. The shell then syncs: it refetches the root and the
+ *   changed pages. When the request's own page did not change with the build, its payload is
+ *   still the shape the new build expects, so the request is retried once, stamped with the new
+ *   build. When the page changed, the 409 goes to the core, which hands it to
  *   onBuildChanged: the screen is rebuilt on the new page and runs its requests again.
  * - A request sent with `keepBuild: true` (the offline queue's, stamped with the build it was
- *   queued under) keeps its stamp, so a request from an older build gets the 409 and its check.
+ *   queued under) keeps its stamp, so a request from an older build that the current build lacks
+ *   gets the 409 and its check.
  *
  * @param {Object} params
  * @param {Function} params.fetch The Fetch API, sending the shell header (withShellHeader).

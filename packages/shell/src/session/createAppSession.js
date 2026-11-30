@@ -253,9 +253,9 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     return fetchPage({ apiBase, fetchWithAuth, path });
   }
 
-  // The core's onBuildChanged: a page request was refused for another build and could not be
-  // retried (its page changed with the build). Like the web's reload: sync, then rebuild every
-  // screen on the current route.
+  // The core's onBuildChanged: a page request was refused for another build (the current build
+  // no longer has it) and could not be retried (its page changed with the build). Like the web's
+  // reload: sync, then rebuild every screen on the current route.
   async function handleBuildChanged() {
     await sync();
     setState(newGeneration(state.buildId));
