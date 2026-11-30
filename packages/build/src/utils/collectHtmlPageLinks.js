@@ -16,15 +16,14 @@
 
 import { type } from '@lowdefy/helpers';
 
-// data-page-id attribute values inside HTML strings or JS sources: any case,
-// optional whitespace around =, quoted or unquoted. In JSON text a double quote
-// inside a string is escaped (data-page-id=\"home\"). The value must end at a
+// data-page-id attribute values inside an HTML string or JS source: any case,
+// optional whitespace around =, quoted or unquoted. The value must end at a
 // quote, whitespace or >, so a templated value ("tasks-{{ id }}") is skipped.
-const dataPageIdRegex = /data-page-id\s*=\s*(?:\\?["'])?([A-Za-z0-9\-_/:]+)(?=\\?["']|[\s>]|$)/gi;
+const dataPageIdRegex = /data-page-id\s*=\s*["']?([A-Za-z0-9\-_/:]+)(?=["']|[\s>]|$)/gi;
 
-// data-path-params holds a JSON object. Single-quoted, its double quotes are
-// escaped in JSON text; double-quoted, they are written as &quot;.
-const dataPathParamsRegex = /data-path-params\s*=\s*(?:'([^']*)'|\\"(.*?)\\")/i;
+// data-path-params holds a JSON object. Single-quoted, it uses double quotes
+// as JSON does; double-quoted, its double quotes are written as &quot;.
+const dataPathParamsRegex = /data-path-params\s*=\s*(?:'([^']*)'|"([^"]*)")/i;
 
 function decodeEntities(text) {
   return text
@@ -35,26 +34,25 @@ function decodeEntities(text) {
 }
 
 // The attribute text of the element a data-page-id match sits in.
-function elementText({ json, index }) {
-  let start = json.lastIndexOf('<', index);
+function elementText({ text, index }) {
+  let start = text.lastIndexOf('<', index);
   // A ">" after the last "<" means the match is not inside a tag.
-  if (start === -1 || json.indexOf('>', start) < index) {
+  if (start === -1 || text.indexOf('>', start) < index) {
     start = index;
   }
-  const end = json.indexOf('>', index);
-  return json.slice(start, end === -1 ? json.length : end);
+  const end = text.indexOf('>', index);
+  return text.slice(start, end === -1 ? text.length : end);
 }
 
 // The element's data-path-params: absent (undefined), a JSON object written in
 // the markup, or dynamic when it is built at runtime (templated or not JSON).
-function readPathParams({ text }) {
-  const match = text.match(dataPathParamsRegex);
+function readPathParams({ element }) {
+  const match = element.match(dataPathParamsRegex);
   if (match === null) {
     return { pathParams: undefined, pathParamsDynamic: false };
   }
   try {
-    const attribute = decodeEntities(JSON.parse(`"${match[1] ?? match[2]}"`));
-    const pathParams = JSON.parse(attribute);
+    const pathParams = JSON.parse(decodeEntities(match[1] ?? match[2]));
     if (type.isObject(pathParams)) {
       return { pathParams, pathParamsDynamic: false };
     }
@@ -64,13 +62,13 @@ function readPathParams({ text }) {
   return { pathParams: undefined, pathParamsDynamic: true };
 }
 
-// Each distinct in-app HTML link in JSON text: the data-page-id and the
-// data-path-params of the same element.
-function collectHtmlPageLinks({ json }) {
+// Each distinct in-app HTML link in one config string (HTML or JS source): the
+// data-page-id and the data-path-params of the same element.
+function collectHtmlPageLinks({ text }) {
   const links = new Map();
-  for (const match of json.matchAll(dataPageIdRegex)) {
-    const text = elementText({ json, index: match.index });
-    const link = { pageId: match[1], ...readPathParams({ text }) };
+  for (const match of text.matchAll(dataPageIdRegex)) {
+    const element = elementText({ text, index: match.index });
+    const link = { pageId: match[1], ...readPathParams({ element }) };
     links.set(JSON.stringify(link), link);
   }
   return [...links.values()];

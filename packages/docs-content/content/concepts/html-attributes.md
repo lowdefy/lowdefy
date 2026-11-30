@@ -124,6 +124,8 @@ Lowdefy builds the page's URL from its path, so this link opens `/tickets/suppor
 
 The build checks every `data-page-id` it can read in your config, including HTML built by API endpoints, and warns when a page does not exist, with a suggestion for a likely typo. Values built from templates, such as `data-page-id="{{ page }}"`, are not checked. Inside a module, build the page id with `_module.pageId` (for example in a `_string.concat`); the build checks the resolved id.
 
+Each warning points at the object or array whose string holds the link, so `~ignoreBuildChecks: [link-refs]` on that node, or on a parent of it, silences that link alone and leaves the rest of the endpoint or block checked. Use it for HTML another app shows, such as an event a shared routine writes with a link to a page only the other app has. The key works inside an endpoint a module generates too, when it sits in the config the module was given, and the build takes it off the config, so it never reaches a request.
+
 Use `data-page-id` to write a link. When you already have a whole URL, for example a notification's stored `link` field, `data-link` opens it without reloading the app. The path is relative to the app, like the `Link` action's `url`, so Lowdefy adds the `basePath`. The build does not check `data-link` paths.
 
 ```html

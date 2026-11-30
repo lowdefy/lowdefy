@@ -463,7 +463,7 @@ _ref:
             | `state-refs` | Undefined `_state` reference warnings |
             | `payload-refs` | Undefined `_payload` reference warnings |
             | `step-refs` | Undefined `_step` reference warnings |
-            | `link-refs` | Invalid Link action page reference warnings |
+            | `link-refs` | Invalid Link action page reference warnings, and `data-page-id` links in HTML to pages that do not exist (per node: the object or array that holds the HTML string) |
             | `request-refs` | Invalid Request action reference warnings |
             | `connection-refs` | Nonexistent connection ID references |
             | `callapi-refs` | Invalid CallAPI action endpoint reference warnings |
