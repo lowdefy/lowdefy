@@ -191,7 +191,10 @@ test('a subscribed frame for a feed already subscribed calls onConnected again',
   await promise;
   receive({ type: 'error', websocketId: 'chat', message: 'Something went wrong.' });
   receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
-  expect(handlers.onConnected).toHaveBeenCalledTimes(2);
+  expect(handlers.onConnected.mock.calls).toEqual([
+    [{ resubscribed: false }],
+    [{ resubscribed: true }],
+  ]);
 });
 
 test('an error frame without an error payload rejects with its message', async () => {
@@ -333,7 +336,8 @@ describe('subscribe ack timers', () => {
       { type: 'subscribe', websocketId: 'chat', payload: {}, requestId: 's2' },
     ]);
     receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
-    expect(handlers.onConnected).toHaveBeenCalledTimes(1);
+    // The caller already heard the timeout, so this ack is a resubscribe.
+    expect(handlers.onConnected.mock.calls).toEqual([[{ resubscribed: true }]]);
     receive({ type: 'message', websocketId: 'chat', payload: 'hello' });
     expect(handlers.onMessage).toHaveBeenCalledWith('hello');
 
@@ -742,6 +746,49 @@ describe('subscribe ack timers', () => {
       error: { '~e': { ...wireError, message: 'Forbidden.' } },
     });
     expect(handlers.onError).toHaveBeenCalledWith('Forbidden.');
+  });
+});
+
+describe('onConnected resubscribed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test('the first ack is not a resubscribe and the ack after a reconnect is', () => {
+    const { client, close, open, receive } = createTestClient();
+    const handlers = createHandlers();
+    client.subscribe({ handlers, payload: {}, websocketId: 'chat' });
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+    expect(handlers.onConnected.mock.calls).toEqual([[{ resubscribed: false }]]);
+
+    close();
+    vi.advanceTimersByTime(0);
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
+    expect(handlers.onConnected.mock.calls).toEqual([
+      [{ resubscribed: false }],
+      [{ resubscribed: true }],
+    ]);
+  });
+
+  test('a subscribe with a new payload is acked as not a resubscribe', () => {
+    const { client, open, receive } = createTestClient();
+    const firstHandlers = createHandlers();
+    const secondHandlers = createHandlers();
+    client.subscribe({ handlers: firstHandlers, payload: { id: 1 }, websocketId: 'chat' });
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+
+    client.subscribe({ handlers: secondHandlers, payload: { id: 2 }, websocketId: 'chat' });
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
+    expect(secondHandlers.onConnected.mock.calls).toEqual([[{ resubscribed: false }]]);
   });
 });
 

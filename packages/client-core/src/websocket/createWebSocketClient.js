@@ -244,17 +244,22 @@ function createWebSocketClient(lowdefy) {
       case 'message':
         subscription?.handlers.onMessage(payload);
         return;
-      case 'subscribed':
+      case 'subscribed': {
         if (!subscription || !answersSubscription(subscription, requestId)) {
           return;
         }
         clearAckTimer(subscription);
+        // No subscribe() call waits on an ack that answers a reconnect's
+        // resubscribeAll or the server's resend after a source restart. The
+        // page was subscribed before the gap and missed what changed in it.
+        const resubscribed = !subscription.pending;
         if (subscription.pending) {
           subscription.pending.resolve();
           subscription.pending = null;
         }
-        subscription.handlers.onConnected();
+        subscription.handlers.onConnected({ resubscribed });
         return;
+      }
       case 'unsubscribed':
         return;
       case 'published':
