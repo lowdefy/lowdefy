@@ -24,6 +24,7 @@ import {
 } from '@lowdefy/errors';
 import { callerHash, callerStamp, type } from '@lowdefy/helpers';
 
+import isBehindServerBuild from './isBehindServerBuild.js';
 import NonJsonResponseError from './NonJsonResponseError.js';
 import request from './request.js';
 import createMemoryStore from './test/createMemoryStore.js';
@@ -208,7 +209,48 @@ describe('build check', () => {
     expect(host.fetch.mock.calls[0][1].headers).not.toHaveProperty('x-lowdefy-build');
   });
 
-  test('request reloads and never settles when the server refuses a call from another build', async () => {
+  test('request resolves a call answered from a newer build and records that the tab is behind', async () => {
+    mockFetchResponse({ ok: true, body: { value: 1 }, headers: { 'x-lowdefy-build': 'build-2' } });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    await expect(
+      request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} })
+    ).resolves.toEqual({ value: 1 });
+    expect(host.onBuildChanged).not.toHaveBeenCalled();
+    expect(lowdefy._internal.serverBuildId).toBe('build-2');
+    expect(isBehindServerBuild({ lowdefy })).toBe(true);
+  });
+
+  test('request records the server build on an error response too, without reloading', async () => {
+    mockFetchResponse({
+      ok: false,
+      status: 403,
+      body: { name: 'AuthorizationError', message: 'Forbidden' },
+      headers: { 'x-lowdefy-build': 'build-2' },
+    });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    await expect(
+      request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} })
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    expect(host.onBuildChanged).not.toHaveBeenCalled();
+    expect(isBehindServerBuild({ lowdefy })).toBe(true);
+  });
+
+  test('request leaves a tab current when the server answers from the same build', async () => {
+    mockFetchResponse({ ok: true, body: {}, headers: { 'x-lowdefy-build': 'build-1' } });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    await request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} });
+    expect(isBehindServerBuild({ lowdefy })).toBe(false);
+  });
+
+  test('request keeps the last server build when a response names none', async () => {
+    mockFetchResponse({ ok: true, body: {} });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    lowdefy._internal.serverBuildId = 'build-2';
+    await request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} });
+    expect(lowdefy._internal.serverBuildId).toBe('build-2');
+  });
+
+  test('request reloads and never settles when the server refuses a call to a request the current build lacks', async () => {
     mockFetchResponse({ ok: false, status: 409, body: refusal });
     const settled = vi.fn();
     request({

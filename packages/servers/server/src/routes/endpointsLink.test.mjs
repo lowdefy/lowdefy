@@ -30,7 +30,8 @@ vi.doMock('@lowdefy/api', () => ({
 const { default: endpointsHandler } = await import('./endpoints.js');
 const { default: noStore } = await import('../middleware/noStore.js');
 const { default: stampCaller } = await import('../middleware/stampCaller.js');
-const { default: refuseOtherBuild } = await import('../middleware/refuseOtherBuild.js');
+const { default: logOtherBuild } = await import('../middleware/logOtherBuild.js');
+const { default: stampBuildId } = await import('../middleware/stampBuildId.js');
 
 const logger = { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() };
 
@@ -44,7 +45,9 @@ function createApp() {
   });
   app.use('/api/endpoints/*', noStore());
   app.use('/api/endpoints/*', stampCaller());
-  app.all('/api/endpoints/*', refuseOtherBuild({ buildId: 'build_1' }), endpointsHandler);
+  app.use('/api/endpoints/*', stampBuildId({ buildId: 'build_1' }));
+  app.use('/api/endpoints/*', logOtherBuild({ buildId: 'build_1' }));
+  app.all('/api/endpoints/*', endpointsHandler);
   return app;
 }
 

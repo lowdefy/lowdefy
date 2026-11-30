@@ -64,8 +64,9 @@ function App({ config }) {
 
   const usageDataRef = useRef({});
   const lowdefyRef = useRef({
-    // Sent with every request and endpoint call so the server refuses calls
-    // from a tab still running an earlier build (@lowdefy/client request.js).
+    // Sent with every request and endpoint call so the server can refuse a call
+    // to a request or endpoint the current build no longer has, and the tab
+    // knows when to move onto a newer build (@lowdefy/client-core request.js).
     buildId: appMeta.buildId,
     eventCallback: createLogUsage({ basePath: config.basePath ?? '', usageDataRef }),
   });

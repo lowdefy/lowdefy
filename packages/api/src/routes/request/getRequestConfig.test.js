@@ -15,7 +15,7 @@
 */
 
 import { vi, beforeEach, expect, test } from 'vitest';
-import { AuthenticationError, ConfigError } from '@lowdefy/errors';
+import { AuthenticationError, ConfigError, UserError } from '@lowdefy/errors';
 
 import getRequestConfig from './getRequestConfig.js';
 import testContext from '../../test/testContext.js';
@@ -122,4 +122,36 @@ test('getRequestConfig throws ConfigError on a miss for a system context', async
   await expect(
     getRequestConfig(context, { pageId: 'page_1', requestId: 'missing' })
   ).rejects.toThrow('Request "missing" does not exist.');
+});
+
+test('getRequestConfig refuses a miss from another build as from another build', async () => {
+  const context = testContext({
+    appMeta: { buildId: 'build-2' },
+    logger,
+    readConfigFile,
+    authEnforcement: { public: false },
+    user: { id: 'user_1' },
+  });
+  const call = getRequestConfig(context, {
+    callerBuildId: 'build-1',
+    pageId: 'page_1',
+    requestId: 'missing',
+  });
+  await expect(call).rejects.toThrow(UserError);
+  await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
+});
+
+test('getRequestConfig returns an existing request for a call from another build', async () => {
+  const context = testContext({
+    appMeta: { buildId: 'build-2' },
+    logger,
+    readConfigFile,
+    user: { id: 'user_1' },
+  });
+  const config = await getRequestConfig(context, {
+    callerBuildId: 'build-1',
+    pageId: 'page_1',
+    requestId: 'req_1',
+  });
+  expect(config).toBe(requestConfig);
 });

@@ -236,6 +236,28 @@ test('errorHandler returns 400 with only name and message for a UserError on an 
   expect(captureException).not.toHaveBeenCalled();
 });
 
+test('errorHandler returns 409 with the server build for a call from another build to a missing id', async () => {
+  const logger = createLogger();
+  const context = { handleError: vi.fn() };
+  const error = createUserError(
+    'This page is from an earlier version of the app. Reload the page to continue.'
+  );
+  error.buildId = 'build-2';
+  const res = await createApp({ context, error, logger }).request('/api/request/home/gone', {
+    method: 'POST',
+  });
+
+  expect(res.status).toEqual(409);
+  expect(await res.json()).toEqual({
+    name: 'UserError',
+    message: 'This page is from an earlier version of the app. Reload the page to continue.',
+    buildId: 'build-2',
+  });
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(context.handleError).not.toHaveBeenCalled();
+  expect(captureException).not.toHaveBeenCalled();
+});
+
 test('errorHandler does not send a UserError through the redactor', async () => {
   const res = await createApp({
     error: createUserError('Bad payload.'),

@@ -19,6 +19,7 @@ import React, { useEffect, useReducer, useRef, useState } from 'react';
 import Client from '@lowdefy/client';
 import createRouter from '@lowdefy/client/adapters/createRouter.js';
 import createLinkComponent from '@lowdefy/client/adapters/Link.js';
+import isBehindServerBuild from '@lowdefy/client/isBehindServerBuild.js';
 import { createUrl } from '@lowdefy/client/adapters/url.js';
 import Head from '@lowdefy/client/adapters/Head.js';
 import recordCallerStamp from '@lowdefy/client/recordCallerStamp.js';
@@ -91,6 +92,16 @@ function Page({ auth, config, lowdefy }) {
       // re-resolve per navigation.
       if (path === pageRef.current.matchedPath && pageRef.current.pageConfig.dynamic !== true) {
         rerender();
+        return;
+      }
+      // A request or endpoint call was answered from a newer build: this page
+      // kept running, and the navigation away from it is when the tab moves
+      // onto the current build, with a full load of the target (the page input
+      // a Link carries does not survive it).
+      if (isBehindServerBuild({ lowdefy })) {
+        window.location.assign(
+          createUrl({ basePath: router.basePath, pathname: `/${path}`, query: search.slice(1) })
+        );
         return;
       }
       const fetchPath = getFetchPath({ path, rootConfig: config.rootConfig });

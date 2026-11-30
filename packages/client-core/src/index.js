@@ -28,6 +28,7 @@ export { default as decodeErrorBody } from './decodeErrorBody.js';
 export { default as getActiveLocale } from './getActiveLocale.js';
 export { default as getAuthorizationHeaders } from './auth/getAuthorizationHeaders.js';
 export { default as getContextKey } from './getContextKey.js';
+export { default as isBehindServerBuild } from './isBehindServerBuild.js';
 export { default as recordCallerStamp } from './recordCallerStamp.js';
 export { default as sendRecords } from './recorder/sendRecords.js';
 export { default as shouldReloadForBuild } from './shouldReloadForBuild.js';
