@@ -95,7 +95,7 @@ The `MongoDBCollection` connection sets up a connection to a MongoDB deployment.
 
 >Since the connection URI contains authentication secrets, it should be stored using the [`_secret`](operators/secret.md) operator.
 
-When the connection has a `changeLog` collection, all write requests log a change record to that collection. The record contains the request arguments, the request context (`blockId`, `pageId`, `requestId`, `connectionId`, `payload`), a `timestamp`, the request `type`, the connection's `changeLog.meta` value, and either the driver response or `before`/`after` document snapshots (for `MongoDBUpdateOne`, `MongoDBVersionedUpdateOne` and `MongoDBDeleteOne`). The response shape of every request stays the same whether or not a log collection is configured.
+When the connection has a `changeLog` collection, every request that writes logs a change record to that collection: the insert, update and delete requests, `MongoDBBulkWrite` (one record for the whole call), `MongoDBTableChanges`, the enrichment requests, and a `MongoDBAggregation` whose pipeline has a top-level `$merge` or `$out` stage. A read-only aggregation logs nothing. The record contains the request arguments, the request context (`blockId`, `pageId`, `requestId`, `connectionId`, `payload`), a `timestamp`, the request `type`, the connection's `changeLog.meta` value, and either the driver response or `before`/`after` document snapshots (for `MongoDBUpdateOne`, `MongoDBVersionedUpdateOne` and `MongoDBDeleteOne`). A `MongoDBAggregation` record holds the pipeline and options as `args` and no response, since a `$merge` or `$out` stage returns no documents and MongoDB reports no counts for it. The response shape of every request stays the same whether or not a log collection is configured.
 
 #### Properties
 - `databaseUri: string`: __Required__ - Connection uri string for the MongoDb deployment. Should be stored using the [_secret](operators/secret.md) operator.
@@ -104,7 +104,7 @@ When the connection has a `changeLog` collection, all write requests log a chang
 - `changeLog: object`: Log all changes made by write requests to a log collection.
   - `collection: string`: __Required__ - The name of the collection change log records are written to.
   - `meta: object`: Additional data to include in every change log record, for example the user making the change.
-  - `exclude: string[]`: Fields, as dot paths, whose values change log records never hold, for example `[pin_hash, tokens.refresh]` when the collection must store a credential. Each copy a record makes of a document or a write (`before`, `after`, `args.doc`, `args.docs`, each update operator or pipeline stage, and `MongoDBTableChanges`' changeset and operations) has `"[excluded]"` in place of the field's value, so the record still shows that a write set it. A path through an array names the field in each element (`sessions.token` excludes `token` in every element of `sessions`, and `MongoDBTableChanges` in array mode excludes the item field `token`), and an update key at or under a path is excluded too (`tokens.refresh.value` and `sessions.$.token` both are). In an update pipeline, `$mergeObjects` and `$literal` documents are walked, and any other expression that sets a field above an excluded path is logged as `"[excluded]"` as a whole. Name `_enrich`, or `_enrich.<columnKey>` for one column, to leave enrichment cell values out of the enrichment requests' records. The filter and the request payload are logged as they are, so keep secrets out of them.
+  - `exclude: string[]`: Fields, as dot paths, whose values change log records never hold, for example `[pin_hash, tokens.refresh]` when the collection must store a credential. Each copy a record makes of a document or a write (`before`, `after`, `args.doc`, `args.docs`, each update operator or pipeline stage, each `MongoDBBulkWrite` operation, each stage of a `MongoDBAggregation` pipeline, including `$documents`, a `$unionWith` pipeline and `$merge`'s `whenMatched` pipeline, and `MongoDBTableChanges`' changeset and operations) has `"[excluded]"` in place of the field's value, so the record still shows that a write set it. A path through an array names the field in each element (`sessions.token` excludes `token` in every element of `sessions`, and `MongoDBTableChanges` in array mode excludes the item field `token`), and an update key at or under a path is excluded too (`tokens.refresh.value` and `sessions.$.token` both are). In an update pipeline, `$mergeObjects` and `$literal` documents are walked, and any other expression that sets a field above an excluded path is logged as `"[excluded]"` as a whole. Name `_enrich`, or `_enrich.<columnKey>` for one column, to leave enrichment cell values out of the enrichment requests' records. The filter and the request payload are logged as they are, so keep secrets out of them.
 - `read: boolean`: Default: `true` - Allow read operations like find on the collection.
 - `write: boolean`: Default: `false` - Allow write operations like update on the collection.
 - `options: object`: See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/interfaces/mongoclientoptions.html) for more information.
@@ -190,6 +190,8 @@ The `MongoDBAggregation` request executes an [aggregation pipeline](https://docs
 
 >Cursors are not supported. The request will return the whole body of the response as an array.
 
+> A pipeline with a `$merge` or `$out` stage needs a connection with `write: true`. On a connection with a `changeLog`, such a pipeline logs one change record with the pipeline; a read-only pipeline logs nothing.
+
 #### Properties
 - `pipeline: object[]`: __Required__ - Array containing all the aggregation framework commands for the execution.
 - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#aggregate) for more information. Supported settings are:
@@ -241,7 +243,7 @@ requests:
 
 ### MongoDBBulkWrite
 
-The `MongoDBBulkWrite` request executes [bulkWrite operations](https://www.mongodb.com/docs/manual/reference/method/db.collection.bulkWrite/#write-operations) in the collection specified in the connectionId.
+The `MongoDBBulkWrite` request executes [bulkWrite operations](https://www.mongodb.com/docs/manual/reference/method/db.collection.bulkWrite/#write-operations) in the collection specified in the connectionId. On a connection with a `changeLog`, each call logs one change record with the operations and the driver response.
 
 #### Properties
 - `operations: object[]`: __Required__ - Array containing all the bulkWrite operations for the execution.
@@ -776,6 +778,8 @@ The `MongoDBFind` request executes a MongoDB [query](https://docs.mongodb.com/ma
 
 >Cursors are not supported. The request will return the whole body of the response as an array.
 
+> A pipeline with a `$merge` or `$out` stage needs a connection with `write: true`. On a connection with a `changeLog`, such a pipeline logs one change record with the pipeline; a read-only pipeline logs nothing.
+
 #### Properties
 - `query: object`: __Required__ - A MongoDB query object.
 - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#find) for more information. Supported settings are:
@@ -843,6 +847,8 @@ requests:
 The `MongoDBFindOne` request executes a MongoDB [query](https://docs.mongodb.com/manual/tutorial/query-documents/) on the collection specified in the connectionId. It returns the first document that matches the specified query.
 
 >Cursors are not supported. The request will return the whole body of the response as an array.
+
+> A pipeline with a `$merge` or `$out` stage needs a connection with `write: true`. On a connection with a `changeLog`, such a pipeline logs one change record with the pipeline; a read-only pipeline logs nothing.
 
 #### Properties
 - `query: object`: __Required__ - A MongoDB query object.
