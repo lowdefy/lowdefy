@@ -236,6 +236,31 @@ test('an action only a browser can carry out marks the journey browser-only, not
   expect(result.steps.map((step) => step.status)).toEqual(['ok', 'browser-only', 'skipped']);
 });
 
+test("a page that calls UpdateSession on mount runs headless, re-applying the journey's user", async () => {
+  const result = await run({
+    journey: {
+      pageId: 'update_session',
+      steps: [
+        { click: 'save_session_button' },
+        { wait: { request: 'save_session_item' } },
+        {
+          expect: {
+            db: {
+              collection: 'items',
+              match: { kind: 'session_item' },
+              equals: [{ kind: 'session_item', written_by: 'u_member' }],
+            },
+          },
+        },
+      ],
+    },
+  });
+  expect(result.browserOnly).toBeUndefined();
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(result.steps.map((step) => step.status)).toEqual(['ok', 'ok', 'ok']);
+});
+
 test('a journey whose steps need a browser is not run and names the first such step', async () => {
   const result = await run({
     journey: {

@@ -57,6 +57,7 @@ import parseRowIndex from './parseRowIndex.js';
 import projectCaughtError from './projectCaughtError.js';
 import rolesHash from './rolesHash.js';
 import serializer from './serializer.js';
+import serializeSelectorValue from './serializeSelectorValue.js';
 import set from './set.js';
 import setKey from './setKey.js';
 import splitPath from './splitPath.js';
@@ -116,6 +117,7 @@ export {
   ReservedKeyError,
   rolesHash,
   serializer,
+  serializeSelectorValue,
   set,
   setKey,
   splitPath,

@@ -313,3 +313,52 @@ test('A click on the NumberInput that has the focus does not blur it', async () 
     step: { click: 'qty' },
   });
 });
+
+test('A select on a CheckboxSelector ticks the box and leaves a ticked one unclicked, as the browser does', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        blocks: [
+          {
+            id: 'regions',
+            type: 'CheckboxSelector',
+            properties: { options: ['North', 'South'] },
+            events: { onChange: [record('onChange')] },
+          },
+        ],
+      },
+    ],
+    steps: [
+      { select: { blockId: 'regions', value: 'North' } },
+      { select: { blockId: 'regions', value: 'North' } },
+      { expect: { state: { path: 'regions', equals: ['North'] } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([['onChange', { value: ['North'] }]]);
+});
+
+test('A page that calls UpdateSession on mount runs headless as the journey user', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        events: {
+          onMount: [
+            { id: 'refresh', type: 'UpdateSession' },
+            { id: 'who', type: 'SetState', params: { member: { _user: 'id' } } },
+          ],
+        },
+        blocks: [{ id: 'save', type: 'Button', events: { onClick: [record('save')] } }],
+      },
+    ],
+    steps: [{ click: 'save' }, { expect: { state: { path: 'member', equals: 'u1' } } }],
+    user: { id: 'u1', roles: ['member'] },
+  });
+  expect(result.browserOnly).toBeUndefined();
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([['save']]);
+});

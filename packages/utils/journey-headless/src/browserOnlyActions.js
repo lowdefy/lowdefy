@@ -19,6 +19,7 @@
 // that use a browser API (the clipboard, focus, scrolling, geolocation, the colour scheme, the
 // locale, downloads). A headless page fails on one with a message that names it, which marks the
 // journey browser-only at run time; a journey's steps alone cannot show that it reaches one.
+// UpdateSession is not among them: it re-applies the journey's own user (createActorClient).
 const browserOnlyActions = new Set([
   'AcceptInvitation',
   'ChangePassword',
@@ -54,7 +55,6 @@ const browserOnlyActions = new Set([
   'TwoFactorEnable',
   'TwoFactorGenerateBackupCodes',
   'TwoFactorVerify',
-  'UpdateSession',
 ]);
 
 export default browserOnlyActions;

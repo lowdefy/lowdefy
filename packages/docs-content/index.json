@@ -3383,14 +3383,14 @@
         "testing/config-tests.md",
         "testing/config-tests.yaml"
       ],
-      "hash": "2e3d0bd61747176ee2a408635de7950687e4c7c0307d56ae27ec47ec16c81a7f"
+      "hash": "5553140423108498fd6599d4b3963412d53dee63e514658b3b69ed538df6e3ba"
     },
     "testing/journey-data-sets": {
       "files": [
         "testing/journey-data-sets.md",
         "testing/journey-data-sets.yaml"
       ],
-      "hash": "1d46398a4745d85ab37b7b9beeb15cf94368578d4c554a71555d5dcebfbafa6e"
+      "hash": "7dfa47d65e6d8de2440e27bda5358828f2ce325d54a89a565b23e1bbbca989e7"
     },
     "testing/endpoint-tests": {
       "files": [

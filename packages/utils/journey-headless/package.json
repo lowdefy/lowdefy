@@ -47,6 +47,7 @@
     "@lowdefy/node-utils": "7.4.0",
     "@lowdefy/nunjucks": "7.4.0",
     "@lowdefy/test-utils": "7.4.0",
+    "dayjs": "1.11.23",
     "dompurify": "3.4.17",
     "jsdom": "31.0.0",
     "mdast-util-from-markdown": "2.1.0",

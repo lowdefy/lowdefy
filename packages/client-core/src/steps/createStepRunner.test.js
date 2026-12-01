@@ -125,7 +125,7 @@ function createPage() {
   return { context, map, state };
 }
 
-function createRunner({ capture, hostName = 'headless run', readLabelText } = {}) {
+function createRunner({ capture, hostName = 'headless run', readLabelText, unticksOption } = {}) {
   const page = createPage();
   const lowdefy = { contexts: { 'page:form': page.context } };
   let shown = true;
@@ -137,6 +137,7 @@ function createRunner({ capture, hostName = 'headless run', readLabelText } = {}
     hostName,
     readLabelText,
     timeout: 300,
+    unticksOption,
   });
   async function fail(step) {
     const error = await runner.run({ step }).catch((caught) => caught);
@@ -270,12 +271,88 @@ test('without readLabelText a label is its own text, its surrounding whitespace 
   );
 });
 
-test('a select step on a block whose value is a list ticks the option and keeps the rest', async () => {
-  const { run, state } = createRunner();
+test('without unticksOption a select of a ticked option sets the list again as it is, with onChange', async () => {
+  const { lastInputBlockId, map, run, setLastInputBlockId, state } = createRunner();
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  await run({ select: { blockId: 'regions', value: 'South' } });
+  setLastInputBlockId('title');
+  const setValue = vi.spyOn(map.regions, 'setValue');
+  const triggerEvent = vi.spyOn(map.regions, 'triggerEvent');
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  expect(state.regions).toEqual(['North', 'South']);
+  expect(setValue).toHaveBeenCalledWith(['North', 'South']);
+  expect(triggerEvent).toHaveBeenCalledWith({
+    name: 'onChange',
+    event: { value: ['North', 'South'] },
+  });
+  expect(lastInputBlockId()).toBe('regions');
+});
+
+test('a select of a ticked option is left as it is, with no onChange, when the host says its pick does not untick', async () => {
+  const { map, run, state } = createRunner({ unticksOption: () => false });
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  await run({ select: { blockId: 'regions', value: 'South' } });
+  const setValue = vi.spyOn(map.regions, 'setValue');
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  expect(state.regions).toEqual(['North', 'South']);
+  expect(setValue).not.toHaveBeenCalled();
+});
+
+test('a select step on a list unticks a ticked option when the host says its pick does', async () => {
+  const unticksOption = vi.fn(() => true);
+  const { run, state } = createRunner({ unticksOption });
   await run({ select: { blockId: 'regions', value: 'North' } });
   await run({ select: { blockId: 'regions', value: 'South' } });
   await run({ select: { blockId: 'regions', value: 'North' } });
-  expect(state.regions).toEqual(['North', 'South']);
+  expect(state.regions).toEqual(['South']);
+  expect(unticksOption).toHaveBeenCalledTimes(1);
+  expect(unticksOption.mock.calls[0][0].block.blockId).toBe('regions');
+});
+
+test('a select step on a list matches an option whose value is an object by its contents', async () => {
+  const { map, run, state } = createRunner({ unticksOption: () => true });
+  map.regions.eval.properties.options = [
+    { label: 'North', value: { id: 1 } },
+    { label: 'South', value: { id: 2 } },
+  ];
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  await run({ select: { blockId: 'regions', value: 'South' } });
+  // The options are evaluated again for each render, so the value holds a copy of the option's.
+  map.regions.eval.properties.options = [
+    { label: 'North', value: { id: 1 } },
+    { label: 'South', value: { id: 2 } },
+  ];
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  expect(state.regions).toEqual([{ id: 2 }]);
+});
+
+test('a select matches an option value carrying config location markers to a state value without them', async () => {
+  const { map, run, state } = createRunner({ unticksOption: () => true });
+  // An option written in the page's config carries the build's location marker; the same value
+  // loaded into state by a request or SetState carries none.
+  map.regions.eval.properties.options = [
+    { '~k': 'a1', label: 'North', value: { '~k': 'a2', id: 1 } },
+    { '~k': 'a3', label: 'South', value: { '~k': 'a4', id: 2 } },
+  ];
+  map.regions.setValue([{ id: 1 }, { id: 2 }]);
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  expect(state.regions).toEqual([{ id: 2 }]);
+});
+
+test("a select matches an option value by the block's primaryKey field", async () => {
+  const { map, run, state } = createRunner({ unticksOption: () => false });
+  map.regions.eval.properties.primaryKey = '_id';
+  map.regions.eval.properties.options = [
+    { label: 'North', value: { _id: 'n', name: 'North' } },
+    { label: 'South', value: { _id: 's', name: 'South' } },
+  ];
+  const held = [{ _id: 'n', name: 'North (renamed)' }];
+  map.regions.setValue(held);
+  const setValue = vi.spyOn(map.regions, 'setValue');
+  await run({ select: { blockId: 'regions', value: 'North' } });
+  // The block shows North picked already, so the browser's select leaves it.
+  expect(setValue).not.toHaveBeenCalled();
+  expect(state.regions).toEqual(held);
 });
 
 test('an event that does not finish within the settle does not hold the step', async () => {

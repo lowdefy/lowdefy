@@ -15,7 +15,7 @@
 */
 
 import { UserError } from '@lowdefy/errors';
-import { get, type } from '@lowdefy/helpers';
+import { get, type, urlQuery as urlQueryFn } from '@lowdefy/helpers';
 
 import createErrorSink from '../createErrorSink.js';
 import runHeadlessJourney from '../runHeadlessJourney.js';
@@ -33,10 +33,16 @@ import runHeadlessJourney from '../runHeadlessJourney.js';
 // - SetFocus: a browser-only action, which the runner replaces with its stub.
 // - Wait: waits `params` ms, as a request that takes that long to answer does.
 // - Request: appends { blockId, name: 'request:<requestId>' } to the log, and sends nothing.
-// - CallMethod, Link (to a pageId), SetState, Subscribe, Unsubscribe and Publish, as actions-core's.
+// - CallMethod, Link (to a pageId), SetState, Subscribe, Unsubscribe, Publish and UpdateSession, as
+//   actions-core's.
+// - PushUrl and ReplaceUrl: window.history.pushState and replaceState with the URL in params, as a
+//   plugin that keeps a list's filter in the URL calls them.
 // A page's subscriptions are written as on a page, each with its events as action lists.
-// Its operators are _state, as operators-js reads state with a path, and _js, which calls the
-// function the page's jsMap holds for its hash and fails as operators-js does when it holds none.
+// Its operators are _state, as operators-js reads state with a path, _url_query, as operators-js
+// reads the page's URL query, _user, as operators-js reads the user the page renders, and _js,
+// which calls the function the page's jsMap holds for its hash and fails as operators-js does
+// when it holds none. The journey opens its first page with `urlQuery`, as `user`: the user object
+// the host resolves for every actor (null by default). The app's auth is configured.
 // A page's _jsEntries (module text, as the dev server's page route sends it) rides on its config;
 // `jsMap` is the client map the app loaded, {} by default.
 
@@ -48,6 +54,7 @@ const BLOCK_METAS = {
   Alert: { category: 'container' },
   antd_DropdownMenu: { category: 'container' },
   Box: { category: 'container' },
+  Calendar: { category: 'input', valueType: 'date' },
   Card: { category: 'container' },
   ConfigProvider: { category: 'container' },
   DangerousHtml: { category: 'display' },
@@ -55,10 +62,12 @@ const BLOCK_METAS = {
   Descriptions: { category: 'container' },
   Divider: { category: 'display' },
   Button: { category: 'display' },
+  CheckboxSelector: { category: 'input', valueType: 'array' },
   ClickableHtml: { category: 'display' },
   ColorSelector: { category: 'input', valueType: 'string' },
   ConfirmModal: { category: 'container' },
   DateSelector: { category: 'input', valueType: 'date' },
+  DateTimeSelector: { category: 'input', valueType: 'date' },
   Drawer: { category: 'container' },
   DropdownButton: { category: 'display' },
   DropdownMenu: { category: 'container' },
@@ -69,6 +78,7 @@ const BLOCK_METAS = {
   MarkdownWithCode: { category: 'display' },
   Menu: { category: 'display' },
   Modal: { category: 'container' },
+  MonthSelector: { category: 'input', valueType: 'date' },
   MultipleSelector: { category: 'input', valueType: 'array' },
   NumberInput: { category: 'input', valueType: 'number' },
   Paragraph: { category: 'display' },
@@ -87,10 +97,19 @@ const BLOCK_METAS = {
   PluginRunChain: { category: 'display', headlessMethods: { run: 'onRun', merge: null } },
   Selector: { category: 'input', valueType: 'string' },
   Table: { category: 'input-container', valueType: 'object' },
+  TagMultipleSelector: { category: 'input', valueType: 'array' },
   TextInput: { category: 'input', valueType: 'string' },
   TreeMultipleSelector: { category: 'input', valueType: 'array' },
   TreeSelector: { category: 'input', valueType: 'any' },
+  WeekSelector: { category: 'input', valueType: 'date' },
 };
+
+// operators-js' _url_query: the page's URL query, read each time it evaluates.
+function readUrlQuery({ globals, params }) {
+  return get(urlQueryFn.parse(globals.window.location.search.slice(1)), params);
+}
+readUrlQuery.dynamic = true;
+readUrlQuery.tracking = { kind: 'volatile' };
 
 function buildEvents(events) {
   return Object.fromEntries(
@@ -164,6 +183,8 @@ async function runTestJourney({
   pages,
   steps,
   stepTimeout = 300,
+  urlQuery,
+  user = null,
 }) {
   const log = [];
   const built = Object.fromEntries(pages.map((page) => [page.id, buildPage(page)]));
@@ -201,9 +222,12 @@ async function runTestJourney({
         SetFocus: () => undefined,
         Link: ({ methods, params }) => methods.link({ pageId: params }),
         Publish: ({ methods, params }) => methods.publish(params),
+        PushUrl: ({ globals, params }) => globals.window.history.pushState(null, '', params),
+        ReplaceUrl: ({ globals, params }) => globals.window.history.replaceState(null, '', params),
         SetState: ({ methods, params }) => methods.setState(params),
         Subscribe: ({ methods, params }) => methods.subscribe(params),
         Unsubscribe: ({ methods, params }) => methods.unsubscribe(params),
+        UpdateSession: ({ methods }) => methods.updateSession(),
         Wait: ({ params }) => new Promise((resolve) => setTimeout(resolve, params)),
       },
       blockMetas: BLOCK_METAS,
@@ -216,9 +240,14 @@ async function runTestJourney({
           return pageJsMap[params]({});
         },
         _state: ({ params, state }) => get(state, params),
+        _url_query: readUrlQuery,
+        _user: ({ params, user: pageUser }) => get(pageUser, params),
       },
     }),
     readArtifact: (name) => {
+      if (name === 'auth.json') {
+        return { configured: true };
+      }
       const pageId = name.match(/^pages\/([^/]+)\.json$/)?.[1];
       if (!type.isUndefined(pageId) && Object.hasOwn(built, pageId)) {
         return built[pageId];
@@ -232,7 +261,7 @@ async function runTestJourney({
       }
       return { matchedPath: id, pageConfig: built[id], pageId: id, pathParams: {} };
     },
-    resolveUser: () => null,
+    resolveUser: () => user,
     rootConfig,
     scrubCredentials: (value) => value,
     system: () => undefined,
@@ -242,7 +271,7 @@ async function runTestJourney({
   const result = await runHeadlessJourney({
     configDirectory: process.cwd(),
     host,
-    journey: { pageId: pages[0].id, steps },
+    journey: { pageId: pages[0].id, steps, urlQuery },
     stepTimeout,
   });
   return { log, result, errors: host.errorSink.errors };

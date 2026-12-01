@@ -14,24 +14,19 @@
   limitations under the License.
 */
 
-import { serializeQuery } from '@lowdefy/client-core';
+import { urlQuery as urlQueryFn } from '@lowdefy/helpers';
 
-// A page's URL as the engine reads window.location (HostLocation in the engine's getGlobals.js),
-// on a fixed origin: a headless page has no server address.
+import toLocation from './toLocation.js';
+
+// A page's URL as the engine reads window.location, on a fixed origin: a headless page has no
+// server address. The query is written as the browser's links and the browser runner's goto write
+// it (urlQuery.stringify: a value that is not a string as its JSON), which _url_query reads back
+// with urlQuery.parse, so a nested urlQuery reaches the page as it was given.
 function createLocation({ path, urlQuery }) {
-  const search = serializeQuery(urlQuery ?? {});
-  const url = new URL(`http://localhost/${path}${search === '' ? '' : `?${search}`}`);
-  return {
-    hash: url.hash,
-    host: url.host,
-    hostname: url.hostname,
-    href: url.href,
-    origin: url.origin,
-    pathname: url.pathname,
-    port: url.port,
-    protocol: url.protocol,
-    search: url.search,
-  };
+  const search = urlQueryFn.stringify(urlQuery ?? {});
+  return toLocation({
+    url: new URL(`http://localhost/${path}${search === '' ? '' : `?${search}`}`),
+  });
 }
 
 export default createLocation;

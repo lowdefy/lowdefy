@@ -150,3 +150,4 @@ pages:
   - _ref: pages/text_targets.yaml
   - _ref: pages/text_checks.yaml
   - _ref: pages/live_feed.yaml
+  - _ref: pages/update_session.yaml
