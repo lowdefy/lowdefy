@@ -321,15 +321,13 @@ async function testJourneys({
     slots.release();
     throw error;
   }
-  let interrupted = false;
   // The dev server runs in its own process group, out of reach of a signal to
-  // this CLI's group, so every signal that ends the CLI stops it first.
+  // this CLI's group, so every signal that ends the CLI stops it first. The handler ends the
+  // process with the signal's exit code once the server has stopped; `interruption` is its stop,
+  // which the run waits on before it returns, so it never ends the process first.
+  let interruption;
   const signalHandlers = Object.entries(SIGNAL_EXIT_CODES).map(([signal, exitCode]) => {
-    async function onSignal() {
-      if (interrupted) {
-        return;
-      }
-      interrupted = true;
+    async function stopAndExit() {
       context.logger.warn('Interrupted. Stopping development server.');
       try {
         await server.stop();
@@ -337,6 +335,12 @@ async function testJourneys({
         slots.release();
       }
       process.exit(exitCode);
+    }
+    function onSignal() {
+      if (type.isUndefined(interruption)) {
+        interruption = stopAndExit();
+      }
+      return interruption;
     }
     process.once(signal, onSignal);
     return [signal, onSignal];
@@ -406,7 +410,7 @@ async function testJourneys({
     }
   } finally {
     signalHandlers.forEach(([signal, onSignal]) => process.removeListener(signal, onSignal));
-    if (!interrupted) {
+    if (type.isUndefined(interruption)) {
       try {
         await server.stop();
       } finally {
@@ -456,10 +460,14 @@ async function testJourneys({
   }
   failInCiOnSkip({ context, browserOnly, inProcess, build: false });
   await context.sendTelemetry();
+  if (!type.isUndefined(interruption)) {
+    await interruption;
+  }
 }
 
-// The run has reported, closed what it opened and sent its telemetry by the time runTest returns.
-// It ends the process itself, since a plugin can leave a handle open that would keep it running.
+// The run has reported, closed what it opened and sent its telemetry by the time runTest returns
+// (a run a signal interrupted is ended by its signal handler first). It ends the process itself,
+// since a plugin can leave a handle open that would keep it running.
 async function test({ context }) {
   await runTest({ context });
   await exitAfterReport();

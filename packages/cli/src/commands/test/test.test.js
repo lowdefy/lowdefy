@@ -1200,6 +1200,35 @@ test('test frees the journey run slots when a signal stops the run', async () =>
   }
 });
 
+test('test leaves the exit to a signal that interrupts a dev server run, after the server stops', async () => {
+  const { default: test } = await import('./test.js');
+  context.options.browser = true;
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => events.push(`exit ${code}`));
+  // The handler is called directly: a real signal would reach the test runner too.
+  const once = vi.spyOn(process, 'once');
+  try {
+    mockStop.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      events.push('stop');
+    });
+    mockExitAfterReport.mockImplementation(() => events.push('exitAfterReport'));
+    // The run goes on while the server stops, as journeys whose browser the signal ended do.
+    mockPost.mockImplementationOnce(async () => {
+      const [, onSignal] = once.mock.calls.find(([signal]) => signal === 'SIGINT');
+      onSignal();
+      return { data: { passed: true, steps: [] } };
+    });
+    await test({ context });
+    expect(events).toEqual(['stop', 'exit 130', 'exitAfterReport']);
+    expect(mockStop).toHaveBeenCalledTimes(1);
+  } finally {
+    exit.mockRestore();
+    once.mockRestore();
+  }
+});
+
 test('test --build without --headless runs headless on the production build', async () => {
   const { default: test } = await import('./test.js');
   writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));

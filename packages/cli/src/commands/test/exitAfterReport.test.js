@@ -18,20 +18,22 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 
 import { expect, test } from 'vitest';
+import { type } from '@lowdefy/helpers';
 
 const run = promisify(execFile);
 
 const exitAfterReportUrl = new URL('./exitAfterReport.js', import.meta.url).href;
 
 // A process that holds a handle no one closes, as a plugin's driver client does, reports a line and
-// a large block of output to a pipe, sets its exit code and calls exitAfterReport.
-function runHoldingHandle({ exitCode }) {
+// a large block of output to a pipe, sets the exit code given, if any, and calls exitAfterReport.
+function runHoldingHandle({ exitCode } = {}) {
+  const setExitCode = type.isUndefined(exitCode) ? '' : `process.exitCode = ${exitCode};`;
   const script = `
     import exitAfterReport from ${JSON.stringify(exitAfterReportUrl)};
     setInterval(() => {}, 1000);
     console.log('x'.repeat(1 << 20));
     console.log('1 passed, 0 failed of 1 journeys');
-    process.exitCode = ${exitCode};
+    ${setExitCode}
     await exitAfterReport();
   `;
   return run(process.execPath, ['--input-type=module', '--eval', script], {
@@ -51,7 +53,7 @@ test('exitAfterReport ends a process that holds an open handle, with the exit co
 });
 
 test('exitAfterReport ends a run that set no exit code with 0', async () => {
-  const { code, stdout } = await runHoldingHandle({ exitCode: 'undefined' });
+  const { code, stdout } = await runHoldingHandle();
   expect(code).toBe(0);
   expect(stdout.length).toBe((1 << 20) + 1 + '1 passed, 0 failed of 1 journeys\n'.length);
 });
