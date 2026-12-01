@@ -71,6 +71,10 @@ vi.doMock('@lowdefy/journey-headless', () => ({
 const mockReadMemoryPressure = vi.fn(() => 'normal');
 vi.doMock('../hub/readMemoryPressure.js', () => ({ default: mockReadMemoryPressure }));
 
+// The command ends the process once it has reported (exitAfterReport has its own tests).
+const mockExitAfterReport = vi.fn();
+vi.doMock('./exitAfterReport.js', () => ({ default: mockExitAfterReport }));
+
 let configDirectory;
 let context;
 let logs;
@@ -125,6 +129,7 @@ beforeEach(() => {
   mockCreateBuildHost.mockResolvedValue({ close: mockHostClose });
   mockRunHeadlessJourney.mockReset();
   mockRunHeadlessJourney.mockResolvedValue({ pageId: 'form', passed: true, steps: [] });
+  mockExitAfterReport.mockReset();
 });
 
 afterEach(() => {
@@ -1189,6 +1194,94 @@ test('test frees the journey run slots when a signal stops the run', async () =>
     expect(exit).toHaveBeenCalledWith(143);
     expect(mockStop).toHaveBeenCalledTimes(1);
     expect(mockReleaseSlots).toHaveBeenCalledTimes(1);
+  } finally {
+    exit.mockRestore();
+    once.mockRestore();
+  }
+});
+
+test('test leaves the exit to a signal that interrupts a dev server run, after the server stops', async () => {
+  const { default: test } = await import('./test.js');
+  context.options.browser = true;
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => events.push(`exit ${code}`));
+  // The handler is called directly: a real signal would reach the test runner too.
+  const once = vi.spyOn(process, 'once');
+  try {
+    mockStop.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      events.push('stop');
+    });
+    mockExitAfterReport.mockImplementation(() => events.push('exitAfterReport'));
+    // The run goes on while the server stops, as journeys whose browser the signal ended do.
+    mockPost.mockImplementationOnce(async () => {
+      const [, onSignal] = once.mock.calls.find(([signal]) => signal === 'SIGINT');
+      onSignal();
+      return { data: { passed: true, steps: [] } };
+    });
+    await test({ context });
+    expect(events).toEqual(['stop', 'exit 130', 'exitAfterReport']);
+    expect(mockStop).toHaveBeenCalledTimes(1);
+  } finally {
+    exit.mockRestore();
+    once.mockRestore();
+  }
+});
+
+test('a run that throws after a signal waits for the signal handler to stop the server and exit', async () => {
+  const { default: test } = await import('./test.js');
+  context.options.browser = true;
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => events.push(`exit ${code}`));
+  // The handler is called directly: a real signal would reach the test runner too.
+  const once = vi.spyOn(process, 'once');
+  try {
+    mockStop.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      events.push('stop');
+    });
+    mockReleaseSlots.mockImplementation(() => events.push('release'));
+    mockPost.mockImplementationOnce(async () => {
+      const [, onSignal] = once.mock.calls.find(([signal]) => signal === 'SIGINT');
+      onSignal();
+      // Reporting the journey fails while the server stops, so the run throws.
+      context.logger.info = () => {
+        throw new Error('report failed');
+      };
+      return { data: { passed: true, steps: [] } };
+    });
+    await expect(test({ context })).rejects.toThrow('report failed');
+    expect(events).toEqual(['stop', 'release', 'exit 130']);
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(mockExitAfterReport).not.toHaveBeenCalled();
+  } finally {
+    exit.mockRestore();
+    once.mockRestore();
+  }
+});
+
+test('a signal ends the run with its exit code when the server fails to stop', async () => {
+  const { default: test } = await import('./test.js');
+  context.options.browser = true;
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => events.push(`exit ${code}`));
+  // The handler is called directly: a real signal would reach the test runner too.
+  const once = vi.spyOn(process, 'once');
+  try {
+    mockStop.mockRejectedValue(new Error('stop failed'));
+    mockReleaseSlots.mockImplementation(() => events.push('release'));
+    mockPost.mockImplementationOnce(async () => {
+      const [, onSignal] = once.mock.calls.find(([signal]) => signal === 'SIGTERM');
+      await onSignal();
+      return { data: { passed: true, steps: [] } };
+    });
+    await test({ context });
+    expect(events).toEqual(['release', 'exit 143']);
+    expect(logs.error.map((line) => line.message ?? line)).toContain('stop failed');
+    expect(mockStop).toHaveBeenCalledTimes(1);
   } finally {
     exit.mockRestore();
     once.mockRestore();
@@ -2565,4 +2658,53 @@ test('in CI, --build with no mode flag fails on a browser-only journey, and --he
   expect(logs.info).toContain('1 passed, 0 failed of 1 journeys, 1 browser-only not run');
   expect(logs.error).toEqual([]);
   expect(process.exitCode).toBeUndefined();
+});
+
+// Telemetry that takes a moment, so a call that does not wait for it ends the run before it is sent.
+function slowTelemetry({ events }) {
+  return vi.fn(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    events.push('telemetry');
+  });
+}
+
+test('test --build ends the process after it has reported, sent telemetry and closed the app', async () => {
+  const { default: test } = await import('./test.js');
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  headlessContext();
+  const events = [];
+  context.sendTelemetry = slowTelemetry({ events });
+  mockOpenTestApp.mockResolvedValue({
+    buildId: 'build-id-1',
+    close: vi.fn(async () => events.push('close')),
+  });
+  mockExitAfterReport.mockImplementation(() => events.push(`exit ${process.exitCode}`));
+  await test({ context });
+  expect(logs.info[logs.info.length - 1]).toBe('1 passed, 0 failed of 1 journeys');
+  expect(events).toEqual(['telemetry', 'close', 'exit undefined']);
+});
+
+test('test --build ends the process with the exit code of a run it refused', async () => {
+  const { default: test } = await import('./test.js');
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  headlessContext();
+  const events = [];
+  context.sendTelemetry = slowTelemetry({ events });
+  mockOpenTestApp.mockRejectedValue(new Error('No build found.'));
+  mockExitAfterReport.mockImplementation(() => events.push(`exit ${process.exitCode}`));
+  await test({ context });
+  expect(logs.error).toEqual(['No build found.']);
+  expect(events).toEqual(['telemetry', 'exit 1']);
+});
+
+test('test on a dev server ends the process after it has reported and sent telemetry', async () => {
+  const { default: test } = await import('./test.js');
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  context.sendTelemetry = slowTelemetry({ events });
+  mockStop.mockImplementation(async () => events.push('stop'));
+  mockExitAfterReport.mockImplementation(() => events.push(`exit ${process.exitCode}`));
+  await test({ context });
+  expect(logs.info[logs.info.length - 1]).toBe('1 passed, 0 failed of 1 journeys');
+  expect(events).toEqual(['stop', 'telemetry', 'exit undefined']);
 });
