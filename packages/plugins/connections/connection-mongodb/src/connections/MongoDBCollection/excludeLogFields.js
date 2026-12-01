@@ -121,13 +121,40 @@ function excludeUpdate(update, paths) {
   );
 }
 
-// An aggregation pipeline writes its output with $merge or $out, so each stage is excluded as
-// an update pipeline stage is. The documents a $documents stage creates and a $unionWith
-// pipeline adds join that output, and $merge's whenMatched pipeline updates the documents it
-// writes, so those are walked too. $out and the rest of $merge only name where it is written.
+// Stages that only pick, order or count documents set no field, so they are logged as they
+// are, as an update's filter is.
+const FILTER_STAGES = ['$match', '$sort', '$limit', '$skip', '$sample'];
+
+// A $lookup writes the documents its pipeline returns into the array at `as`, so a path under
+// `as` is read from inside those documents, and a path at or above `as` names all of them.
+function excludeLookup(lookup, paths) {
+  if (!type.isArray(lookup.pipeline) || !type.isString(lookup.as)) return lookup;
+  const asSegments = lookup.as.split('.');
+  if (paths.some((path) => startsWith(asSegments, path))) {
+    return { ...lookup, pipeline: EXCLUDED };
+  }
+  const innerPaths = paths
+    .filter((path) => startsWith(path, asSegments))
+    .map((path) => path.slice(asSegments.length));
+  return {
+    ...lookup,
+    pipeline: lookup.pipeline.map((stage) => excludePipelineStage(stage, innerPaths)),
+  };
+}
+
+// An aggregation pipeline writes its output with $merge or $out, so each stage that sets
+// fields is excluded as an update pipeline stage is. The documents a $documents stage creates
+// and a $unionWith or $lookup pipeline adds join that output, and $merge's whenMatched pipeline
+// updates the documents it writes, so those are walked too. $out and the rest of $merge only
+// name where it is written.
 function excludePipelineStage(stage, paths) {
   if (!type.isObject(stage)) return stage;
+  if (paths.length === 0) return stage;
   if ('$out' in stage) return stage;
+  if (FILTER_STAGES.some((name) => name in stage)) return stage;
+  if (type.isObject(stage.$lookup)) {
+    return { ...stage, $lookup: excludeLookup(stage.$lookup, paths) };
+  }
   if ('$documents' in stage) {
     return { ...stage, $documents: excludeRoot(stage.$documents, paths) };
   }

@@ -609,3 +609,45 @@ test('an aggregation pipeline walks $documents, $unionWith and $merge, and leave
     options: { allowDiskUse: true },
   });
 });
+
+test('an aggregation pipeline walks a $lookup pipeline from inside its as field and logs filter stages as they are', () => {
+  const lookup = (as) => ({
+    $lookup: {
+      from: 'sessions',
+      as,
+      pipeline: [{ $match: { refresh: 'kept' } }, { $documents: [{ refresh: 'r1', kind: 'k' }] }],
+    },
+  });
+  const record = excludeLogFields({
+    connection: { changeLog: { collection: logCollection, exclude: ['tokens.refresh'] } },
+    record: {
+      args: {
+        pipeline: [
+          { $match: { 'tokens.refresh': { $exists: true } } },
+          { $sort: { 'tokens.refresh': 1 } },
+          { $limit: 5 },
+          lookup('tokens'),
+          lookup('tokens.refresh'),
+          lookup('other'),
+        ],
+      },
+    },
+  });
+  expect(record.args.pipeline).toEqual([
+    { $match: { 'tokens.refresh': { $exists: true } } },
+    { $sort: { 'tokens.refresh': 1 } },
+    { $limit: 5 },
+    {
+      $lookup: {
+        from: 'sessions',
+        as: 'tokens',
+        pipeline: [
+          { $match: { refresh: 'kept' } },
+          { $documents: [{ refresh: EXCLUDED, kind: 'k' }] },
+        ],
+      },
+    },
+    { $lookup: { from: 'sessions', as: 'tokens.refresh', pipeline: EXCLUDED } },
+    lookup('other'),
+  ]);
+});
