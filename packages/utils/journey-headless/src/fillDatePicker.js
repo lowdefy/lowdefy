@@ -214,8 +214,9 @@ function checkDatePicker({ actor, block }) {
 // (state.pendingDate, with the text the input now shows), and commitDatePicker stores it when the
 // next step moves the focus off the picker or presses Enter in it (runHeadlessStep); a step that
 // moves no focus, as an expect or a wait, still sees the value the block held. A second fill of the
-// picker replaces the pending date, and Escape drops it (dropPendingDate). Text the picker cannot
-// read in its format fails the step, naming the format: a browser keeps the value as it was. Text
+// picker replaces the pending date, and Escape drops it (dropPendingDate). Empty text changes
+// nothing, as the picker reads no date from it. Other text the picker cannot read in its format
+// fails the step, naming the format: a browser keeps the value as it was. Text
 // the input shows already, the pending text included, changes nothing, as in a browser. A
 // read-only input (inputReadOnly) cannot be typed into. A picker whose format the run cannot know,
 // whose time needs confirming, that rules out dates, or with onOpenChange actions, needs a browser
@@ -240,6 +241,15 @@ async function fillDatePicker({ actor, block, step }) {
   actor.stepRunner.setLastInputBlockId(block.blockId);
   // Text the input shows already changes nothing: React fires no input change for it.
   if (text === (state.pendingDate?.text ?? readShownText({ block, format }))) {
+    return;
+  }
+  // Empty text reads as no date, and the picker counts it neither invalid nor a change
+  // (useInputProps): it keeps the date it holds, a typed one still pending included, which the
+  // blur then submits. Clearing the text does not clear the value.
+  if (text === '') {
+    if (!type.isUndefined(state.pendingDate)) {
+      state.pendingDate = { ...state.pendingDate, text };
+    }
     return;
   }
   const date = parseText({ format, text });

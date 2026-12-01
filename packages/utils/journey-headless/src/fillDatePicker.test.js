@@ -332,3 +332,44 @@ test('A picker with its own format runs headless in an app with i18n', async () 
   expect(result.passed).toBe(true);
   expect(result.state.when).toBe(new Date(Date.UTC(2099, 11, 1)).toISOString());
 });
+
+test.each([
+  ['DateSelector', {}, '2099-12-31', new Date(Date.UTC(2099, 11, 31))],
+  ['MonthSelector', {}, '2099-12', new Date(Date.UTC(2099, 11, 1))],
+  ['WeekSelector', {}, '2099-5th', new Date(Date.UTC(2099, 0, 25))],
+  ['DateTimeSelector', { needConfirm: false }, '2099-12-31 15:30', new Date(2099, 11, 31, 15, 30)],
+])(
+  'An empty fill of a %s keeps its date, as the picker reads no date from empty text',
+  async (type, properties, typed, stored) => {
+    const { log, result } = await runTestJourney({
+      pages: [page({ properties, type })],
+      steps: [
+        { fill: { blockId: 'when', value: typed } },
+        { press: 'Enter' },
+        { fill: { blockId: 'when', value: '' } },
+        { click: 'save' },
+      ],
+    });
+    expect(result.failure).toBeUndefined();
+    expect(result.browserOnly).toBeUndefined();
+    expect(result.passed).toBe(true);
+    expect(result.state.when).toBe(stored.toISOString());
+    expect(readLog(log)).toEqual([['onChange', { value: stored }], ['onClick']]);
+  }
+);
+
+test('An empty fill after a typed date leaves that date pending, and the blur submits it', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ type: 'MonthSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12' } },
+      { fill: { blockId: 'when', value: '' } },
+      { click: 'save' },
+    ],
+  });
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: new Date(Date.UTC(2099, 11, 1)) }],
+    ['onClick'],
+  ]);
+});
