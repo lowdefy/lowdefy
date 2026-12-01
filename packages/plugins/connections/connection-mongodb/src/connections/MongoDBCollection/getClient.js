@@ -32,7 +32,8 @@ import { MongoClient } from 'mongodb';
 // copy, whatever its driver.
 //
 // The key carries the registry's shape version: a release that changes the shape takes a new key,
-// so copies of different releases never read each other's entries.
+// so copies of different releases never read each other's entries. A copy from before the registry
+// keeps a module-level cache this closeClients cannot reach.
 const REGISTRY_KEY = Symbol.for('@lowdefy/connection-mongodb/clients.v1');
 
 globalThis[REGISTRY_KEY] ??= new Map();
