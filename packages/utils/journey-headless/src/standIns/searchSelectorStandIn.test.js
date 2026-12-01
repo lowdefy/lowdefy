@@ -387,3 +387,37 @@ test('a CallMethod on a searching selector, such as setData, needs the browser',
       'Block "company" is of type Selector, which has no headless stand-in for CallMethod setData: the step runs in a browser.',
   });
 });
+
+test.each(['MultipleSelector', 'TreeMultipleSelector'])(
+  'a select of an option a %s holds already unticks it, as its dropdown pick does in a browser',
+  async (type) => {
+    const { log, result } = await runTestJourney({
+      pages: [
+        {
+          id: 'home',
+          blocks: [
+            {
+              id: 'company',
+              type,
+              properties: { options: COMPANIES },
+              events: { onChange: [record('onChange')] },
+            },
+          ],
+        },
+      ],
+      steps: [
+        { select: { blockId: 'company', value: 'Audit Avis' } },
+        { select: { blockId: 'company', value: 'Audit Bravo' } },
+        { select: { blockId: 'company', value: 'Audit Avis' } },
+        { expect: { state: { path: 'company', equals: ['bravo'] } } },
+      ],
+    });
+    expect(result.failure).toBeUndefined();
+    expect(result.passed).toBe(true);
+    expect(readLog(log)).toEqual([
+      ['onChange', { value: ['avis'] }],
+      ['onChange', { value: ['avis', 'bravo'] }],
+      ['onChange', { value: ['bravo'] }],
+    ]);
+  }
+);

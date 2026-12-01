@@ -21,6 +21,7 @@ import { serializer, type, urlQuery as urlQueryFn } from '@lowdefy/helpers';
 import collectBlockParents from './collectBlockParents.js';
 import createActorClient from './createActorClient.js';
 import createLocation from './createLocation.js';
+import INLINE_OPTION_TYPES from './INLINE_OPTION_TYPES.js';
 import fireMountEvents from './fireMountEvents.js';
 import movePopupFocus from './movePopupFocus.js';
 import readOptionLabelText from './readOptionLabelText.js';
@@ -353,6 +354,10 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     hostName: 'headless run',
     readLabelText: readOptionLabelText,
     timeout: stepTimeout,
+    // The browser runner's select clicks a dropdown option, and antd's multi-selects untick an
+    // option picked already; on a checkbox group it ticks the box and leaves a ticked one as it is
+    // (runJourneySteps' tickCheckboxOption).
+    unticksOption: ({ block }) => !INLINE_OPTION_TYPES.has(block.type),
   });
   return actor;
 }

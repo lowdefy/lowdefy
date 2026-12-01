@@ -60,6 +60,7 @@ const BLOCK_METAS = {
   Descriptions: { category: 'container' },
   Divider: { category: 'display' },
   Button: { category: 'display' },
+  CheckboxSelector: { category: 'input', valueType: 'array' },
   ClickableHtml: { category: 'display' },
   ColorSelector: { category: 'input', valueType: 'string' },
   ConfirmModal: { category: 'container' },

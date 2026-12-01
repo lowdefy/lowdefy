@@ -313,3 +313,29 @@ test('A click on the NumberInput that has the focus does not blur it', async () 
     step: { click: 'qty' },
   });
 });
+
+test('A select on a CheckboxSelector ticks the box and leaves a ticked one unclicked, as the browser does', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        blocks: [
+          {
+            id: 'regions',
+            type: 'CheckboxSelector',
+            properties: { options: ['North', 'South'] },
+            events: { onChange: [record('onChange')] },
+          },
+        ],
+      },
+    ],
+    steps: [
+      { select: { blockId: 'regions', value: 'North' } },
+      { select: { blockId: 'regions', value: 'North' } },
+      { expect: { state: { path: 'regions', equals: ['North'] } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([['onChange', { value: ['North'] }]]);
+});
