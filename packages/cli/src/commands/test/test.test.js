@@ -1229,6 +1229,65 @@ test('test leaves the exit to a signal that interrupts a dev server run, after t
   }
 });
 
+test('a run that throws after a signal waits for the signal handler to stop the server and exit', async () => {
+  const { default: test } = await import('./test.js');
+  context.options.browser = true;
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => events.push(`exit ${code}`));
+  // The handler is called directly: a real signal would reach the test runner too.
+  const once = vi.spyOn(process, 'once');
+  try {
+    mockStop.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      events.push('stop');
+    });
+    mockReleaseSlots.mockImplementation(() => events.push('release'));
+    mockPost.mockImplementationOnce(async () => {
+      const [, onSignal] = once.mock.calls.find(([signal]) => signal === 'SIGINT');
+      onSignal();
+      // Reporting the journey fails while the server stops, so the run throws.
+      context.logger.info = () => {
+        throw new Error('report failed');
+      };
+      return { data: { passed: true, steps: [] } };
+    });
+    await expect(test({ context })).rejects.toThrow('report failed');
+    expect(events).toEqual(['stop', 'release', 'exit 130']);
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(mockExitAfterReport).not.toHaveBeenCalled();
+  } finally {
+    exit.mockRestore();
+    once.mockRestore();
+  }
+});
+
+test('a signal ends the run with its exit code when the server fails to stop', async () => {
+  const { default: test } = await import('./test.js');
+  context.options.browser = true;
+  writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
+  const events = [];
+  const exit = vi.spyOn(process, 'exit').mockImplementation((code) => events.push(`exit ${code}`));
+  // The handler is called directly: a real signal would reach the test runner too.
+  const once = vi.spyOn(process, 'once');
+  try {
+    mockStop.mockRejectedValue(new Error('stop failed'));
+    mockReleaseSlots.mockImplementation(() => events.push('release'));
+    mockPost.mockImplementationOnce(async () => {
+      const [, onSignal] = once.mock.calls.find(([signal]) => signal === 'SIGTERM');
+      await onSignal();
+      return { data: { passed: true, steps: [] } };
+    });
+    await test({ context });
+    expect(events).toEqual(['release', 'exit 143']);
+    expect(logs.error.map((line) => line.message ?? line)).toContain('stop failed');
+    expect(mockStop).toHaveBeenCalledTimes(1);
+  } finally {
+    exit.mockRestore();
+    once.mockRestore();
+  }
+});
+
 test('test --build without --headless runs headless on the production build', async () => {
   const { default: test } = await import('./test.js');
   writeJourneyFile('a.yaml', journeyYaml({ name: 'first journey' }));
