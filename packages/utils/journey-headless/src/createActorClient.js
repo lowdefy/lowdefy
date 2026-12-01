@@ -17,6 +17,7 @@
 import { createLowdefyCore } from '@lowdefy/client-core';
 import { createLink, getAppContext, getTrace } from '@lowdefy/engine';
 import { ConfigError } from '@lowdefy/errors';
+import { type } from '@lowdefy/helpers';
 
 import browserOnlyActions from './browserOnlyActions.js';
 import createBrowserActionStub from './createBrowserActionStub.js';
@@ -35,7 +36,7 @@ import createSinkLogger from './createSinkLogger.js';
 // - displayMessage: each message is recorded.
 // - handleError and the logger: errors go to the host's error sink.
 // - an action only a browser can carry out is a stub that tells onBrowserOnly why the journey
-//   needs the browser.
+//   needs the browser. UpdateSession runs: it re-applies the actor's user (readSessionUser).
 // - the websocket client is inert (createInertWebSocketClient): a subscribe succeeds and no
 //   message arrives, and a publish tells onBrowserOnly.
 // - window.history: a URL a plugin pushes or replaces goes to onHistoryChange (createNodeHistory).
@@ -53,9 +54,32 @@ function createActorClient({
 }) {
   const globals = createNodeGlobals({ onHistoryChange, path: '', urlQuery: {} });
   const lowdefy = {};
+  // The session the page's UpdateSession refreshes (client-core's updateSession, which refreshes
+  // the session, then sets the caller the server resolves with setLowdefyUser). A headless
+  // journey's user is injected and fixed by the journey, not signed in, so a refresh finds the
+  // same user: the actor's, resolved as the page renders it (host.resolveUser), and the page goes
+  // on as that user, as it does in a browser when the server has changed nothing. A journey that
+  // relies on the server changing the user mid-journey (new roles) needs the browser. An app with
+  // no auth stack refuses it with the web client's ConfigError (AuthNotConfigured), as a browser
+  // does.
+  function readSessionUser() {
+    if (host.readArtifact('auth.json').configured !== true) {
+      throw new ConfigError(
+        'Auth is not configured. Add an "auth" section to lowdefy.yaml to use auth actions.'
+      );
+    }
+    return host.resolveUser(actor.user);
+  }
   createLowdefyCore({
     apiBase: '',
-    auth: { authConfig: {} },
+    auth: {
+      authConfig: {},
+      getResolvedUser: async () => ({ user: readSessionUser() }),
+      refreshSession: async () => {
+        const user = readSessionUser();
+        return { data: type.isNone(user) ? null : { user }, error: null };
+      },
+    },
     basePath: '',
     host: createNodeClientHost({ globals, router }),
     lowdefy,

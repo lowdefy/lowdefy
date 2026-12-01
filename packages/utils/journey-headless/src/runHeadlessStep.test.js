@@ -339,3 +339,26 @@ test('A select on a CheckboxSelector ticks the box and leaves a ticked one uncli
   expect(result.passed).toBe(true);
   expect(readLog(log)).toEqual([['onChange', { value: ['North'] }]]);
 });
+
+test('A page that calls UpdateSession on mount runs headless as the journey user', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        events: {
+          onMount: [
+            { id: 'refresh', type: 'UpdateSession' },
+            { id: 'who', type: 'SetState', params: { member: { _user: 'id' } } },
+          ],
+        },
+        blocks: [{ id: 'save', type: 'Button', events: { onClick: [record('save')] } }],
+      },
+    ],
+    steps: [{ click: 'save' }, { expect: { state: { path: 'member', equals: 'u1' } } }],
+    user: { id: 'u1', roles: ['member'] },
+  });
+  expect(result.browserOnly).toBeUndefined();
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([['save']]);
+});

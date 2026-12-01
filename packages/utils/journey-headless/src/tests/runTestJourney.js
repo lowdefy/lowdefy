@@ -33,14 +33,16 @@ import runHeadlessJourney from '../runHeadlessJourney.js';
 // - SetFocus: a browser-only action, which the runner replaces with its stub.
 // - Wait: waits `params` ms, as a request that takes that long to answer does.
 // - Request: appends { blockId, name: 'request:<requestId>' } to the log, and sends nothing.
-// - CallMethod, Link (to a pageId), SetState, Subscribe, Unsubscribe and Publish, as actions-core's.
+// - CallMethod, Link (to a pageId), SetState, Subscribe, Unsubscribe, Publish and UpdateSession, as
+//   actions-core's.
 // - PushUrl and ReplaceUrl: window.history.pushState and replaceState with the URL in params, as a
 //   plugin that keeps a list's filter in the URL calls them.
 // A page's subscriptions are written as on a page, each with its events as action lists.
 // Its operators are _state, as operators-js reads state with a path, _url_query, as operators-js
-// reads the page's URL query, and _js, which calls the function the page's jsMap holds for its hash
-// and fails as operators-js does when it holds none. The journey opens its first page with
-// `urlQuery`.
+// reads the page's URL query, _user, as operators-js reads the user the page renders, and _js,
+// which calls the function the page's jsMap holds for its hash and fails as operators-js does
+// when it holds none. The journey opens its first page with `urlQuery`, as `user`: the user object
+// the host resolves for every actor (null by default). The app's auth is configured.
 // A page's _jsEntries (module text, as the dev server's page route sends it) rides on its config;
 // `jsMap` is the client map the app loaded, {} by default.
 
@@ -181,6 +183,7 @@ async function runTestJourney({
   steps,
   stepTimeout = 300,
   urlQuery,
+  user = null,
 }) {
   const log = [];
   const built = Object.fromEntries(pages.map((page) => [page.id, buildPage(page)]));
@@ -223,6 +226,7 @@ async function runTestJourney({
         SetState: ({ methods, params }) => methods.setState(params),
         Subscribe: ({ methods, params }) => methods.subscribe(params),
         Unsubscribe: ({ methods, params }) => methods.unsubscribe(params),
+        UpdateSession: ({ methods }) => methods.updateSession(),
         Wait: ({ params }) => new Promise((resolve) => setTimeout(resolve, params)),
       },
       blockMetas: BLOCK_METAS,
@@ -236,9 +240,13 @@ async function runTestJourney({
         },
         _state: ({ params, state }) => get(state, params),
         _url_query: readUrlQuery,
+        _user: ({ params, user: pageUser }) => get(pageUser, params),
       },
     }),
     readArtifact: (name) => {
+      if (name === 'auth.json') {
+        return { configured: true };
+      }
       const pageId = name.match(/^pages\/([^/]+)\.json$/)?.[1];
       if (!type.isUndefined(pageId) && Object.hasOwn(built, pageId)) {
         return built[pageId];
@@ -252,7 +260,7 @@ async function runTestJourney({
       }
       return { matchedPath: id, pageConfig: built[id], pageId: id, pathParams: {} };
     },
-    resolveUser: () => null,
+    resolveUser: () => user,
     rootConfig,
     scrubCredentials: (value) => value,
     system: () => undefined,

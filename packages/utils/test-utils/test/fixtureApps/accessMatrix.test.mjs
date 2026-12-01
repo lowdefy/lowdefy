@@ -84,6 +84,7 @@ test('accessMatrix lists every page route and every endpoint of the build, with 
     'text_targets',
     'ticket',
     'timing',
+    'update_session',
     'walled',
   ]);
   expect(Object.keys(matrix.endpoints)).toEqual([
