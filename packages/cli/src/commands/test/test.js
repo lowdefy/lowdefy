@@ -25,6 +25,7 @@ import formatNoTestsMatched from './formatNoTestsMatched.js';
 import formatSkippedJourney from './formatSkippedJourney.js';
 import formatBrowserOnlyNote from './formatBrowserOnlyNote.js';
 import devBuildHash from './devBuildHash.js';
+import exitAfterReport from './exitAfterReport.js';
 import hashBuild from './hashBuild.js';
 import hashConfigSources from './hashConfigSources.js';
 import isFullSuiteRun from './isFullSuiteRun.js';
@@ -55,9 +56,9 @@ import writeTestRun from './writeTestRun.js';
 
 const SIGNAL_EXIT_CODES = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 
-function refuse({ context, message }) {
+async function refuse({ context, message }) {
   context.logger.error(message);
-  context.sendTelemetry();
+  await context.sendTelemetry();
   process.exitCode = 1;
 }
 
@@ -80,7 +81,7 @@ function failInCiOnSkip({ context, browserOnly, inProcess, build }) {
 async function testAccessAlone({ context, updateAccess }) {
   const opened = await openBuildApp({ context });
   if (!type.isUndefined(opened.refused)) {
-    refuse({ context, message: opened.refused });
+    await refuse({ context, message: opened.refused });
     return;
   }
   let step;
@@ -96,13 +97,13 @@ async function testAccessAlone({ context, updateAccess }) {
   if (step.failed) {
     process.exitCode = 1;
   }
-  context.sendTelemetry();
+  await context.sendTelemetry();
 }
 
-async function test({ context }) {
+async function runTest({ context }) {
   const { access, updateAccess, error: accessError } = readAccessMode({ options: context.options });
   if (accessError) {
-    refuse({ context, message: accessError });
+    await refuse({ context, message: accessError });
     return;
   }
   if (access || updateAccess) {
@@ -111,12 +112,12 @@ async function test({ context }) {
   }
   const { repeat, error: repeatError } = parseRepeat(context.options.repeat);
   if (repeatError) {
-    refuse({ context, message: repeatError });
+    await refuse({ context, message: repeatError });
     return;
   }
   const { runner, build, error: modeError } = readTestMode({ options: context.options });
   if (modeError) {
-    refuse({ context, message: modeError });
+    await refuse({ context, message: modeError });
     return;
   }
   const headless = runner === 'headless';
@@ -129,7 +130,7 @@ async function test({ context }) {
         repeat,
       });
   if (concurrencyError) {
-    refuse({ context, message: concurrencyError });
+    await refuse({ context, message: concurrencyError });
     return;
   }
   const tier = parseTier(context.options.tier);
@@ -140,7 +141,7 @@ async function test({ context }) {
     error: selectionError,
   } = parseTestSelection({ filter: context.options.filter, tags: context.options.tag });
   if (selectionError) {
-    refuse({ context, message: selectionError });
+    await refuse({ context, message: selectionError });
     return;
   }
   const givenPaths = context.options.paths ?? [];
@@ -152,7 +153,7 @@ async function test({ context }) {
       configDirectory: context.directories.config,
     });
     if (resolved.error) {
-      refuse({ context, message: resolved.error });
+      await refuse({ context, message: resolved.error });
       return;
     }
     paths = resolved.files;
@@ -182,7 +183,7 @@ async function test({ context }) {
   const secrets = readTestSecrets({ env: process.env });
   const opened = await openBuildApp({ context, secrets });
   if (!type.isUndefined(opened.refused)) {
-    refuse({ context, message: opened.refused });
+    await refuse({ context, message: opened.refused });
     return;
   }
   try {
@@ -230,17 +231,17 @@ async function testJourneys({
   if (selected.length === 0) {
     const noMatch = formatNoTestsMatched({ paths: givenPaths, filters, tags, flagPrefix: '--' });
     if (!type.isUndefined(noMatch)) {
-      refuse({ context, message: noMatch });
+      await refuse({ context, message: noMatch });
       return;
     }
     // A directory named on the command line is a run that expects journeys;
     // finding none there is a mistyped path, not an app without tests yet.
     if (!type.isNone(context.options.journeysDirectory)) {
-      refuse({ context, message: `No journeys found in ${context.directories.journeys}.` });
+      await refuse({ context, message: `No journeys found in ${context.directories.journeys}.` });
       return;
     }
     context.logger.warn('No tests found. Add journeys to tests/journeys/.');
-    context.sendTelemetry();
+    await context.sendTelemetry();
     return;
   }
 
@@ -254,7 +255,7 @@ async function testJourneys({
     if (linted.failed) {
       process.exitCode = 1;
     }
-    context.sendTelemetry();
+    await context.sendTelemetry();
     return;
   }
 
@@ -266,13 +267,13 @@ async function testJourneys({
     fullTierOption: '--tier full',
   });
   if (!type.isUndefined(tiered.refused)) {
-    refuse({ context, message: tiered.refused });
+    await refuse({ context, message: tiered.refused });
     return;
   }
   tiered.skipped.forEach((skipped) => context.logger.info(formatSkippedJourney({ skipped })));
   if (tiered.selected.length === 0) {
     context.logger.info(summariseResults({ results: [], skipped: tiered.skipped.length }).text);
-    context.sendTelemetry();
+    await context.sendTelemetry();
     return;
   }
 
@@ -298,7 +299,7 @@ async function testJourneys({
       inProcess: ran.inProcess,
       build: true,
     });
-    context.sendTelemetry();
+    await context.sendTelemetry();
     return;
   }
 
@@ -454,7 +455,14 @@ async function testJourneys({
     context.logger.info(note);
   }
   failInCiOnSkip({ context, browserOnly, inProcess, build: false });
-  context.sendTelemetry();
+  await context.sendTelemetry();
+}
+
+// The run has reported, closed what it opened and sent its telemetry by the time runTest returns.
+// It ends the process itself, since a plugin can leave a handle open that would keep it running.
+async function test({ context }) {
+  await runTest({ context });
+  await exitAfterReport();
 }
 
 export default test;

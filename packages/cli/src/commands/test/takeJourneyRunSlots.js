@@ -49,7 +49,7 @@ async function takeJourneyRunSlots({
         'Another journey run in this worktree is still going. Wait for it to finish; do not start your own dev server.'
       );
     }
-    context.sendTelemetry();
+    await context.sendTelemetry();
     process.exitCode = BUSY_EXIT_CODE;
     return null;
   }
