@@ -23,7 +23,7 @@ import checkHeadlessPressRails from './checkHeadlessPressRails.js';
 import checkHeadlessRails from './checkHeadlessRails.js';
 import checkFillTarget from './checkFillTarget.js';
 import fillColorSelector from './fillColorSelector.js';
-import fillDatePicker from './fillDatePicker.js';
+import fillDatePicker, { commitDatePicker, hasPendingDate } from './fillDatePicker.js';
 import fillNumberInput, { checkNumberInputBlur, checkNumberInputEnter } from './fillNumberInput.js';
 import findComponentValue from './findComponentValue.js';
 import findAutoOpenedDropdown from './findAutoOpenedDropdown.js';
@@ -76,16 +76,17 @@ function opensOnHover({ actor, target }) {
   return trigger === 'hover';
 }
 
-// The NumberInput a step moves the focus off, or null: the one filled last, while it has the focus
+// The input a step moves the focus off, or null: the one filled last, while it has the focus
 // (page.inputFocused), when the step clicks another block, opens a dropdown by clicking it, or
-// fills or selects another block. Its blur flushes its text (checkNumberInputBlur). A journey with
-// no page (calls alone) has no focus.
-function readBlurredNumberInput({ actor, key, step }) {
+// fills or selects another block. Its blur flushes a NumberInput's text (checkNumberInputBlur) and
+// submits the date a fill left pending in a date picker (commitDatePicker). A journey with no page
+// (calls alone) has no focus.
+function readBlurredInput({ actor, key, step }) {
   if (actor.page?.inputFocused !== true) {
     return null;
   }
   const block = actor.page.context._internal.RootSlots.map[actor.stepRunner.lastInputBlockId()];
-  if (type.isNone(block) || block.type !== 'NumberInput') {
+  if (type.isNone(block)) {
     return null;
   }
   if (INPUT_FOCUS_KEYS.includes(key)) {
@@ -277,11 +278,17 @@ async function runHeadlessStep({ actors, answer, host, rails, since, step, stepT
       return undefined;
     }
   }
-  const blurred = readBlurredNumberInput({ actor, key, step });
-  const flushed = blurred === null ? undefined : checkNumberInputBlur({ actor, block: blurred });
-  if (!type.isUndefined(flushed)) {
-    actor.browserOnly.push(flushed);
-    return undefined;
+  const blurred = readBlurredInput({ actor, key, step });
+  if (blurred?.type === 'NumberInput') {
+    const flushed = checkNumberInputBlur({ actor, block: blurred });
+    if (!type.isUndefined(flushed)) {
+      actor.browserOnly.push(flushed);
+      return undefined;
+    }
+  }
+  if (blurred !== null && hasPendingDate({ actor, block: blurred })) {
+    commitDatePicker({ actor, block: blurred });
+    await actor.settle();
   }
   noteFocus({ actor, key, step });
   if (key === 'press' && step.press === 'Escape') {
@@ -383,6 +390,11 @@ async function runHeadlessStep({ actors, answer, host, rails, since, step, stepT
           actor.browserOnly.push(flushed);
           return undefined;
         }
+      }
+      // Enter in a date picker submits the date a fill left pending, before onPressEnter.
+      if (hasPendingDate({ actor, block: focused })) {
+        commitDatePicker({ actor, block: focused });
+        await actor.settle();
       }
       const standIn = BLOCK_STAND_INS[focused.type];
       if (type.isFunction(standIn?.fill) && !type.isFunction(standIn.press)) {

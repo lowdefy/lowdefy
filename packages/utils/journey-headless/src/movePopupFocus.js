@@ -17,6 +17,7 @@
 import { type } from '@lowdefy/helpers';
 
 import collectBlockParents from './collectBlockParents.js';
+import { commitDatePicker } from './fillDatePicker.js';
 import { checkNumberInputBlur } from './fillNumberInput.js';
 import readFocusedInput from './readFocusedInput.js';
 import readShownBlock from './readShownBlock.js';
@@ -40,10 +41,15 @@ function restoresFocus({ block }) {
 }
 
 // The focus leaves `input` (or no input): a NumberInput's blur flushes its text, which marks the
-// step browser-only when the flush changes the number (checkNumberInputBlur).
+// step browser-only when the flush changes the number (checkNumberInputBlur), and a date picker's
+// submits the date a fill left pending (commitDatePicker).
 function leaveInput({ actor, input }) {
   actor.page.inputFocused = false;
-  if (input === null || input.type !== 'NumberInput') {
+  if (input === null) {
+    return;
+  }
+  commitDatePicker({ actor, block: input });
+  if (input.type !== 'NumberInput') {
     return;
   }
   const flushed = checkNumberInputBlur({ actor, block: input });

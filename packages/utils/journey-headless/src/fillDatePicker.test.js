@@ -23,15 +23,18 @@ function page({ events = {}, properties = {}, type }) {
     id: 'home',
     blocks: [
       { id: 'when', type, properties, events: { onChange: [record('onChange')], ...events } },
+      { id: 'note', type: 'TextInput', events: { onChange: [record('onChange')] } },
+      { id: 'save', type: 'Button', events: { onClick: [record('onClick')] } },
     ],
   };
 }
 
+// A fill, then Enter, which submits the date the picker read.
 async function fill({ events, i18n, properties, type, value }) {
   return runTestJourney({
     i18n,
     pages: [page({ events, properties, type })],
-    steps: [{ fill: { blockId: 'when', value } }],
+    steps: [{ fill: { blockId: 'when', value } }, { press: 'Enter' }],
   });
 }
 
@@ -117,11 +120,129 @@ test('A fill of the date the picker shows already changes nothing and fires no o
     pages: [page({ type: 'MonthSelector' })],
     steps: [
       { fill: { blockId: 'when', value: '2099-12' } },
+      { press: 'Enter' },
       { fill: { blockId: 'when', value: '2099-12' } },
+      { press: 'Enter' },
     ],
   });
   expect(result.passed).toBe(true);
   expect(readLog(log)).toEqual([['onChange', { value: new Date(Date.UTC(2099, 11, 1)) }]]);
+});
+
+test('A fill holds the typed date until the focus leaves the picker, which submits it before the click', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ type: 'DateSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12-31' } },
+      { expect: { state: { path: 'when', equals: null } } },
+      { click: 'save' },
+      { expect: { state: { path: 'when', equals: '2099-12-31T00:00:00.000Z' } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: new Date(Date.UTC(2099, 11, 31)) }],
+    ['onClick'],
+  ]);
+});
+
+test('A fill of another input moves the focus off the picker, which submits the typed date', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ type: 'DateSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12-31' } },
+      { fill: { blockId: 'note', value: 'Due' } },
+    ],
+  });
+  expect(result.passed).toBe(true);
+  expect(result.state.when).toBe(new Date(Date.UTC(2099, 11, 31)).toISOString());
+  expect(readLog(log).map(([name, event]) => [name, event.value])).toEqual([
+    ['onChange', new Date(Date.UTC(2099, 11, 31))],
+    ['onChange', 'Due'],
+  ]);
+});
+
+test('A second fill of the picker replaces the typed date, and the blur submits the last one', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ type: 'DateSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12-30' } },
+      { fill: { blockId: 'when', value: '2099-12-31' } },
+      { click: 'save' },
+    ],
+  });
+  expect(result.passed).toBe(true);
+  expect(result.state.when).toBe(new Date(Date.UTC(2099, 11, 31)).toISOString());
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: new Date(Date.UTC(2099, 11, 31)) }],
+    ['onClick'],
+  ]);
+});
+
+test('Escape in the picker drops the typed date: the blur after it submits nothing', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ type: 'DateSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12-31' } },
+      { press: 'Escape' },
+      { click: 'save' },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.browserOnly).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(result.state.when).toBeNull();
+  expect(readLog(log)).toEqual([['onClick']]);
+});
+
+test('A fill that types a date back to the one the picker holds submits no change', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ type: 'DateSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12-31' } },
+      { press: 'Enter' },
+      { fill: { blockId: 'when', value: '2099-12-30' } },
+      { fill: { blockId: 'when', value: '2099-12-31' } },
+      { click: 'save' },
+    ],
+  });
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: new Date(Date.UTC(2099, 11, 31)) }],
+    ['onClick'],
+  ]);
+});
+
+test('A WeekSelector reads and writes a Wo format as the picker does, as wo', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [page({ properties: { format: 'YYYY-Wo' }, type: 'WeekSelector' })],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-5th' } },
+      { press: 'Enter' },
+      { fill: { blockId: 'when', value: '2099-5th' } },
+      { fill: { blockId: 'when', value: '2099-6th' } },
+      { press: 'Enter' },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: new Date(Date.UTC(2099, 0, 25)) }],
+    ['onChange', { value: new Date(Date.UTC(2099, 1, 1)) }],
+  ]);
+});
+
+test('A fill a Wo format cannot read names the format with an example in wo', async () => {
+  const { result } = await fill({
+    properties: { format: 'YYYY-Wo' },
+    type: 'WeekSelector',
+    value: 'week five',
+  });
+  expect(result.passed).toBe(false);
+  expect(result.failure.message).toBe(
+    'Fill of block "when" (WeekSelector) types a date in its format "YYYY-Wo", such as "2099-25th"; it cannot read "week five".'
+  );
 });
 
 test('A WeekSelector fill reads a format with its week year', async () => {

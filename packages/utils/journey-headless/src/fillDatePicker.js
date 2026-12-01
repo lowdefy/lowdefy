@@ -28,6 +28,8 @@ import collectBlockParents from './collectBlockParents.js';
 import hasEventActions from './hasEventActions.js';
 import HeadlessStepError from './HeadlessStepError.js';
 import listBlockAncestors from './listBlockAncestors.js';
+import readStandInState from './readStandInState.js';
+import fireEvent from './standIns/fireEvent.js';
 import knowsAntdLocale from './standIns/knowsAntdLocale.js';
 
 // The plugins @rc-component/picker's dayjs config extends, so a format reads and writes as there.
@@ -61,6 +63,13 @@ const EXAMPLE_DATE = dayjs(new Date(2099, 5, 15, 15, 30));
 
 function isWeekFormat(format) {
   return format.includes('wo') || format.includes('Wo');
+}
+
+// A date as the picker writes it in a format: @rc-component/picker's dayjs config swaps the first
+// `Wo` in a format for `wo` (the week of the year as an ordinal), since dayjs reads `W` as the ISO
+// week, which needs a plugin the picker does not load.
+function formatDate({ date, format }) {
+  return date.locale('en').format(format.replace('Wo', 'wo'));
 }
 
 // Why the block's format cannot be known, or undefined (readFormat).
@@ -160,9 +169,12 @@ function readShownText({ block, format }) {
   const properties = block.eval.properties ?? {};
   if (block.type === 'DateTimeSelector') {
     const shown = properties.selectUTC ? dayjs.utc(block.value) : dayjs(block.value);
-    return shown.locale('en').format(format);
+    return formatDate({ date: shown, format });
   }
-  return dayjs.utc(block.value).startOf(DATE_PICKERS[block.type].unit).locale('en').format(format);
+  return formatDate({
+    date: dayjs.utc(block.value).startOf(DATE_PICKERS[block.type].unit),
+    format,
+  });
 }
 
 // Why the fill needs a browser, or undefined.
@@ -196,16 +208,19 @@ function checkDatePicker({ actor, block }) {
 
 // A fill of a date picker, as antd's DatePicker (@rc-component/picker) reads the text Playwright
 // types: in the block's format (its `format` property, else the block's default when the app has
-// no locale), and the block's onChange stores the date it read as its value (toValue), as a Date,
-// never the text, and fires onChange with { value }. A browser commits the typed date as the focus
-// leaves the picker or Enter is pressed; a headless run commits it with the fill, which a step
-// after it that moves the focus, as a click does, sees the same. Text the picker cannot read in
-// its format fails the step, naming the format: a browser keeps the value as it was. Text the input
-// shows already changes nothing and fires no onChange, as in a browser. A read-only
-// input (inputReadOnly) cannot be typed into. A picker whose format the run cannot know, whose
-// time needs confirming, that rules out dates, or with onOpenChange actions, needs a browser (checkDatePicker), as does a
-// block holding a date that is no picker modelled here. The fill's own checks have passed
-// (checkFillTarget).
+// no locale). The picker holds the date it read until the focus leaves the picker or Enter is
+// pressed, and only then does the block's onChange store it (toValue), as a Date, never the text,
+// and fire onChange with { value }. So the fill keeps it pending in the block's headless state
+// (state.pendingDate, with the text the input now shows), and commitDatePicker stores it when the
+// next step moves the focus off the picker or presses Enter in it (runHeadlessStep); a step that
+// moves no focus, as an expect or a wait, still sees the value the block held. A second fill of the
+// picker replaces the pending date, and Escape drops it (dropPendingDate). Text the picker cannot
+// read in its format fails the step, naming the format: a browser keeps the value as it was. Text
+// the input shows already, the pending text included, changes nothing, as in a browser. A
+// read-only input (inputReadOnly) cannot be typed into. A picker whose format the run cannot know,
+// whose time needs confirming, that rules out dates, or with onOpenChange actions, needs a browser
+// (checkDatePicker), as does a block holding a date that is no picker modelled here. The fill's
+// own checks have passed (checkFillTarget).
 async function fillDatePicker({ actor, block, step }) {
   const browserOnly = checkDatePicker({ actor, block });
   if (!type.isUndefined(browserOnly)) {
@@ -221,14 +236,15 @@ async function fillDatePicker({ actor, block, step }) {
   }
   const format = readFormat({ block });
   const text = String(step.fill.value);
+  const state = readStandInState({ actor, block });
+  actor.stepRunner.setLastInputBlockId(block.blockId);
   // Text the input shows already changes nothing: React fires no input change for it.
-  if (text === readShownText({ block, format })) {
-    actor.stepRunner.setLastInputBlockId(block.blockId);
+  if (text === (state.pendingDate?.text ?? readShownText({ block, format }))) {
     return;
   }
   const date = parseText({ format, text });
   if (date === null) {
-    const example = EXAMPLE_DATE.locale('en').format(format);
+    const example = formatDate({ date: EXAMPLE_DATE, format });
     throw new HeadlessStepError(
       `Fill of ${description} types a date in its format "${format}", such as "${example}"; it cannot read ${JSON.stringify(
         step.fill.value
@@ -236,10 +252,48 @@ async function fillDatePicker({ actor, block, step }) {
       { actual: step.fill.value, expected: `a date in the format "${format}"` }
     );
   }
-  await actor.stepRunner.run({
-    step: { fill: { ...step.fill, value: toValue({ block, date }) } },
-  });
-  await actor.settle();
+  state.pendingDate = { text, value: toValue({ block, date }) };
+}
+
+// The date a fill left pending in the block's headless state, or undefined. Reads the state the
+// page keeps without making one, so a block no fill typed into is left without.
+function readPendingDate({ actor, block }) {
+  return actor.page.standIns.get(block.id)?.state.pendingDate;
+}
+
+// Whether a fill left a date pending in the picker (fillDatePicker).
+function hasPendingDate({ actor, block }) {
+  return !type.isUndefined(readPendingDate({ actor, block }));
+}
+
+// Stores the date a fill left pending in the picker (fillDatePicker), as the picker submits it
+// when the focus leaves it or Enter is pressed: the block's onChange sets it and fires onChange
+// with { value }, unless the block holds that date already, as the picker fires no change for the
+// date it shows. Does nothing for a block with no pending date. The event is fired without waiting
+// for it (fireEvent): the step that moved the focus settles the page.
+function commitDatePicker({ actor, block }) {
+  const pending = readPendingDate({ actor, block });
+  if (type.isUndefined(pending)) {
+    return;
+  }
+  delete readStandInState({ actor, block }).pendingDate;
+  if (type.isDate(block.value) && block.value.getTime() === pending.value.getTime()) {
+    return;
+  }
+  block.setValue(pending.value);
+  fireEvent({ actor, block, name: 'onChange', event: { value: pending.value } });
+}
+
+// Escape in a picker holding a pending date (fillDatePicker): the picker drops the date and closes
+// its panel, which takes the Escape, and the input shows the block's value again. Returns whether
+// there was a pending date to drop.
+function dropPendingDate({ actor, block }) {
+  if (!hasPendingDate({ actor, block })) {
+    return false;
+  }
+  delete readStandInState({ actor, block }).pendingDate;
+  return true;
 }
 
 export default fillDatePicker;
+export { commitDatePicker, dropPendingDate, hasPendingDate };

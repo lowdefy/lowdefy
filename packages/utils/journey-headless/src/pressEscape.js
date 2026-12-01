@@ -22,6 +22,7 @@ import checkHeadlessRails from './checkHeadlessRails.js';
 import collectBlockParents from './collectBlockParents.js';
 import drawsPointerPopup from './drawsPointerPopup.js';
 import ESCAPE_PASSING_INPUT_TYPES from './ESCAPE_PASSING_INPUT_TYPES.js';
+import { dropPendingDate, hasPendingDate } from './fillDatePicker.js';
 import findOpenTour from './findOpenTour.js';
 import findShortcutBlocks from './findShortcutBlocks.js';
 import POPUP_BLOCK_TYPES from './POPUP_BLOCK_TYPES.js';
@@ -198,6 +199,11 @@ function findEarlyReason({ actor, blocks, focused }) {
   if (focused === null) {
     return undefined;
   }
+  // A date picker holding a typed date takes the Escape itself, which a headless run models
+  // (dropPendingDate).
+  if (hasPendingDate({ actor, block: focused })) {
+    return undefined;
+  }
   if (!ESCAPE_PASSING_INPUT_TYPES.has(focused.type)) {
     return `The focus is in ${describeBlock(focused)}, whose own Escape handling a headless run does not model: ${BROWSER}.`;
   }
@@ -239,6 +245,13 @@ async function pressEscape({ actor, rails }) {
   const early = findEarlyReason({ actor, blocks, focused });
   if (!type.isUndefined(early)) {
     actor.browserOnly.push(early);
+    return;
+  }
+  // Escape in a date picker holding a typed date: its open panel is the newest overlay, so the
+  // picker takes the Escape, drops the date and closes the panel. Nothing fires.
+  if (focused !== null && hasPendingDate({ actor, block: focused })) {
+    checkHeadlessPressRails({ actor, focused, key: 'Escape', rails });
+    dropPendingDate({ actor, block: focused });
     return;
   }
   const target = findEscapeTarget({ actor, blocks, parents });
