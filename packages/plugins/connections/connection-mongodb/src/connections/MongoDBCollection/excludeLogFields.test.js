@@ -21,6 +21,8 @@ import { validate } from '@lowdefy/ajv';
 import connectionSchema from './schema.js';
 import excludeLogFields from './excludeLogFields.js';
 import writeEnrichmentLog from './enrichment/writeEnrichmentLog.js';
+import MongoDBAggregation from './MongoDBAggregation/MongoDBAggregation.js';
+import MongoDBBulkWrite from './MongoDBBulkWrite/MongoDBBulkWrite.js';
 import MongoDBDeleteMany from './MongoDBDeleteMany/MongoDBDeleteMany.js';
 import MongoDBDeleteOne from './MongoDBDeleteOne/MongoDBDeleteOne.js';
 import MongoDBInsertConsecutiveId from './MongoDBInsertConsecutiveId/MongoDBInsertConsecutiveId.js';
@@ -505,4 +507,105 @@ test('the enrichment log excludes a column value by its _enrich path', async () 
     [EXCLUDED, 40, undefined],
     [EXCLUDED, EXCLUDED, undefined],
   ]);
+});
+
+test('MongoDBBulkWrite excludes the fields in every operation', async () => {
+  const record = await logOf({
+    request: {
+      operations: [
+        { insertOne: { document: row('b1') } },
+        { updateOne: { filter: { _id: 'a1' }, update: { $set: { summary: SUBJECT } } } },
+        { replaceOne: { filter: { _id: 'a2' }, replacement: row('a2') } },
+      ],
+    },
+    requestType: MongoDBBulkWrite,
+    requestId: 'excludeBulkWrite',
+  });
+  expect(record.args.operations).toEqual([
+    { insertOne: { document: { ...row('b1'), body: EXCLUDED, summary: EXCLUDED } } },
+    { updateOne: { filter: { _id: 'a1' }, update: { $set: { summary: EXCLUDED } } } },
+    {
+      replaceOne: {
+        filter: { _id: 'a2' },
+        replacement: { ...row('a2'), body: EXCLUDED, summary: EXCLUDED },
+      },
+    },
+  ]);
+  expect(record.response.insertedCount).toBe(1);
+  expectNoText(record);
+});
+
+test('MongoDBAggregation with $merge excludes the fields in each pipeline stage', async () => {
+  const record = await logOf({
+    request: {
+      pipeline: [
+        { $match: { _id: 'a1' } },
+        { $set: { body: BODY, copied: true } },
+        {
+          $merge: {
+            into: 'changeLogExcludeMerged',
+            whenMatched: [{ $set: { summary: SUBJECT } }],
+          },
+        },
+      ],
+    },
+    requestType: MongoDBAggregation,
+    requestId: 'excludeAggregationMerge',
+  });
+  expect(record.args.pipeline).toEqual([
+    { $match: { _id: 'a1' } },
+    { $set: { body: EXCLUDED, copied: true } },
+    {
+      $merge: {
+        into: 'changeLogExcludeMerged',
+        whenMatched: [{ $set: { summary: EXCLUDED } }],
+      },
+    },
+  ]);
+  expect(record.meta).toEqual({ user: 'u1' });
+  expectNoText(record);
+});
+
+test('an aggregation pipeline walks $documents, $unionWith and $merge, and leaves $out as is', () => {
+  const record = excludeLogFields({
+    connection: { changeLog: { collection: logCollection, exclude: ['tokens.refresh'] } },
+    record: {
+      args: {
+        pipeline: [
+          { $project: { tokens: 1 } },
+          {
+            $unionWith: {
+              coll: 'other',
+              pipeline: [
+                { $documents: [{ tokens: { refresh: 'r1', expires: 5 } }, { kind: 'k' }] },
+                { $set: { 'tokens.refresh': 'r2' } },
+              ],
+            },
+          },
+          { $unionWith: 'plain' },
+          { $merge: { into: 'target', whenMatched: 'replace' } },
+          { $out: { db: 'test', coll: 'tokens' } },
+        ],
+        options: { allowDiskUse: true },
+      },
+    },
+  });
+  expect(record.args).toEqual({
+    pipeline: [
+      { $project: { tokens: 1 } },
+      {
+        $unionWith: {
+          coll: 'other',
+          pipeline: [
+            { $documents: [{ tokens: { refresh: EXCLUDED, expires: 5 } }, { kind: 'k' }] },
+            { $set: { 'tokens.refresh': EXCLUDED } },
+          ],
+        },
+      },
+      { $unionWith: 'plain' },
+      { $merge: { into: 'target', whenMatched: 'replace' } },
+      { $out: { db: 'test', coll: 'tokens' } },
+    ],
+    options: { allowDiskUse: true },
+  });
 });

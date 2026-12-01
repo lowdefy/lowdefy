@@ -121,6 +121,41 @@ function excludeUpdate(update, paths) {
   );
 }
 
+// An aggregation pipeline writes its output with $merge or $out, so each stage is excluded as
+// an update pipeline stage is. The documents a $documents stage creates and a $unionWith
+// pipeline adds join that output, and $merge's whenMatched pipeline updates the documents it
+// writes, so those are walked too. $out and the rest of $merge only name where it is written.
+function excludePipelineStage(stage, paths) {
+  if (!type.isObject(stage)) return stage;
+  if ('$out' in stage) return stage;
+  if ('$documents' in stage) {
+    return { ...stage, $documents: excludeRoot(stage.$documents, paths) };
+  }
+  if ('$merge' in stage) {
+    if (!type.isObject(stage.$merge) || !type.isArray(stage.$merge.whenMatched)) return stage;
+    return {
+      ...stage,
+      $merge: {
+        ...stage.$merge,
+        whenMatched: excludeUpdate(stage.$merge.whenMatched, paths),
+      },
+    };
+  }
+  if ('$unionWith' in stage) {
+    if (!type.isObject(stage.$unionWith) || !type.isArray(stage.$unionWith.pipeline)) {
+      return stage;
+    }
+    return {
+      ...stage,
+      $unionWith: {
+        ...stage.$unionWith,
+        pipeline: stage.$unionWith.pipeline.map((inner) => excludePipelineStage(inner, paths)),
+      },
+    };
+  }
+  return excludeStage(stage, paths);
+}
+
 function excludeBulkOperation(operation, paths) {
   if (!type.isObject(operation)) return operation;
   return Object.fromEntries(
@@ -190,6 +225,9 @@ function excludeArgs({ args, paths, arrayPath }) {
   if ('doc' in args) result.doc = excludeFields(args.doc, paths);
   if (type.isArray(args.docs)) result.docs = args.docs.map((doc) => excludeFields(doc, paths));
   if ('update' in args) result.update = excludeUpdate(args.update, paths);
+  if (type.isArray(args.pipeline)) {
+    result.pipeline = args.pipeline.map((stage) => excludePipelineStage(stage, paths));
+  }
   if (type.isArray(args.operations)) {
     result.operations = args.operations.map((operation) => excludeBulkOperation(operation, paths));
   }
@@ -202,8 +240,9 @@ function excludeArgs({ args, paths, arrayPath }) {
 
 // changeLog.exclude lists fields, as dot paths, whose values the change log never holds.
 // Every copy a record makes of a document or a write (before, after, the inserted
-// documents, the update) gets "[excluded]" in place of each named field's value; a field the
-// copy does not hold stays absent. A path through an array names the field in each element.
+// documents, the update, a writing aggregation's pipeline) gets "[excluded]" in place of each
+// named field's value; a field the copy does not hold stays absent. A path through an array
+// names the field in each element.
 // `arrayPath` is the array a MongoDBTableChanges request in array mode writes into.
 // Copies are new objects: the documents and update the request wrote are never changed.
 function excludeLogFields({ record, connection, arrayPath }) {

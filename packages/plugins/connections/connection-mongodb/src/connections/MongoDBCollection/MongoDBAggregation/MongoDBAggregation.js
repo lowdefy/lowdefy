@@ -16,9 +16,12 @@
 
 import { ConfigError } from '@lowdefy/errors';
 
+import excludeLogFields from '../excludeLogFields.js';
 import getCollection from '../getCollection.js';
 import mapMongoError from '../mapMongoError.js';
+import getCollectionWriteStage from '../tenant/getCollectionWriteStage.js';
 import injectTenantIntoPipeline from '../tenant/injectTenantIntoPipeline.js';
+import stampTenantOnLogRecord from '../tenant/stampTenantOnLogRecord.js';
 import { assertUnscopedPipeline } from '../tenant/guardUnscopedWrite.js';
 import { serialize, deserialize } from '../serialize.js';
 import requestMetas from '../requestMetas.js';
@@ -27,7 +30,7 @@ import schema from './schema.js';
 function checkOutAndMerge({ pipeline, connection }) {
   if (connection.write !== true) {
     pipeline.forEach((stage) => {
-      if (stage.$out != null || stage.$merge != null) {
+      if (getCollectionWriteStage({ stage })) {
         throw new ConfigError(
           'Connection does not allow writes and aggregation pipeline contains a "$merge" or "$out" stage.'
         );
@@ -36,7 +39,17 @@ function checkOutAndMerge({ pipeline, connection }) {
   }
 }
 
-async function MongodbAggregation({ request, connection, tenant, tenantGuard }) {
+async function MongodbAggregation({
+  blockId,
+  connection,
+  connectionId,
+  pageId,
+  payload,
+  request,
+  requestId,
+  tenant,
+  tenantGuard,
+}) {
   const deserializedRequest = deserialize(request);
   const { options } = deserializedRequest;
   let { pipeline } = deserializedRequest;
@@ -54,11 +67,35 @@ async function MongodbAggregation({ request, connection, tenant, tenantGuard }) 
   if (tenantGuard) {
     assertUnscopedPipeline({ pipeline, field: tenantGuard.field, readOnly: tenantGuard.readOnly });
   }
-  const { collection } = await getCollection({ connection });
+  const { collection, logCollection } = await getCollection({ connection });
   let res;
   try {
     const cursor = await collection.aggregate(pipeline, options);
     res = await cursor.toArray();
+    // A read-only pipeline changes nothing, so only a pipeline that writes is logged. Its
+    // $merge or $out stage is the last one and returns no documents, so the record holds the
+    // pipeline and no response.
+    if (logCollection && pipeline.some((stage) => getCollectionWriteStage({ stage }))) {
+      await logCollection.insertOne(
+        stampTenantOnLogRecord({
+          record: excludeLogFields({
+            connection,
+            record: {
+              args: { pipeline, options },
+              blockId,
+              connectionId,
+              pageId,
+              payload,
+              requestId,
+              timestamp: new Date(),
+              type: 'MongoDBAggregation',
+              meta: connection.changeLog?.meta,
+            },
+          }),
+          tenant,
+        })
+      );
+    }
   } catch (error) {
     throw mapMongoError(error, { connection, requestType: 'MongoDBAggregation' });
   }
