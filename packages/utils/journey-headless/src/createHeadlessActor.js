@@ -21,13 +21,13 @@ import { serializer, type, urlQuery as urlQueryFn } from '@lowdefy/helpers';
 import collectBlockParents from './collectBlockParents.js';
 import createActorClient from './createActorClient.js';
 import createLocation from './createLocation.js';
-import INLINE_OPTION_TYPES from './INLINE_OPTION_TYPES.js';
 import fireMountEvents from './fireMountEvents.js';
 import movePopupFocus from './movePopupFocus.js';
 import readOptionLabelText from './readOptionLabelText.js';
 import readPageJsMap from './readPageJsMap.js';
 import registerBlockStandIns from './registerBlockStandIns.js';
 import reportParseErrors from './reportParseErrors.js';
+import UNTICKING_OPTION_TYPES from './UNTICKING_OPTION_TYPES.js';
 
 // The settle after a step is capped, as the browser runner's is: it never fails a step.
 const SETTLE_MS = 5000;
@@ -354,10 +354,10 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     hostName: 'headless run',
     readLabelText: readOptionLabelText,
     timeout: stepTimeout,
-    // The browser runner's select clicks a dropdown option, and antd's multi-selects untick an
-    // option picked already; on a checkbox group it ticks the box and leaves a ticked one as it is
-    // (runJourneySteps' tickCheckboxOption).
-    unticksOption: ({ block }) => !INLINE_OPTION_TYPES.has(block.type),
+    // The browser runner's select clicks a dropdown option, and antd's multi-select unticks an
+    // option picked already; any other list block leaves a ticked option as it is, as the
+    // browser's select leaves a ticked checkbox (UNTICKING_OPTION_TYPES).
+    unticksOption: ({ block }) => UNTICKING_OPTION_TYPES.has(block.type),
   });
   return actor;
 }

@@ -388,8 +388,72 @@ test('a CallMethod on a searching selector, such as setData, needs the browser',
   });
 });
 
-test.each(['MultipleSelector', 'TreeMultipleSelector'])(
-  'a select of an option a %s holds already unticks it, as its dropdown pick does in a browser',
+test('a select of an option a MultipleSelector holds already unticks it, as its dropdown pick does in a browser', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        blocks: [
+          {
+            id: 'company',
+            type: 'MultipleSelector',
+            properties: { options: COMPANIES },
+            events: { onChange: [record('onChange')] },
+          },
+        ],
+      },
+    ],
+    steps: [
+      { select: { blockId: 'company', value: 'Audit Avis' } },
+      { select: { blockId: 'company', value: 'Audit Bravo' } },
+      { select: { blockId: 'company', value: 'Audit Avis' } },
+      { expect: { state: { path: 'company', equals: ['bravo'] } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: ['avis'] }],
+    ['onChange', { value: ['avis', 'bravo'] }],
+    ['onChange', { value: ['bravo'] }],
+  ]);
+});
+
+test('a select of a picked option on a MultipleSelector unticks it when the state holds the value without its config marker', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        events: {
+          onInit: [{ id: 'load', type: 'SetState', params: { company: [{ id: 'avis' }] } }],
+        },
+        blocks: [
+          {
+            id: 'company',
+            type: 'MultipleSelector',
+            properties: {
+              options: [
+                { '~k': 'k1', label: 'Audit Avis', value: { '~k': 'k2', id: 'avis' } },
+                { '~k': 'k3', label: 'Audit Bravo', value: { '~k': 'k4', id: 'bravo' } },
+              ],
+            },
+            events: { onChange: [record('onChange')] },
+          },
+        ],
+      },
+    ],
+    steps: [
+      { select: { blockId: 'company', value: 'Audit Avis' } },
+      { expect: { state: { path: 'company', equals: [] } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([['onChange', { value: [] }]]);
+});
+
+test.each(['TreeMultipleSelector', 'TagMultipleSelector'])(
+  'a select of an option a %s holds already leaves it ticked, with no onChange',
   async (type) => {
     const { log, result } = await runTestJourney({
       pages: [
@@ -407,17 +471,12 @@ test.each(['MultipleSelector', 'TreeMultipleSelector'])(
       ],
       steps: [
         { select: { blockId: 'company', value: 'Audit Avis' } },
-        { select: { blockId: 'company', value: 'Audit Bravo' } },
         { select: { blockId: 'company', value: 'Audit Avis' } },
-        { expect: { state: { path: 'company', equals: ['bravo'] } } },
+        { expect: { state: { path: 'company', equals: ['avis'] } } },
       ],
     });
     expect(result.failure).toBeUndefined();
     expect(result.passed).toBe(true);
-    expect(readLog(log)).toEqual([
-      ['onChange', { value: ['avis'] }],
-      ['onChange', { value: ['avis', 'bravo'] }],
-      ['onChange', { value: ['bravo'] }],
-    ]);
+    expect(readLog(log)).toEqual([['onChange', { value: ['avis'] }]]);
   }
 );

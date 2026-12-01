@@ -97,6 +97,7 @@ const BLOCK_METAS = {
   PluginRunChain: { category: 'display', headlessMethods: { run: 'onRun', merge: null } },
   Selector: { category: 'input', valueType: 'string' },
   Table: { category: 'input-container', valueType: 'object' },
+  TagMultipleSelector: { category: 'input', valueType: 'array' },
   TextInput: { category: 'input', valueType: 'string' },
   TreeMultipleSelector: { category: 'input', valueType: 'array' },
   TreeSelector: { category: 'input', valueType: 'any' },
