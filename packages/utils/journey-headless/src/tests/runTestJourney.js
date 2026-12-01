@@ -52,6 +52,7 @@ const BLOCK_METAS = {
   Alert: { category: 'container' },
   antd_DropdownMenu: { category: 'container' },
   Box: { category: 'container' },
+  Calendar: { category: 'input', valueType: 'date' },
   Card: { category: 'container' },
   ConfigProvider: { category: 'container' },
   DangerousHtml: { category: 'display' },
@@ -63,6 +64,7 @@ const BLOCK_METAS = {
   ColorSelector: { category: 'input', valueType: 'string' },
   ConfirmModal: { category: 'container' },
   DateSelector: { category: 'input', valueType: 'date' },
+  DateTimeSelector: { category: 'input', valueType: 'date' },
   Drawer: { category: 'container' },
   DropdownButton: { category: 'display' },
   DropdownMenu: { category: 'container' },
@@ -73,6 +75,7 @@ const BLOCK_METAS = {
   MarkdownWithCode: { category: 'display' },
   Menu: { category: 'display' },
   Modal: { category: 'container' },
+  MonthSelector: { category: 'input', valueType: 'date' },
   MultipleSelector: { category: 'input', valueType: 'array' },
   NumberInput: { category: 'input', valueType: 'number' },
   Paragraph: { category: 'display' },
@@ -94,6 +97,7 @@ const BLOCK_METAS = {
   TextInput: { category: 'input', valueType: 'string' },
   TreeMultipleSelector: { category: 'input', valueType: 'array' },
   TreeSelector: { category: 'input', valueType: 'any' },
+  WeekSelector: { category: 'input', valueType: 'date' },
 };
 
 // operators-js' _url_query: the page's URL query, read each time it evaluates.

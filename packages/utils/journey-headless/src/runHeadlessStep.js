@@ -23,6 +23,7 @@ import checkHeadlessPressRails from './checkHeadlessPressRails.js';
 import checkHeadlessRails from './checkHeadlessRails.js';
 import checkFillTarget from './checkFillTarget.js';
 import fillColorSelector from './fillColorSelector.js';
+import fillDatePicker from './fillDatePicker.js';
 import fillNumberInput, { checkNumberInputBlur, checkNumberInputEnter } from './fillNumberInput.js';
 import findComponentValue from './findComponentValue.js';
 import findAutoOpenedDropdown from './findAutoOpenedDropdown.js';
@@ -252,8 +253,9 @@ async function runStandInExpect({ actor, step, stepTimeout }) {
 // stand-in says it cannot model (needsBrowser: a selector with onOpenChange actions). Any other
 // fill is refused where the browser's would be (checkFillTarget), and one on a block that is no
 // input, which a browser types into the first text input it draws, needs the browser; a
-// ColorSelector's fill clicks its picker first, as the browser's does (fillColorSelector), and a
-// NumberInput's reads the typed text as a number, as antd's InputNumber does (fillNumberInput).
+// ColorSelector's fill clicks its picker first, as the browser's does (fillColorSelector), a
+// NumberInput's reads the typed text as a number, as antd's InputNumber does (fillNumberInput), and
+// a date picker's reads it as a date in the block's format (fillDatePicker).
 // While the page renders a block that opened its own dropdown and has onOpenChange actions, every
 // click, open, fill, select or press needs the browser (findAutoOpenedDropdown). wait.request waits for a call made since the last
 // interaction: `since` is the actor's call count when that window opened. A press of Escape
@@ -333,6 +335,10 @@ async function runHeadlessStep({ actors, answer, host, rails, since, step, stepT
     }
     if (block.type === 'NumberInput') {
       await fillNumberInput({ actor, block, step });
+      return undefined;
+    }
+    if (block.meta?.valueType === 'date') {
+      await fillDatePicker({ actor, block, step });
       return undefined;
     }
   }

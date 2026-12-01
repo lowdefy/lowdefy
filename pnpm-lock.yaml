@@ -3333,6 +3333,9 @@ importers:
       '@lowdefy/test-utils':
         specifier: 7.4.0
         version: link:../test-utils
+      dayjs:
+        specifier: 1.11.23
+        version: 1.11.23
       dompurify:
         specifier: 3.4.17
         version: 3.4.17
