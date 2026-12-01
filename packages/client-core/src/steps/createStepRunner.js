@@ -14,7 +14,7 @@
   limitations under the License.
 */
 
-import { get, serializer, type } from '@lowdefy/helpers';
+import { get, serializeSelectorValue, type } from '@lowdefy/helpers';
 
 import findBlock from './findBlock.js';
 import waitForSettle from './waitForSettle.js';
@@ -34,16 +34,15 @@ function readPlainText({ label }) {
   return label;
 }
 
-function neverUnticks() {
-  return false;
-}
-
-// Whether two option values are the same, as the blocks match a value to its option: by their
-// stable serialized text, so an option whose value is an object matches the copy the value holds.
-function isSameValue(left, right) {
+// Whether a value the block holds is the option's value, as the blocks match a value to its option
+// (serializeSelectorValue): by identity, not by reference, so an object value matches the copy the
+// state holds, location markers and key order aside, and by its primaryKey field when the block
+// names one.
+function isSameOption({ block, option, value }) {
+  const primaryKey = block.eval.properties?.primaryKey;
   return (
-    serializer.serializeToString(left, { stable: true }) ===
-    serializer.serializeToString(right, { stable: true })
+    serializeSelectorValue({ primaryKey, value }) ===
+    serializeSelectorValue({ primaryKey, value: option })
   );
 }
 
@@ -61,7 +60,7 @@ function readOptionValue(option) {
  *   a text, number or colour input's view fires it.
  * - `{ select: { blockId, value } }`: the option whose label (or value) shows `value` as its text,
  *   surrounding whitespace aside; a block whose value is a list ticks it. One ticked already is
- *   left as it is, unless the host says the block's pick unticks it (unticksOption).
+ *   set again as it is, with onChange, unless the host says what its pick does (unticksOption).
  * - `{ press: 'Enter' }`: the onPressEnter of the input filled last.
  * - `{ wait: { ms } | { request } | { state } }`.
  * - `{ screenshot: name? }`: the root view as a base64 PNG, on a host that passes `capture`.
@@ -86,10 +85,11 @@ function readOptionValue(option) {
  *   shows the html's text, so a headless run of a web app reads it; without the hook a label is its
  *   own text, as a native picker draws it.
  * @param {number} [params.timeout] How long a step waits for its block or condition, in ms.
- * @param {({ block }) => boolean} [params.unticksOption] Whether a select of an option a list block
- *   already holds unticks it on the host, as a click on a picked option in a web dropdown
- *   multi-select does. Without it a select only ticks, as a browser's select on a checkbox group
- *   does: it leaves a ticked box unclicked.
+ * @param {({ block }) => boolean} [params.unticksOption] What a select of an option a list block
+ *   already holds does on the host: true unticks it, as a click on a picked option in a web
+ *   dropdown multi-select does; false leaves it as it is, with no onChange, as a browser's select
+ *   leaves a ticked checkbox unclicked. Without the hook (the phone) the block's list is set again
+ *   as it is and onChange fires.
  */
 function createStepRunner({
   capture,
@@ -98,7 +98,7 @@ function createStepRunner({
   hostName,
   readLabelText = readPlainText,
   timeout = 5000,
-  unticksOption = neverUnticks,
+  unticksOption,
 }) {
   if (!type.isFunction(getLowdefy)) {
     throw new Error('createStepRunner needs a getLowdefy function.');
@@ -187,19 +187,22 @@ function createStepRunner({
       );
     }
     const value = readOptionValue(options[index]);
-    // A block whose value is a list ticks the option. One already ticked is left as it is, with no
-    // onChange, as a browser's select leaves a ticked checkbox unclicked, unless the host's pick
-    // unticks it (unticksOption).
+    // A block whose value is a list ticks the option. What a select of one ticked already does is
+    // the host's (unticksOption).
     if (block.meta?.valueType === 'array') {
       const ticked = type.isArray(block.value) ? block.value : [];
-      if (!ticked.some((item) => isSameValue(item, value))) {
+      const isTicked = (item) => isSameOption({ block, option: value, value: item });
+      if (!ticked.some(isTicked)) {
         return setInputValue({ block, lowdefy, value: [...ticked, value] });
+      }
+      if (type.isUndefined(unticksOption)) {
+        return setInputValue({ block, lowdefy, value: ticked });
       }
       if (unticksOption({ block })) {
         return setInputValue({
           block,
           lowdefy,
-          value: ticked.filter((item) => !isSameValue(item, value)),
+          value: ticked.filter((item) => !isTicked(item)),
         });
       }
       return settle(lowdefy);
