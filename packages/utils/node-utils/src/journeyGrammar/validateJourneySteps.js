@@ -739,8 +739,12 @@ function validateGoto(params) {
   return undefined;
 }
 
-// clear takes a blockId string or a target object, as fill does without its value: it clicks
-// the clear (x) button of the block's input, which needs the block.
+// The target keys a clear refuses beside rowKey and control: they name an element by what the
+// page shows, and a clear clicks the clear button of the input its block draws.
+const CLEAR_REFUSED_KEYS = ['text', 'containing', 'nth'];
+
+// clear takes a blockId string or a target object with a blockId, and row and column for an
+// input in a grid row: it clicks the clear (x) button of the block's input.
 function validateClear(params) {
   if (type.isString(params) && params !== '') {
     return undefined;
@@ -748,10 +752,16 @@ function validateClear(params) {
   if (!type.isObject(params)) {
     return `Step "clear" requires a blockId string or { blockId }. Received ${describe(params)}.`;
   }
+  const refusedKey = CLEAR_REFUSED_KEYS.find((key) => Object.hasOwn(params, key));
+  if (!type.isUndefined(refusedKey)) {
+    return `Step "clear" takes no "${refusedKey}": a clear clicks the clear button of the input a block draws, so name the block by blockId, with row and column for an input in a grid row. Received ${describe(
+      params
+    )}.`;
+  }
   return validateTargetObject({
     key: 'clear',
     params,
-    refusedKeys: ['rowKey', 'control'],
+    refusedKeys: ['rowKey', 'control', ...CLEAR_REFUSED_KEYS],
     requireBlockId: true,
   });
 }

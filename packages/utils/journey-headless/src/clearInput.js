@@ -16,6 +16,7 @@
 
 import { type } from '@lowdefy/helpers';
 
+import CLEARABLE_INPUTS from './CLEARABLE_INPUTS.js';
 import describeNoClearButton from './describeNoClearButton.js';
 import { dropPendingDate, hasPendingDate } from './fillDatePicker.js';
 import HeadlessStepError from './HeadlessStepError.js';
@@ -23,37 +24,6 @@ import leaveDropdowns from './leaveDropdowns.js';
 import fireEvent from './standIns/fireEvent.js';
 
 const BROWSER = 'the step runs in a browser';
-
-// The blocks-antd inputs whose clear (x) button a headless clear models, read from each block and
-// the component it draws:
-// - allowClearByDefault: whether the block shows the button when allowClear is not set. The
-//   pickers and selectors pass allowClear unless it is false; the text inputs only when it is true.
-// - clearedValue: what the block's onChange receives from the cleared component and passes on as
-//   { value }; the block's setValue stores it as its value type allows (a Selector's undefined and
-//   a TextInput's '' as null, a DateRangeSelector's null as []).
-// - onClearFirst: whether onClear fires before onChange. rc-select and rc-tree-select fire
-//   onClear, then change the value; the pickers (@rc-component/picker) and rc-input change the
-//   value, then fire onClear.
-const PICKER = { allowClearByDefault: true, clearedValue: () => null, onClearFirst: false };
-const SELECT = { allowClearByDefault: true, clearedValue: () => null, onClearFirst: true };
-const MULTIPLE_SELECT = { allowClearByDefault: true, clearedValue: () => [], onClearFirst: true };
-const TEXT = { allowClearByDefault: false, clearedValue: () => '', onClearFirst: false };
-
-const CLEARABLE_INPUTS = {
-  DateRangeSelector: PICKER,
-  DateSelector: PICKER,
-  DateTimeSelector: PICKER,
-  MonthSelector: PICKER,
-  MultipleSelector: MULTIPLE_SELECT,
-  PasswordInput: TEXT,
-  // Selector's onChange reads the cleared value through its options, which gives undefined.
-  Selector: { ...SELECT, clearedValue: () => undefined },
-  TextArea: TEXT,
-  TextInput: TEXT,
-  TreeMultipleSelector: MULTIPLE_SELECT,
-  TreeSelector: SELECT,
-  WeekSelector: PICKER,
-};
 
 const SELECTOR_TYPES = new Set([
   'MultipleSelector',
@@ -120,8 +90,8 @@ function showsClearButton({ actor, block, clearable }) {
 // component and fires onChange { value } (only when it held a value of its own: a picker holding
 // only a typed date changes nothing), and onClear, in the order the component fires them. The
 // events are fired without waiting on them, and the page then settles. The clear leaves the focus
-// in the input, as each component focuses it. A block whose clear the run does not model needs
-// the browser.
+// in the input, as each component but the DateRangeSelector focuses it (focusesInput). A block
+// whose clear the run does not model needs the browser.
 async function clearInput({ actor, block }) {
   const clearable = CLEARABLE_INPUTS[block.type];
   if (type.isUndefined(clearable)) {
@@ -158,7 +128,9 @@ async function clearInput({ actor, block }) {
   if (!clearable.onClearFirst) {
     fireEvent({ actor, block, name: 'onClear' });
   }
-  actor.stepRunner.setLastInputBlockId(block.blockId);
+  if (clearable.focusesInput) {
+    actor.stepRunner.setLastInputBlockId(block.blockId);
+  }
   await actor.settle();
 }
 

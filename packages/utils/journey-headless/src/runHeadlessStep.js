@@ -22,6 +22,7 @@ import blurInputs from './blurInputs.js';
 import checkHeadlessPressRails from './checkHeadlessPressRails.js';
 import checkHeadlessRails from './checkHeadlessRails.js';
 import checkFillTarget from './checkFillTarget.js';
+import CLEARABLE_INPUTS from './CLEARABLE_INPUTS.js';
 import clearInput from './clearInput.js';
 import fillColorSelector from './fillColorSelector.js';
 import fillDatePicker, { commitDatePicker, hasPendingDate } from './fillDatePicker.js';
@@ -58,11 +59,19 @@ function isStandInTarget(target) {
   );
 }
 
-const INPUT_FOCUS_KEYS = ['fill', 'select', 'clear'];
+const INPUT_FOCUS_KEYS = ['fill', 'select'];
 const POINTER_KEYS = ['click', 'open'];
 
 function readTargetBlockId(target) {
   return type.isString(target) ? target : target.blockId;
+}
+
+// Whether a clear step leaves the focus in the input it clears (CLEARABLE_INPUTS' focusesInput):
+// every clear button but the range picker's focuses its input. A block whose clear the run does
+// not model is left to the browser, so its focus is not read.
+function clearFocusesInput({ actor, step }) {
+  const block = actor.page.context._internal.RootSlots.map[readTargetBlockId(step.clear)];
+  return CLEARABLE_INPUTS[block?.type]?.focusesInput !== false;
 }
 
 // Whether an open step only hovers its block, as the browser runner's openDropdown does for a
@@ -94,7 +103,10 @@ function readBlurredInput({ actor, key, step }) {
   if (type.isNone(block)) {
     return null;
   }
-  if (INPUT_FOCUS_KEYS.includes(key) || key === 'click') {
+  if (key === 'clear' && !clearFocusesInput({ actor, step })) {
+    return null;
+  }
+  if (INPUT_FOCUS_KEYS.includes(key) || key === 'click' || key === 'clear') {
     return readTargetBlockId(step[key]) === block.blockId ? null : block;
   }
   if (key === 'open' && !opensOnHover({ actor, target: step.open })) {
@@ -105,8 +117,9 @@ function readBlurredInput({ actor, key, step }) {
 
 // Where the focus and the pointer are, for a press of Escape (pressEscape): a fill or select puts
 // the focus in the input it acts on; a click or open moves the pointer to its block
-// (page.pointerBlockId), and moves the focus off every input unless it only hovers. A clear does
-// both: the pointer rests on the input it clears, which its clear button focuses. A goto, back
+// (page.pointerBlockId), and moves the focus off every input unless it only hovers. A clear moves
+// the pointer to the input it clears, and its clear button focuses it, but a range picker's,
+// which leaves the focus where it was (clearFocusesInput). A goto, back
 // or `as` shows another page, whose focus starts on no input. A popup opening or closing moves
 // the focus too (movePopupFocus).
 function noteFocus({ actor, key, step }) {
@@ -115,6 +128,9 @@ function noteFocus({ actor, key, step }) {
   }
   if (key === 'clear') {
     actor.page.pointerBlockId = readTargetBlockId(step.clear);
+    if (clearFocusesInput({ actor, step })) {
+      actor.page.inputFocused = true;
+    }
     return;
   }
   if (!POINTER_KEYS.includes(key)) {

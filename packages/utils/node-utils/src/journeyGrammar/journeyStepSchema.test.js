@@ -155,6 +155,8 @@ const INVALID_STEPS = [
   { open: { blockId: 'invoices', rowKey: 'inv-0042' } },
   { clear: '' },
   { clear: { text: 'Effective to' } },
+  { clear: { blockId: 'dates', nth: 0 } },
+  { clear: { blockId: 'dates', containing: 'June' } },
   { clear: { blockId: 'invoices', rowKey: 'inv-0042' } },
   { clear: { blockId: 'effective_to', value: '' } },
   { open: { blockId: 'actions_menu', control: 'archive' } },

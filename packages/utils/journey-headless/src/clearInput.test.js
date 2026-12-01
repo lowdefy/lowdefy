@@ -303,3 +303,38 @@ test('A clear of a block that is not on the page fails as not visible', async ()
   expect(result.passed).toBe(false);
   expect(result.failure.index).toBe(0);
 });
+
+test('A clear of a DateRangeSelector leaves the focus in the picker a fill typed into, whose date it keeps pending', async () => {
+  const { log, result } = await runTestJourney({
+    pages: [
+      {
+        id: 'home',
+        blocks: [
+          { id: 'when', type: 'MonthSelector', events: { onChange: [record('when.onChange')] } },
+          {
+            id: 'field',
+            type: 'DateRangeSelector',
+            events: { onChange: [record('onChange')], onClear: [record('onClear')] },
+          },
+          { id: 'save', type: 'Button', events: { onClick: [record('save.onClick')] } },
+        ],
+        events: { onInit: [{ id: 'seed', type: 'SetState', params: { field: [MONTH, MONTH] } }] },
+      },
+    ],
+    steps: [
+      { fill: { blockId: 'when', value: '2099-12' } },
+      { clear: 'field' },
+      { expect: { state: { path: 'when', equals: null } } },
+      { click: 'save' },
+      { expect: { state: { path: 'when', equals: MONTH.toISOString() } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(readLog(log)).toEqual([
+    ['onChange', { value: null }],
+    ['onClear'],
+    ['when.onChange', { value: MONTH }],
+    ['save.onClick'],
+  ]);
+});

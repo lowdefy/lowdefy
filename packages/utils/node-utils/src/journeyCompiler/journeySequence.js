@@ -21,7 +21,7 @@ import matchPagePath from '../matchPagePath.js';
 import stepIdentity from './stepIdentity.js';
 import urlPath from './urlPath.js';
 
-const INTERACTION_VERBS = ['click', 'select', 'fill', 'clear', 'press', 'back', 'open'];
+const INTERACTION_VERBS = ['click', 'select', 'fill', 'press', 'back', 'open'];
 
 const EMPTY_ROUTE_TABLE = { routes: [], basePath: '' };
 
@@ -74,8 +74,11 @@ function pageMovedTo({ step, routeTable }) {
 // steps after it act on the email, which no recording sees: they add nothing
 // until a step moves the journey to a page again, and with no such step the
 // journey is read no further. A fill with fromEmail types into the app, so it
-// reads as any fill. `isConfigText`, when given, is passed to stepIdentity so
-// only config text enters a click's identity.
+// reads as any fill. A `clear` adds nothing: no recording holds one, and the
+// click a session makes on the clear button sits between the journey's
+// interactions, which a session backing it may have. `isConfigText`, when
+// given, is passed to stepIdentity so only config text enters a click's
+// identity.
 function journeySequence({ pageId, steps, routeTable = EMPTY_ROUTE_TABLE, isConfigText }) {
   const sequence = [];
   let page = pageId;

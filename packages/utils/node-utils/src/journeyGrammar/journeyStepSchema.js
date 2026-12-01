@@ -77,20 +77,24 @@ function targetObject({ properties = {}, required = [], refuse = [], requireBloc
   const targetProperties = Object.fromEntries(
     Object.entries(TARGET_PROPERTIES).filter(([key]) => !refuse.includes(key))
   );
+  const exclusive = EXCLUSIVE_TARGET_KEYS.filter(
+    (pair) => !pair.some((key) => refuse.includes(key))
+  );
   const schema = {
     type: 'object',
     properties: { ...targetProperties, ...properties },
     additionalProperties: false,
     required,
-    allOf: EXCLUSIVE_TARGET_KEYS.filter((pair) => !pair.some((key) => refuse.includes(key))).map(
-      (pair) => ({ not: { required: pair } })
-    ),
     dependencies: Object.fromEntries(
       ['row', 'rowKey', 'column', 'control']
         .filter((key) => !refuse.includes(key))
         .map((key) => [key, ['blockId']])
     ),
   };
+  // JSON Schema refuses an empty allOf, which a step refusing a key of every pair would write.
+  if (exclusive.length > 0) {
+    schema.allOf = exclusive.map((pair) => ({ not: { required: pair } }));
+  }
   if (requireBlockId) {
     schema.required = ['blockId', ...required];
   } else {
@@ -355,8 +359,14 @@ const STEPS = {
   },
   clear: {
     description:
-      "Click the clear (x) button of an input, as a person clears a date picker, selector or text input with allowClear. Fails when the block shows no clear button: allowClear is off, it holds no value, or it is disabled. A fill of '' does not clear a date picker, which keeps its date.",
-    oneOf: [nonEmptyString, targetObject({ refuse: VALUE_REFUSED_KEYS, requireBlockId: true })],
+      "Click the clear (x) button of an input, as a person clears a date picker, selector or text input with allowClear. Takes a blockId, with row and column for an input in a grid row. Fails when the block shows no clear button: allowClear is off, it holds no value, or it is disabled. A fill of '' does not clear a date picker, which keeps its date.",
+    oneOf: [
+      nonEmptyString,
+      targetObject({
+        refuse: [...VALUE_REFUSED_KEYS, 'text', 'containing', 'nth'],
+        requireBlockId: true,
+      }),
+    ],
   },
   press: {
     type: 'string',

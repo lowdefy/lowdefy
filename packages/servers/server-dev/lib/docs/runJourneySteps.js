@@ -1131,8 +1131,9 @@ async function runSelect({ journey, page, step, timeout }) {
 // input's (rc-input), which stays in the page, hidden, while there is nothing to clear.
 const CLEAR_BUTTON = '.ant-picker-clear, .ant-select-clear, .ant-input-clear-icon';
 
-// A clear clicks the block's clear button, as a person clears an input: the pointer rests on the
-// block, which shows the button, then clicks it. The button is waited for, as a value the page
+// A clear clicks the block's clear button, as a person clears an input: the pointer moves onto the
+// block, then onto the button, which a picker and a select show while the pointer is over them,
+// and clicks it. The button is waited for, as a value the page
 // loads may bring it, and a block that shows none fails the step, naming it, in the words the
 // headless runner uses (describeNoClearButton): allowClear is off, the block holds no value, or it
 // is disabled.

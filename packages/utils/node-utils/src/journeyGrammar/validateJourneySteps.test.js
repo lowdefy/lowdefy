@@ -95,10 +95,16 @@ test('validateJourneySteps accepts target objects on click, fill, select, expect
 test.each([
   [{ clear: '' }, /Step "clear" requires a blockId string or \{ blockId \}. Received ""/],
   [{ clear: 7 }, /Step "clear" requires a blockId string or \{ blockId \}. Received 7/],
-  [{ clear: { text: 'Effective to' } }, /Step "clear" requires a "blockId" string/],
+  [{ clear: { row: 0 } }, /Step "clear" requires a "blockId" string/],
+  [
+    { clear: { text: 'Effective to' } },
+    /Step "clear" takes no "text": a clear clicks the clear button/,
+  ],
+  [{ clear: { blockId: 'dates', containing: 'June' } }, /Step "clear" takes no "containing"/],
+  [{ clear: { blockId: 'dates', nth: 0 } }, /Step "clear" takes no "nth"/],
   [
     { clear: { blockId: 'effective_to', value: '' } },
-    /Step "clear" has unknown key "value". Keys are: blockId, text, containing, row, column, nth\./,
+    /Step "clear" has unknown key "value". Keys are: blockId, row, column\./,
   ],
   [{ clear: { blockId: 'invoices', rowKey: 'inv-0042' } }, /Step "clear" takes no "rowKey"/],
   [{ clear: { blockId: 'actions', control: 'ok' } }, /Step "clear" takes no "control"/],
