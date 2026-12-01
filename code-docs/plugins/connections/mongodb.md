@@ -363,6 +363,8 @@ MongoDB connections are pooled automatically. The connection string is used as t
 
 The clients stay open for the life of the process. A process that has to end them itself, such as a test run whose worker must exit, calls `closeClients` from `@lowdefy/connection-mongodb/clients`. It is not exported from `./connections`, where the build reads every export as a connection type.
 
+The cache is kept on `globalThis` (`Symbol.for('@lowdefy/connection-mongodb/clients.v1')`), not in the module, because one process can load several copies of the package: the server's own, and the copy an app plugin resolves when it imports the request functions itself. `closeClients` from any copy closes every copy's clients. Clients are reused per `mongodb` module: copies on the same driver share one client per URI and options, while copies on different driver installs keep their own, since the package checks driver values with `instanceof` against its own classes (`ObjectId` in `serialize`, `MongoError` in the change stream's resume check).
+
 ### ObjectId Handling
 
 String IDs are automatically converted to ObjectIds when:
