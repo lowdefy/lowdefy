@@ -21,6 +21,8 @@ import { validate } from '@lowdefy/ajv';
 import connectionSchema from './schema.js';
 import excludeLogFields from './excludeLogFields.js';
 import writeEnrichmentLog from './enrichment/writeEnrichmentLog.js';
+import MongoDBAggregation from './MongoDBAggregation/MongoDBAggregation.js';
+import MongoDBBulkWrite from './MongoDBBulkWrite/MongoDBBulkWrite.js';
 import MongoDBDeleteMany from './MongoDBDeleteMany/MongoDBDeleteMany.js';
 import MongoDBDeleteOne from './MongoDBDeleteOne/MongoDBDeleteOne.js';
 import MongoDBInsertConsecutiveId from './MongoDBInsertConsecutiveId/MongoDBInsertConsecutiveId.js';
@@ -504,5 +506,314 @@ test('the enrichment log excludes a column value by its _enrich path', async () 
     [EXCLUDED, 40, undefined],
     [EXCLUDED, 40, undefined],
     [EXCLUDED, EXCLUDED, undefined],
+  ]);
+});
+
+test('MongoDBBulkWrite excludes the fields in every operation', async () => {
+  const record = await logOf({
+    request: {
+      operations: [
+        { insertOne: { document: row('b1') } },
+        { updateOne: { filter: { _id: 'a1' }, update: { $set: { summary: SUBJECT } } } },
+        { replaceOne: { filter: { _id: 'a2' }, replacement: row('a2') } },
+      ],
+    },
+    requestType: MongoDBBulkWrite,
+    requestId: 'excludeBulkWrite',
+  });
+  expect(record.args.operations).toEqual([
+    { insertOne: { document: { ...row('b1'), body: EXCLUDED, summary: EXCLUDED } } },
+    { updateOne: { filter: { _id: 'a1' }, update: { $set: { summary: EXCLUDED } } } },
+    {
+      replaceOne: {
+        filter: { _id: 'a2' },
+        replacement: { ...row('a2'), body: EXCLUDED, summary: EXCLUDED },
+      },
+    },
+  ]);
+  expect(record.response.insertedCount).toBe(1);
+  expectNoText(record);
+});
+
+test('MongoDBAggregation with $merge excludes the fields in each pipeline stage', async () => {
+  const record = await logOf({
+    request: {
+      pipeline: [
+        { $match: { _id: 'a1' } },
+        { $set: { body: BODY, copied: true } },
+        {
+          $merge: {
+            into: 'changeLogExcludeMerged',
+            whenMatched: [{ $set: { summary: SUBJECT } }],
+          },
+        },
+      ],
+    },
+    requestType: MongoDBAggregation,
+    requestId: 'excludeAggregationMerge',
+  });
+  expect(record.args.pipeline).toEqual([
+    { $match: { _id: 'a1' } },
+    { $set: { body: EXCLUDED, copied: true } },
+    {
+      $merge: {
+        into: 'changeLogExcludeMerged',
+        whenMatched: [{ $set: { summary: EXCLUDED } }],
+      },
+    },
+  ]);
+  expect(record.meta).toEqual({ user: 'u1' });
+  expectNoText(record);
+});
+
+test('an aggregation pipeline walks $documents, $unionWith and $merge, and leaves $out as is', () => {
+  const record = excludeLogFields({
+    connection: { changeLog: { collection: logCollection, exclude: ['tokens.refresh'] } },
+    record: {
+      args: {
+        pipeline: [
+          { $project: { tokens: 1 } },
+          {
+            $unionWith: {
+              coll: 'other',
+              pipeline: [
+                { $documents: [{ tokens: { refresh: 'r1', expires: 5 } }, { kind: 'k' }] },
+                { $set: { 'tokens.refresh': 'r2' } },
+              ],
+            },
+          },
+          { $unionWith: 'plain' },
+          { $merge: { into: 'target', whenMatched: 'replace' } },
+          { $out: { db: 'test', coll: 'tokens' } },
+        ],
+        options: { allowDiskUse: true },
+      },
+    },
+  });
+  expect(record.args).toEqual({
+    pipeline: [
+      { $project: { tokens: 1 } },
+      {
+        $unionWith: {
+          coll: 'other',
+          pipeline: [
+            { $documents: [{ tokens: { refresh: EXCLUDED, expires: 5 } }, { kind: 'k' }] },
+            { $set: { 'tokens.refresh': EXCLUDED } },
+          ],
+        },
+      },
+      { $unionWith: 'plain' },
+      { $merge: { into: 'target', whenMatched: 'replace' } },
+      { $out: { db: 'test', coll: 'tokens' } },
+    ],
+    options: { allowDiskUse: true },
+  });
+});
+
+test('an aggregation pipeline walks a $lookup pipeline from inside its as field and logs filter stages as they are', () => {
+  const lookup = (as) => ({
+    $lookup: {
+      from: 'sessions',
+      as,
+      pipeline: [{ $match: { refresh: 'kept' } }, { $documents: [{ refresh: 'r1', kind: 'k' }] }],
+    },
+  });
+  const record = excludeLogFields({
+    connection: { changeLog: { collection: logCollection, exclude: ['tokens.refresh'] } },
+    record: {
+      args: {
+        pipeline: [
+          { $match: { 'tokens.refresh': { $exists: true } } },
+          { $sort: { 'tokens.refresh': 1 } },
+          { $limit: 5 },
+          lookup('tokens'),
+          lookup('tokens.refresh'),
+          lookup('other'),
+        ],
+      },
+    },
+  });
+  expect(record.args.pipeline).toEqual([
+    { $match: { 'tokens.refresh': { $exists: true } } },
+    { $sort: { 'tokens.refresh': 1 } },
+    { $limit: 5 },
+    {
+      $lookup: {
+        from: 'sessions',
+        as: 'tokens',
+        pipeline: [
+          { $match: { refresh: 'kept' } },
+          { $documents: [{ refresh: EXCLUDED, kind: 'k' }] },
+        ],
+      },
+    },
+    { $lookup: { from: 'sessions', as: 'tokens.refresh', pipeline: EXCLUDED } },
+    lookup('other'),
+  ]);
+});
+
+function excludePipeline({ exclude, pipeline }) {
+  return excludeLogFields({
+    connection: { changeLog: { collection: logCollection, exclude } },
+    record: { args: { pipeline } },
+  }).args.pipeline;
+}
+
+test('an aggregation pipeline walks a $facet branch from inside its branch field', () => {
+  const branch = [{ $set: { pin: 'p1', kind: 'k' } }, { $documents: [{ pin: 'p2' }] }];
+  expect(
+    excludePipeline({
+      exclude: ['pin', 'a.pin', 'b'],
+      pipeline: [
+        { $facet: { a: branch, b: branch, c: branch } },
+        { $unwind: '$a' },
+        { $replaceWith: '$a' },
+        { $merge: { into: 'x' } },
+      ],
+    })
+  ).toEqual([
+    {
+      $facet: {
+        a: [{ $set: { pin: EXCLUDED, kind: 'k' } }, { $documents: [{ pin: EXCLUDED }] }],
+        b: EXCLUDED,
+        c: branch,
+      },
+    },
+    { $unwind: '$a' },
+    { $replaceWith: '$a' },
+    { $merge: { into: 'x' } },
+  ]);
+});
+
+test('an aggregation pipeline excludes the output fields of $fill, $setWindowFields, $bucket and $bucketAuto', () => {
+  expect(
+    excludePipeline({
+      exclude: ['pin'],
+      pipeline: [
+        { $fill: { sortBy: { at: 1 }, output: { pin: { value: 'p1' }, n: { value: 0 } } } },
+        {
+          $setWindowFields: {
+            partitionBy: '$pin',
+            output: { pin: { $first: { $literal: 'p2' } }, rank: { $rank: {} } },
+          },
+        },
+        {
+          $bucket: {
+            groupBy: '$a',
+            boundaries: [0, 10],
+            default: 'other',
+            output: { pin: { $max: 'p3' }, count: { $sum: 1 } },
+          },
+        },
+        { $bucketAuto: { groupBy: '$a', buckets: 2, output: { pin: { $max: 'p4' } } } },
+        { $out: 'x' },
+      ],
+    })
+  ).toEqual([
+    { $fill: { sortBy: { at: 1 }, output: { pin: EXCLUDED, n: { value: 0 } } } },
+    { $setWindowFields: { partitionBy: '$pin', output: { pin: EXCLUDED, rank: { $rank: {} } } } },
+    {
+      $bucket: {
+        groupBy: '$a',
+        boundaries: [0, 10],
+        default: 'other',
+        output: { pin: EXCLUDED, count: { $sum: 1 } },
+      },
+    },
+    { $bucketAuto: { groupBy: '$a', buckets: 2, output: { pin: EXCLUDED } } },
+    { $out: 'x' },
+  ]);
+});
+
+test('an aggregation pipeline excludes the fields $group and $replaceRoot set', () => {
+  expect(
+    excludePipeline({
+      exclude: ['pin'],
+      pipeline: [
+        { $group: { _id: null, pin: { $max: 'p1' }, count: { $sum: 1 } } },
+        { $replaceRoot: { newRoot: { pin: 'p2', n: 1 } } },
+        { $out: 'x' },
+      ],
+    })
+  ).toEqual([
+    { $group: { _id: null, pin: EXCLUDED, count: { $sum: 1 } } },
+    { $replaceRoot: { newRoot: { pin: EXCLUDED, n: 1 } } },
+    { $out: 'x' },
+  ]);
+});
+
+test('an aggregation pipeline logs stages that set no field as they are, whatever their option keys', () => {
+  const pipeline = [
+    { $unwind: { path: '$items', includeArrayIndex: 'as' } },
+    {
+      $graphLookup: {
+        from: 'c',
+        startWith: '$a',
+        connectFromField: 'a',
+        connectToField: 'b',
+        as: 'kids',
+      },
+    },
+    { $densify: { field: 'path', range: { step: 1, bounds: 'full' } } },
+    { $count: 'path' },
+    { $sortByCount: '$path' },
+    { $unset: ['path', 'as'] },
+    { $redact: { $cond: [true, '$$KEEP', '$$PRUNE'] } },
+    { $out: 'x' },
+  ];
+  expect(excludePipeline({ exclude: ['path', 'as', 'field'], pipeline })).toEqual(pipeline);
+  expect(
+    excludePipeline({
+      exclude: ['near', 'query'],
+      pipeline: [
+        { $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: 'd' } },
+        { $out: 'x' },
+      ],
+    })
+  ).toEqual([
+    { $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: 'd' } },
+    { $out: 'x' },
+  ]);
+});
+
+test('an aggregation pipeline excludes a stage it does not know as a whole', () => {
+  expect(
+    excludePipeline({
+      exclude: ['pin'],
+      pipeline: [
+        { $newStage: { pin: 'p1' } },
+        { $match: { a: 1 }, $set: { pin: 'p2' } },
+        { $out: 'x' },
+      ],
+    })
+  ).toEqual([EXCLUDED, EXCLUDED, { $out: 'x' }]);
+});
+
+test('an aggregation pipeline is logged as it is when no exclude field applies to it', () => {
+  const pipeline = [{ $newStage: { pin: 'p1' } }, { $out: 'x' }];
+  expect(
+    excludeLogFields({
+      connection: { changeLog: { collection: logCollection } },
+      record: { args: { pipeline } },
+    }).args.pipeline
+  ).toEqual(pipeline);
+  const lookup = {
+    $lookup: { from: 'c', as: 'other', pipeline: [{ $newStage: { pin: 'p1' } }] },
+  };
+  expect(excludePipeline({ exclude: ['pin'], pipeline: [lookup] })).toEqual([lookup]);
+});
+
+test('an aggregation pipeline logs $merge let variables as they are', () => {
+  expect(
+    excludePipeline({
+      exclude: ['pin'],
+      pipeline: [
+        {
+          $merge: { into: 'x', let: { p: 'p1' }, whenMatched: [{ $set: { pin: '$$p' } }] },
+        },
+      ],
+    })
+  ).toEqual([
+    { $merge: { into: 'x', let: { p: 'p1' }, whenMatched: [{ $set: { pin: EXCLUDED } }] } },
   ]);
 });

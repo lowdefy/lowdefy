@@ -121,6 +121,127 @@ function excludeUpdate(update, paths) {
   );
 }
 
+// Stages that set no field from a value they hold: they pick, order, count, unwind or reshape
+// documents from stored values, or name where the output is written. Their specs are logged as
+// they are, as an update's filter is, and their option keys are never read as field paths.
+const LOGGED_STAGES = new Set([
+  '$collStats',
+  '$count',
+  '$densify',
+  '$geoNear',
+  '$graphLookup',
+  '$indexStats',
+  '$limit',
+  '$match',
+  '$out',
+  '$redact',
+  '$sample',
+  '$search',
+  '$searchMeta',
+  '$skip',
+  '$sort',
+  '$sortByCount',
+  '$unset',
+  '$unwind',
+  '$vectorSearch',
+]);
+
+// Stages whose spec is a map of the fields they set, or a new root document.
+const FIELD_MAP_STAGES = new Set([
+  '$addFields',
+  '$group',
+  '$project',
+  '$replaceRoot',
+  '$replaceWith',
+  '$set',
+]);
+
+// Stages that set the fields named by the keys of their `output` option.
+const OUTPUT_STAGES = new Set(['$bucket', '$bucketAuto', '$fill', '$setWindowFields']);
+
+// A pipeline whose documents are written into the array at `as`, as a $lookup's are and a
+// $facet branch's are, so a path under `as` is read from inside those documents, and a path at
+// or above `as` names all of them.
+function excludeNestedPipeline({ pipeline, as, paths }) {
+  const asSegments = as.split('.');
+  if (paths.some((path) => startsWith(asSegments, path))) return EXCLUDED;
+  const innerPaths = paths
+    .filter((path) => startsWith(path, asSegments))
+    .map((path) => path.slice(asSegments.length));
+  return pipeline.map((stage) => excludePipelineStage(stage, innerPaths));
+}
+
+function excludeLookup(lookup, paths) {
+  if (!type.isObject(lookup) || !type.isArray(lookup.pipeline) || !type.isString(lookup.as)) {
+    return lookup;
+  }
+  return {
+    ...lookup,
+    pipeline: excludeNestedPipeline({ pipeline: lookup.pipeline, as: lookup.as, paths }),
+  };
+}
+
+// Each $facet branch writes its documents into the array at the branch's name.
+function excludeFacet(facet, paths) {
+  if (!type.isObject(facet)) return facet;
+  return Object.fromEntries(
+    Object.entries(facet).map(([as, pipeline]) => {
+      if (!type.isArray(pipeline)) return [as, pipeline];
+      return [as, excludeNestedPipeline({ pipeline, as, paths })];
+    })
+  );
+}
+
+function excludeOutput(spec, paths) {
+  if (!type.isObject(spec) || !type.isObject(spec.output)) return spec;
+  return { ...spec, output: excludeFields(spec.output, paths) };
+}
+
+function excludeMerge(merge, paths) {
+  if (!type.isObject(merge) || !type.isArray(merge.whenMatched)) return merge;
+  return { ...merge, whenMatched: excludeUpdate(merge.whenMatched, paths) };
+}
+
+function excludeUnionWith(unionWith, paths) {
+  if (!type.isObject(unionWith) || !type.isArray(unionWith.pipeline)) return unionWith;
+  return {
+    ...unionWith,
+    pipeline: unionWith.pipeline.map((stage) => excludePipelineStage(stage, paths)),
+  };
+}
+
+// An aggregation pipeline writes its output with $merge or $out, so each stage that sets
+// fields is excluded as an update pipeline stage is. The documents a $documents stage creates
+// and a $unionWith, $lookup or $facet pipeline adds join that output, and $merge's whenMatched
+// pipeline updates the documents it writes, so those are walked too. A stage this list does
+// not know could set an excluded field in a way the walk can not see, so it is excluded whole.
+function excludePipelineStage(stage, paths) {
+  if (!type.isObject(stage)) return stage;
+  if (paths.length === 0) return stage;
+  const names = Object.keys(stage);
+  // MongoDB runs a stage of exactly one operator; any other object is not a stage it knows.
+  if (names.length !== 1) return EXCLUDED;
+  const [name] = names;
+  const spec = stage[name];
+  if (LOGGED_STAGES.has(name)) return stage;
+  if (FIELD_MAP_STAGES.has(name)) return excludeStage(stage, paths);
+  if (OUTPUT_STAGES.has(name)) return { [name]: excludeOutput(spec, paths) };
+  switch (name) {
+    case '$documents':
+      return { $documents: excludeRoot(spec, paths) };
+    case '$facet':
+      return { $facet: excludeFacet(spec, paths) };
+    case '$lookup':
+      return { $lookup: excludeLookup(spec, paths) };
+    case '$merge':
+      return { $merge: excludeMerge(spec, paths) };
+    case '$unionWith':
+      return { $unionWith: excludeUnionWith(spec, paths) };
+    default:
+      return EXCLUDED;
+  }
+}
+
 function excludeBulkOperation(operation, paths) {
   if (!type.isObject(operation)) return operation;
   return Object.fromEntries(
@@ -190,6 +311,9 @@ function excludeArgs({ args, paths, arrayPath }) {
   if ('doc' in args) result.doc = excludeFields(args.doc, paths);
   if (type.isArray(args.docs)) result.docs = args.docs.map((doc) => excludeFields(doc, paths));
   if ('update' in args) result.update = excludeUpdate(args.update, paths);
+  if (type.isArray(args.pipeline)) {
+    result.pipeline = args.pipeline.map((stage) => excludePipelineStage(stage, paths));
+  }
   if (type.isArray(args.operations)) {
     result.operations = args.operations.map((operation) => excludeBulkOperation(operation, paths));
   }
@@ -202,8 +326,9 @@ function excludeArgs({ args, paths, arrayPath }) {
 
 // changeLog.exclude lists fields, as dot paths, whose values the change log never holds.
 // Every copy a record makes of a document or a write (before, after, the inserted
-// documents, the update) gets "[excluded]" in place of each named field's value; a field the
-// copy does not hold stays absent. A path through an array names the field in each element.
+// documents, the update, a writing aggregation's pipeline) gets "[excluded]" in place of each
+// named field's value; a field the copy does not hold stays absent. A path through an array
+// names the field in each element.
 // `arrayPath` is the array a MongoDBTableChanges request in array mode writes into.
 // Copies are new objects: the documents and update the request wrote are never changed.
 function excludeLogFields({ record, connection, arrayPath }) {
