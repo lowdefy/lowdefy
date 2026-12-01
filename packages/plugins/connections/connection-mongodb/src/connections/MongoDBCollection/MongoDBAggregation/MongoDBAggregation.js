@@ -15,6 +15,7 @@
 */
 
 import { ConfigError } from '@lowdefy/errors';
+import { type } from '@lowdefy/helpers';
 
 import excludeLogFields from '../excludeLogFields.js';
 import getCollection from '../getCollection.js';
@@ -74,8 +75,13 @@ async function MongodbAggregation({
     res = await cursor.toArray();
     // A read-only pipeline changes nothing, so only a pipeline that writes is logged. Its
     // $merge or $out stage is the last one and returns no documents, so the record holds the
-    // pipeline and no response.
-    if (logCollection && pipeline.some((stage) => getCollectionWriteStage({ stage }))) {
+    // pipeline and no response. With `explain` set, even to false, the driver only asks the
+    // server to plan the pipeline, so nothing is written and nothing is logged.
+    if (
+      logCollection &&
+      type.isNone(options?.explain) &&
+      pipeline.some((stage) => getCollectionWriteStage({ stage }))
+    ) {
       await logCollection.insertOne(
         stampTenantOnLogRecord({
           record: excludeLogFields({

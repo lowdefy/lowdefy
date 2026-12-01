@@ -299,6 +299,25 @@ test('an aggregation ending in $out on a changeLog connection logs one record wi
   });
 });
 
+test('an explained aggregation with $merge on a changeLog connection writes and logs nothing', async () => {
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [{ $set: { copied: true } }, { $merge: { into: 'aggregateExplainNotLogged' } }],
+      options: { explain: true },
+    },
+    connection: changeLogConnection,
+    connectionId: 'connectionId',
+    requestId: 'aggregateExplainNotLogged',
+  });
+  expect(res).toHaveLength(1);
+  expect(await readLog('aggregateExplainNotLogged')).toEqual([]);
+  const { collection: merged, client } = await getTestCollection({
+    collection: 'aggregateExplainNotLogged',
+  });
+  expect(await merged.countDocuments({})).toBe(0);
+  await client.close();
+});
+
 test('a read-only aggregation on a changeLog connection logs no record', async () => {
   const res = await runLogged({ pipeline, requestId: 'aggregateReadLogged' });
   expect(res).toEqual([{ _id: 1, c: 3 }]);
