@@ -22,7 +22,7 @@ import JourneyStepError from './JourneyStepError.js';
 import readBuildArtifact from './readBuildArtifact.js';
 import readPageArtifact from './readPageArtifact.js';
 
-const TARGET_STEPS = ['click', 'open', 'fill', 'select'];
+const TARGET_STEPS = ['click', 'open', 'fill', 'select', 'clear'];
 const TARGET_EXPECTATIONS = ['visible', 'hidden', 'text'];
 
 // Lists the known ids in a failure when there are few enough to read.

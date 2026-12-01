@@ -40,7 +40,8 @@ import { fixtureTest, postJourney } from './fixtureClient.mjs';
 // ClickableHtml, on text_targets; text_checks.yaml covers expect text read from blocks' text
 // models, on text_checks; headless_gaps.yaml covers a NumberInput fill and Enter, and the steps a
 // headless run leaves to the browser on a selector with onOpenChange actions, on a Table's search
-// box and on a Table's value, on headless_gaps (LDF-1149).
+// box and on a Table's value, on headless_gaps (LDF-1149); clear.yaml covers the clear step on a
+// MonthSelector, and its refusal on one with allowClear false, on input_events (LDF-1214).
 
 const parityDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -66,6 +67,7 @@ const journeys = [
   ...readJourneys('text_targets.yaml'),
   ...readJourneys('text_checks.yaml'),
   ...readJourneys('headless_gaps.yaml'),
+  ...readJourneys('clear.yaml'),
 ];
 
 // The journeys that must fail, in both runners at the same step, with what the browser's message
@@ -104,6 +106,11 @@ const REFUSED_AT = {
   "text_checks.yaml: an open Modal's text is not in the text of the block that holds it": {
     index: 1,
     message: 'Expected block "dialog_holder" text to contain "Inside the dialog" but found',
+  },
+  'clear.yaml: a clear of a MonthSelector with allowClear false fails, naming the block': {
+    index: 2,
+    message:
+      'Block "locked_month" (MonthSelector) shows no clear button to click: an input shows one while allowClear is on, it holds a value and it is enabled.',
   },
   'text_checks.yaml: a text that never appears fails the same way': {
     index: 0,

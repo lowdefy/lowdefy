@@ -22,6 +22,8 @@ import blurInputs from './blurInputs.js';
 import checkHeadlessPressRails from './checkHeadlessPressRails.js';
 import checkHeadlessRails from './checkHeadlessRails.js';
 import checkFillTarget from './checkFillTarget.js';
+import CLEARABLE_INPUTS from './CLEARABLE_INPUTS.js';
+import clearInput from './clearInput.js';
 import fillColorSelector from './fillColorSelector.js';
 import fillDatePicker, { commitDatePicker, hasPendingDate } from './fillDatePicker.js';
 import fillNumberInput, { checkNumberInputBlur, checkNumberInputEnter } from './fillNumberInput.js';
@@ -44,7 +46,7 @@ import waitForRequestCall from './waitForRequestCall.js';
 import waitForShownBlock from './waitForShownBlock.js';
 
 const STEP_RUNNER_KEYS = ['fill', 'select', 'press', 'wait'];
-const INTERACTION_KEYS = ['click', 'open', 'fill', 'select', 'press'];
+const INTERACTION_KEYS = ['click', 'open', 'fill', 'select', 'clear', 'press'];
 
 function readGoto(goto) {
   return type.isString(goto) ? { pageId: goto } : goto;
@@ -59,6 +61,18 @@ function isStandInTarget(target) {
 
 const INPUT_FOCUS_KEYS = ['fill', 'select'];
 const POINTER_KEYS = ['click', 'open'];
+
+function readTargetBlockId(target) {
+  return type.isString(target) ? target : target.blockId;
+}
+
+// Whether a clear step leaves the focus in the input it clears (CLEARABLE_INPUTS' focusesInput):
+// every clear button but the range picker's focuses its input. A block whose clear the run does
+// not model is left to the browser, so its focus is not read.
+function clearFocusesInput({ actor, step }) {
+  const block = actor.page.context._internal.RootSlots.map[readTargetBlockId(step.clear)];
+  return CLEARABLE_INPUTS[block?.type]?.focusesInput !== false;
+}
 
 // Whether an open step only hovers its block, as the browser runner's openDropdown does for a
 // dropdown that opens on hover (a DropdownMenu unless its trigger says otherwise): the pointer
@@ -78,9 +92,9 @@ function opensOnHover({ actor, target }) {
 
 // The input a step moves the focus off, or null: the one filled last, while it has the focus
 // (page.inputFocused), when the step clicks another block, opens a dropdown by clicking it, or
-// fills or selects another block. Its blur flushes a NumberInput's text (checkNumberInputBlur) and
-// submits the date a fill left pending in a date picker (commitDatePicker). A journey with no page
-// (calls alone) has no focus.
+// fills, selects or clears another block. Its blur flushes a NumberInput's text
+// (checkNumberInputBlur) and submits the date a fill left pending in a date picker
+// (commitDatePicker). A journey with no page (calls alone) has no focus.
 function readBlurredInput({ actor, key, step }) {
   if (actor.page?.inputFocused !== true) {
     return null;
@@ -89,12 +103,11 @@ function readBlurredInput({ actor, key, step }) {
   if (type.isNone(block)) {
     return null;
   }
-  if (INPUT_FOCUS_KEYS.includes(key)) {
-    return step[key].blockId === block.blockId ? null : block;
+  if (key === 'clear' && !clearFocusesInput({ actor, step })) {
+    return null;
   }
-  if (key === 'click') {
-    const clicked = type.isString(step.click) ? step.click : step.click.blockId;
-    return clicked === block.blockId ? null : block;
+  if (INPUT_FOCUS_KEYS.includes(key) || key === 'click' || key === 'clear') {
+    return readTargetBlockId(step[key]) === block.blockId ? null : block;
   }
   if (key === 'open' && !opensOnHover({ actor, target: step.open })) {
     return block;
@@ -104,18 +117,27 @@ function readBlurredInput({ actor, key, step }) {
 
 // Where the focus and the pointer are, for a press of Escape (pressEscape): a fill or select puts
 // the focus in the input it acts on; a click or open moves the pointer to its block
-// (page.pointerBlockId), and moves the focus off every input unless it only hovers. A goto, back
+// (page.pointerBlockId), and moves the focus off every input unless it only hovers. A clear moves
+// the pointer to the input it clears, and its clear button focuses it, but a range picker's,
+// which leaves the focus where it was (clearFocusesInput). A goto, back
 // or `as` shows another page, whose focus starts on no input. A popup opening or closing moves
 // the focus too (movePopupFocus).
 function noteFocus({ actor, key, step }) {
   if (INPUT_FOCUS_KEYS.includes(key)) {
     actor.page.inputFocused = true;
   }
+  if (key === 'clear') {
+    actor.page.pointerBlockId = readTargetBlockId(step.clear);
+    if (clearFocusesInput({ actor, step })) {
+      actor.page.inputFocused = true;
+    }
+    return;
+  }
   if (!POINTER_KEYS.includes(key)) {
     return;
   }
   const target = step[key];
-  actor.page.pointerBlockId = type.isString(target) ? target : target.blockId;
+  actor.page.pointerBlockId = readTargetBlockId(target);
   if (key === 'click' || !opensOnHover({ actor, target })) {
     actor.page.inputFocused = false;
   }
@@ -256,16 +278,18 @@ async function runStandInExpect({ actor, step, stepTimeout }) {
 // input, which a browser types into the first text input it draws, needs the browser; a
 // ColorSelector's fill clicks its picker first, as the browser's does (fillColorSelector), a
 // NumberInput's reads the typed text as a number, as antd's InputNumber does (fillNumberInput), and
-// a date picker's reads it as a date in the block's format (fillDatePicker).
+// a date picker's reads it as a date in the block's format (fillDatePicker). A clear clicks the
+// block's clear (x) button (clearInput), refused when the block shows none, as the browser's is.
 // While the page renders a block that opened its own dropdown and has onOpenChange actions, every
-// click, open, fill, select or press needs the browser (findAutoOpenedDropdown). wait.request waits for a call made since the last
-// interaction: `since` is the actor's call count when that window opened. A press of Escape
-// closes the overlay that opened last, or the open dropdown of the searching selector that has the
-// focus (pressEscape), which needs to know where the focus is (noteFocus).
+// click, open, fill, select, clear or press needs the browser (findAutoOpenedDropdown).
+// wait.request waits for a call made since the last interaction: `since` is the actor's call
+// count when that window opened. A press of Escape closes the overlay that opened last, or the open
+// dropdown of the searching selector that has the focus (pressEscape), which needs to know where
+// the focus is (noteFocus).
 //
 // On a data-set journey (rails: the run's createDataSetRails, else null), a click, open, fill,
-// select or press is checked against the rails on the block it acts on before it acts, as the
-// browser runner checks it (checkHeadlessRails): a press on the input it presses Enter in, the
+// select, clear or press is checked against the rails on the block it acts on before it acts, as
+// the browser runner checks it (checkHeadlessRails): a press on the input it presses Enter in, the
 // one filled last, the blocks around it and the blocks whose shortcut Enter fires
 // (checkHeadlessPressRails).
 async function runHeadlessStep({ actors, answer, host, rails, since, step, stepTimeout }) {
@@ -348,6 +372,12 @@ async function runHeadlessStep({ actors, answer, host, rails, since, step, stepT
       await fillDatePicker({ actor, block, step });
       return undefined;
     }
+  }
+  if (key === 'clear') {
+    const block = await waitForShownBlock({ actor, target: step.clear, timeout: stepTimeout });
+    checkHeadlessRails({ actor, blockId: block.blockId, rails, step: 'clear' });
+    await clearInput({ actor, block });
+    return undefined;
   }
   if (key === 'select') {
     const block = await waitForShownBlock({ actor, target: step.select, timeout: stepTimeout });

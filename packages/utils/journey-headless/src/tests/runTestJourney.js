@@ -66,6 +66,7 @@ const BLOCK_METAS = {
   ClickableHtml: { category: 'display' },
   ColorSelector: { category: 'input', valueType: 'string' },
   ConfirmModal: { category: 'container' },
+  DateRangeSelector: { category: 'input', valueType: 'array' },
   DateSelector: { category: 'input', valueType: 'date' },
   DateTimeSelector: { category: 'input', valueType: 'date' },
   Drawer: { category: 'container' },
@@ -82,6 +83,7 @@ const BLOCK_METAS = {
   MultipleSelector: { category: 'input', valueType: 'array' },
   NumberInput: { category: 'input', valueType: 'number' },
   Paragraph: { category: 'display' },
+  PasswordInput: { category: 'input', valueType: 'string' },
   RadioSelector: { category: 'input', valueType: 'any' },
   // A block from an app's own plugin, which no headless stand-in models.
   PluginChain: { category: 'display' },
@@ -98,6 +100,7 @@ const BLOCK_METAS = {
   Selector: { category: 'input', valueType: 'string' },
   Table: { category: 'input-container', valueType: 'object' },
   TagMultipleSelector: { category: 'input', valueType: 'array' },
+  TextArea: { category: 'input', valueType: 'string' },
   TextInput: { category: 'input', valueType: 'string' },
   TreeMultipleSelector: { category: 'input', valueType: 'array' },
   TreeSelector: { category: 'input', valueType: 'any' },

@@ -30,6 +30,8 @@ test('validateJourneySteps accepts every step of the grammar', () => {
       { fill: { blockId: 'name', value: 'Ada' } },
       { fill: { blockId: 'age', value: 0 } },
       { select: { blockId: 'country', value: 'Chile' } },
+      { clear: 'effective_to' },
+      { clear: { blockId: 'effective_to' } },
       { press: 'Mod+k' },
       { back: true },
       { back: null },
@@ -90,6 +92,41 @@ test('validateJourneySteps accepts target objects on click, fill, select, expect
   expect(result).toEqual({});
 });
 
+test.each([
+  [{ clear: '' }, /Step "clear" requires a blockId string or \{ blockId \}. Received ""/],
+  [{ clear: 7 }, /Step "clear" requires a blockId string or \{ blockId \}. Received 7/],
+  [{ clear: { row: 0 } }, /Step "clear" requires a "blockId" string/],
+  [
+    { clear: { text: 'Effective to' } },
+    /Step "clear" takes no "text": a clear clicks the clear button/,
+  ],
+  [{ clear: { blockId: 'dates', containing: 'June' } }, /Step "clear" takes no "containing"/],
+  [{ clear: { blockId: 'dates', nth: 0 } }, /Step "clear" takes no "nth"/],
+  [
+    { clear: { blockId: 'effective_to', value: '' } },
+    /Step "clear" has unknown key "value". Keys are: blockId, row, column\./,
+  ],
+  [{ clear: { blockId: 'invoices', rowKey: 'inv-0042' } }, /Step "clear" takes no "rowKey"/],
+  [{ clear: { blockId: 'actions', control: 'ok' } }, /Step "clear" takes no "control"/],
+])('validateJourneySteps rejects a malformed clear step %j', (step, message) => {
+  const { error } = validateJourneySteps({ steps: [step] });
+  expect(error.replace(EXAMPLES, '')).toMatch(message);
+  expect(error).toMatch(/Example: \{"clear":"effective_to"\}\.$/);
+});
+
+test('validateJourneySteps accepts expect.error and expect.effect straight after a clear', () => {
+  expect(
+    validateJourneySteps({
+      steps: [
+        { clear: 'effective_to' },
+        { expect: { error: 'required' } },
+        { clear: 'effective_to' },
+        { expect: { effect: true } },
+      ],
+    })
+  ).toEqual({});
+});
+
 test('validateJourneySteps rejects steps that are not an array', () => {
   expect(validateJourneySteps({ steps: undefined }).error).toMatch(
     /requires "steps" to be an array. Received undefined/
@@ -100,14 +137,14 @@ test('validateJourneySteps rejects steps that are not an array', () => {
 test('validateJourneySteps names the index and key of an unknown step', () => {
   const result = validateJourneySteps({ steps: [{ click: 'a' }, { hover: 'b' }] });
   expect(result.error).toEqual(
-    'Step 1: Unknown journey step "hover". Steps are: click, open, fill, select, press, back, goto, email, as, wait, screenshot, expect, call, request, hold, release, webhook.'
+    'Step 1: Unknown journey step "hover". Steps are: click, open, fill, select, clear, press, back, goto, email, as, wait, screenshot, expect, call, request, hold, release, webhook.'
   );
 });
 
 test('validateJourneySteps rejects a step with more than one key', () => {
   const result = validateJourneySteps({ steps: [{ click: 'a', fill: { blockId: 'b' } }] });
   expect(result.error).toEqual(
-    'Step 0: Unknown journey step "click, fill". Steps are: click, open, fill, select, press, back, goto, email, as, wait, screenshot, expect, call, request, hold, release, webhook.'
+    'Step 0: Unknown journey step "click, fill". Steps are: click, open, fill, select, clear, press, back, goto, email, as, wait, screenshot, expect, call, request, hold, release, webhook.'
   );
 });
 
@@ -512,10 +549,10 @@ test('validateJourneySteps rejects an expect.error that does not follow an inter
       steps: [{ click: 'save' }, { wait: { ms: 10 } }, { expect: { error: 'x' } }],
     }).error
   ).toEqual(
-    'Step 2: Step "expect.error" must directly follow an interaction step (click, open, fill, select, press, back), whose app errors it claims. Received it after a "wait" step.'
+    'Step 2: Step "expect.error" must directly follow an interaction step (click, open, fill, select, clear, press, back), whose app errors it claims. Received it after a "wait" step.'
   );
   expect(validateJourneySteps({ steps: [{ expect: { error: 'x' } }] }).error).toEqual(
-    'Step 0: Step "expect.error" must directly follow an interaction step (click, open, fill, select, press, back), whose app errors it claims. Received it after the start of the journey.'
+    'Step 0: Step "expect.error" must directly follow an interaction step (click, open, fill, select, clear, press, back), whose app errors it claims. Received it after the start of the journey.'
   );
 });
 
@@ -545,14 +582,14 @@ test.each([
 
 test('validateJourneySteps rejects an expect.effect that does not follow an interaction step', () => {
   expect(validateJourneySteps({ steps: [{ expect: { effect: true } }] }).error).toEqual(
-    'Step 0: Step "expect.effect" must directly follow an interaction step (click, open, fill, select, press, back), whose effect it checks. Received it after the start of the journey.'
+    'Step 0: Step "expect.effect" must directly follow an interaction step (click, open, fill, select, clear, press, back), whose effect it checks. Received it after the start of the journey.'
   );
   expect(
     validateJourneySteps({
       steps: [{ click: 'save' }, { expect: { visible: 'saved' } }, { expect: { effect: true } }],
     }).error
   ).toEqual(
-    'Step 2: Step "expect.effect" must directly follow an interaction step (click, open, fill, select, press, back), whose effect it checks. Received it after a "expect" step.'
+    'Step 2: Step "expect.effect" must directly follow an interaction step (click, open, fill, select, clear, press, back), whose effect it checks. Received it after a "expect" step.'
   );
   expect(
     validateJourneySteps({
@@ -581,7 +618,7 @@ test('validateJourneySteps ends an expect error with examples of that expect kin
 
 test('validateJourneySteps lists the valid step names for an unknown step', () => {
   expect(validateJourneySteps({ steps: [{ browser_forward: true }] }).error).toBe(
-    'Step 0: Unknown journey step "browser_forward". Steps are: click, open, fill, select, press, back, goto, email, as, wait, screenshot, expect, call, request, hold, release, webhook.'
+    'Step 0: Unknown journey step "browser_forward". Steps are: click, open, fill, select, clear, press, back, goto, email, as, wait, screenshot, expect, call, request, hold, release, webhook.'
   );
 });
 

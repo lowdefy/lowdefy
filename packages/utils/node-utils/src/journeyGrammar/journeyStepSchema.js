@@ -77,20 +77,24 @@ function targetObject({ properties = {}, required = [], refuse = [], requireBloc
   const targetProperties = Object.fromEntries(
     Object.entries(TARGET_PROPERTIES).filter(([key]) => !refuse.includes(key))
   );
+  const exclusive = EXCLUSIVE_TARGET_KEYS.filter(
+    (pair) => !pair.some((key) => refuse.includes(key))
+  );
   const schema = {
     type: 'object',
     properties: { ...targetProperties, ...properties },
     additionalProperties: false,
     required,
-    allOf: EXCLUSIVE_TARGET_KEYS.filter((pair) => !pair.some((key) => refuse.includes(key))).map(
-      (pair) => ({ not: { required: pair } })
-    ),
     dependencies: Object.fromEntries(
       ['row', 'rowKey', 'column', 'control']
         .filter((key) => !refuse.includes(key))
         .map((key) => [key, ['blockId']])
     ),
   };
+  // JSON Schema refuses an empty allOf, which a step refusing a key of every pair would write.
+  if (exclusive.length > 0) {
+    schema.allOf = exclusive.map((pair) => ({ not: { required: pair } }));
+  }
   if (requireBlockId) {
     schema.required = ['blockId', ...required];
   } else {
@@ -353,6 +357,17 @@ const STEPS = {
     description:
       'Pick an option by exact text: a dropdown option, a radio, button or segmented option in the block, or a checkbox option in the block, which it ticks and never unticks.',
   },
+  clear: {
+    description:
+      "Click the clear (x) button of an input, as a person clears a date picker, selector or text input with allowClear. Takes a blockId, with row and column for an input in a grid row. Fails when the block shows no clear button: allowClear is off, it holds no value, or it is disabled. A fill of '' does not clear a date picker, which keeps its date.",
+    oneOf: [
+      nonEmptyString,
+      targetObject({
+        refuse: [...VALUE_REFUSED_KEYS, 'text', 'containing', 'nth'],
+        requireBlockId: true,
+      }),
+    ],
+  },
   press: {
     type: 'string',
     description: 'A key, e.g. "Enter" or "Mod+k" (Mod is Meta or Control per platform).',
@@ -486,7 +501,7 @@ const journeyStepSchema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Journey step',
   description:
-    'One step of a journey: an object with exactly one key, the step name. A target is a blockId string or an object of { blockId, text, containing, row, rowKey, column, control, nth }; fill, select and expect.text need a blockId, and so do rowKey and control. rowKey (a grid row by its key) and control (a control the block draws, by its key) run headless and in the browser; row and nth read the page and run in the browser only. A click, expect.visible or expect.hidden by text or containing (and nth beside them) runs headless when what it names is in the html of a ClickableHtml block, and in the browser otherwise. click, expect.visible and expect.hidden take rowKey and control, expect.text takes rowKey; fill, select and open take neither. expect.error and expect.effect must directly follow an interaction step (click, open, fill, select, press, back). expect.error may instead read the answer of a call, request, release or webhook step, and expect.status must; only expect steps may sit between the call and them. A release names the requestId of a hold step before it, with its endpoint or pageId when two holds share the id. A request takes no "as": "system". A journey with no pageId runs only call, request, hold, release, webhook, as, wait: { ms } and expect on error, status, calls (with a pageId for a request), db or sunk.',
+    'One step of a journey: an object with exactly one key, the step name. A target is a blockId string or an object of { blockId, text, containing, row, rowKey, column, control, nth }; fill, select, clear and expect.text need a blockId, and so do rowKey and control. rowKey (a grid row by its key) and control (a control the block draws, by its key) run headless and in the browser; row and nth read the page and run in the browser only. A click, expect.visible or expect.hidden by text or containing (and nth beside them) runs headless when what it names is in the html of a ClickableHtml block, and in the browser otherwise. click, expect.visible and expect.hidden take rowKey and control, expect.text takes rowKey; fill, select, clear and open take neither. expect.error and expect.effect must directly follow an interaction step (click, open, fill, select, clear, press, back). expect.error may instead read the answer of a call, request, release or webhook step, and expect.status must; only expect steps may sit between the call and them. A release names the requestId of a hold step before it, with its endpoint or pageId when two holds share the id. A request takes no "as": "system". A journey with no pageId runs only call, request, hold, release, webhook, as, wait: { ms } and expect on error, status, calls (with a pageId for a request), db or sunk.',
   oneOf: Object.values(JOURNEY_STEP_SCHEMAS),
 };
 
