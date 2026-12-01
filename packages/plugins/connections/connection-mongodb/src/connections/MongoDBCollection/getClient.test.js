@@ -13,6 +13,9 @@
   See the License for the specific language governing permissions and
   limitations under the License.
 */
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+
 import { MongoClient } from 'mongodb';
 
 import { afterAll, afterEach, expect, test, vi } from 'vitest';
@@ -167,3 +170,29 @@ test('a connect that fails after closeClients does not evict the client opened i
   await closing;
   expect(copy.default(connection)).toBe(replacement);
 });
+
+const run = promisify(execFile);
+
+const getClientUrl = new URL('./getClient.js', import.meta.url).href;
+
+// A process that loads two copies of this package, as a server and an app plugin that resolves its
+// own copy do, opens a client through the plugin's copy and closes clients from the server's. It
+// ends on its own only if that close reached the plugin copy's client.
+test('a process whose plugin copy of the package opened a client exits once closeClients runs from another copy', async () => {
+  const script = `
+    import { closeClients } from ${JSON.stringify(getClientUrl)};
+    const pluginCopy = await import(${JSON.stringify(`${getClientUrl}?copy=1`)});
+    const client = await pluginCopy.default({ databaseUri: process.env.MONGO_URL });
+    await client.db('test').command({ ping: 1 });
+    await closeClients();
+    console.log('closed');
+  `;
+  const result = await run(process.execPath, ['--input-type=module', '--eval', script], {
+    env: { ...process.env, MONGO_URL: databaseUri },
+    timeout: 15000,
+  }).then(
+    ({ stdout }) => ({ code: 0, signal: null, stdout }),
+    (error) => ({ code: error.code, signal: error.signal, stdout: error.stdout })
+  );
+  expect(result).toEqual({ code: 0, signal: null, stdout: 'closed\n' });
+}, 30000);

@@ -24,12 +24,17 @@ const run = promisify(execFile);
 
 const exitAfterReportUrl = new URL('./exitAfterReport.js', import.meta.url).href;
 
-// A process that holds a handle no one closes, as a plugin's driver client does, reports a line and
-// a large block of output to a pipe, sets the exit code given, if any, and calls exitAfterReport.
+// A process that holds handles no one closes, as a plugin's driver client does (a connected socket
+// and a timer), reports a line and a large block of output to a pipe, sets the exit code given, if
+// any, and calls exitAfterReport.
 function runHoldingHandle({ exitCode } = {}) {
   const setExitCode = type.isUndefined(exitCode) ? '' : `process.exitCode = ${exitCode};`;
   const script = `
+    import net from 'net';
     import exitAfterReport from ${JSON.stringify(exitAfterReportUrl)};
+    const server = net.createServer();
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve) => net.connect(server.address().port, '127.0.0.1', resolve));
     setInterval(() => {}, 1000);
     console.log('x'.repeat(1 << 20));
     console.log('1 passed, 0 failed of 1 journeys');
