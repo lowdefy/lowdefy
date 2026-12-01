@@ -16,6 +16,8 @@
 
 import assertTenantWritable from '../tenant/assertTenantWritable.js';
 import applyTenantToBulkOperations from '../tenant/applyTenantToBulkOperations.js';
+import stampTenantOnLogRecord from '../tenant/stampTenantOnLogRecord.js';
+import excludeLogFields from '../excludeLogFields.js';
 import { assertUnscopedBulkOperations } from '../tenant/guardUnscopedWrite.js';
 import getCollection from '../getCollection.js';
 import verifyStoredTenant, { idsOfMap } from '../tenant/verifyStoredTenant.js';
@@ -25,9 +27,12 @@ import requestMetas from '../requestMetas.js';
 import schema from './schema.js';
 
 async function MongodbBulkWrite({
+  endpointId,
+  blockId,
   connection,
   connectionId,
-  endpointId,
+  pageId,
+  payload,
   request,
   requestId,
   tenant,
@@ -43,10 +48,32 @@ async function MongodbBulkWrite({
   if (tenantGuard) {
     assertUnscopedBulkOperations({ operations, field: tenantGuard.field });
   }
-  const { collection } = await getCollection({ connection });
+  const { collection, logCollection } = await getCollection({ connection });
   let response;
   try {
     response = await collection.bulkWrite(operations, options);
+    if (logCollection) {
+      await logCollection.insertOne(
+        stampTenantOnLogRecord({
+          record: excludeLogFields({
+            connection,
+            record: {
+              args: { operations, options },
+              blockId,
+              connectionId,
+              pageId,
+              payload,
+              requestId,
+              response,
+              timestamp: new Date(),
+              type: 'MongoDBBulkWrite',
+              meta: connection.changeLog?.meta,
+            },
+          }),
+          tenant,
+        })
+      );
+    }
   } catch (error) {
     throw mapMongoError(error, { connection, requestType: 'MongoDBBulkWrite' });
   }

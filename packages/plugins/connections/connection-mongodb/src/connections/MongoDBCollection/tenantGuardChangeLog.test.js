@@ -22,6 +22,8 @@
 // build refuses it), so they stay unstamped. A tenant: none request only
 // reads, so it writes neither a row nor a log record.
 
+import MongoDBAggregation from './MongoDBAggregation/MongoDBAggregation.js';
+import MongoDBBulkWrite from './MongoDBBulkWrite/MongoDBBulkWrite.js';
 import MongoDBDeleteOne from './MongoDBDeleteOne/MongoDBDeleteOne.js';
 import MongoDBEnrichmentClaim from './MongoDBEnrichmentClaim/MongoDBEnrichmentClaim.js';
 import MongoDBEnrichmentComplete from './MongoDBEnrichmentComplete/MongoDBEnrichmentComplete.js';
@@ -90,6 +92,11 @@ test.each([
     { filter: { organization_id: 'org_a' }, update: { $set: { v: 'after' } } },
   ],
   ['a delete', MongoDBDeleteOne, { filter: { _id: 'b1' } }],
+  [
+    'a bulk write',
+    MongoDBBulkWrite,
+    { operations: [{ updateOne: { filter: { _id: 'b1' }, update: { $set: { v: 'after' } } } }] },
+  ],
 ])(
   'tenant: none refuses %s on a change-logged connection and writes no log record',
   async (_, resolver, request) => {
@@ -126,6 +133,83 @@ test('a shared connection over a walled collection writes many organizations and
   expect(records).toHaveLength(1);
   expect(records[0]).not.toHaveProperty(field);
 });
+
+test('a bulk write on a scoped connection stamps its change-log record with the organization it ran for', async () => {
+  const { collection, logCollection, connection } = await setup();
+  await MongoDBBulkWrite({
+    request: {
+      operations: [
+        { insertOne: { document: { _id: 'a3', v: 'new' } } },
+        { updateOne: { filter: { _id: 'b1' }, update: { $set: { v: 'after' } } } },
+      ],
+    },
+    connection,
+    tenant: { field, value: 'org_a' },
+    tenantGuard: null,
+  });
+  const docs = await readAll(collection);
+  expect(docs.find((doc) => doc._id === 'a3')[field]).toBe('org_a');
+  expect(docs.find((doc) => doc._id === 'b1').v).toBe('before');
+  const records = await logRecords(logCollection);
+  expect(records.map((record) => [record.type, record[field]])).toEqual([
+    ['MongoDBBulkWrite', 'org_a'],
+  ]);
+  await expect(
+    tenantPreflight({ connection: { ...connection, collection: logCollection }, field })
+  ).resolves.toEqual({ ok: true });
+});
+
+test('a bulk write on a shared connection over a walled collection leaves its change-log record unstamped', async () => {
+  const { logCollection, connection } = await setup();
+  await MongoDBBulkWrite({
+    request: {
+      operations: [
+        { insertOne: { document: { _id: 'c1', organization_id: 'org_c' } } },
+        { updateOne: { filter: { _id: 'b1' }, update: { $set: { v: 'after' } } } },
+      ],
+    },
+    connection,
+    tenant: null,
+    tenantGuard: sharedGuard,
+  });
+  const records = await logRecords(logCollection);
+  expect(records.map((record) => record.type)).toEqual(['MongoDBBulkWrite']);
+  expect(records[0]).not.toHaveProperty(field);
+});
+
+// A $merge or $out stage writes rows no stamp or check reaches, so every tenant mode refuses
+// it before the pipeline runs, and no change-log record is written for it.
+test.each([
+  [
+    'a scoped connection',
+    { tenant: { field, value: 'org_a' }, tenantGuard: null },
+    'Aggregation pipelines on a tenant connection can not contain "$out" or "$merge"',
+  ],
+  [
+    'a shared connection over a walled collection',
+    { tenant: null, tenantGuard: sharedGuard },
+    'Unscoped aggregation on a walled collection',
+  ],
+  [
+    'tenant: none',
+    { tenant: null, tenantGuard: noneGuard },
+    'An aggregation with tenant: none may only read',
+  ],
+])(
+  'an aggregation with $merge on %s is refused and writes no change-log record',
+  async (_, tenantArgs, message) => {
+    const { collection, logCollection, connection } = await setup();
+    await expect(
+      MongoDBAggregation({
+        request: { pipeline: [{ $merge: { into: `${collection}Merged` } }] },
+        connection,
+        ...tenantArgs,
+      })
+    ).rejects.toThrow(message);
+    expect(await logRecords(logCollection)).toEqual([]);
+    expect(await readAll(`${collection}Merged`)).toEqual([]);
+  }
+);
 
 test('a shared connection over a walled collection refuses a row without an organization', async () => {
   const { collection, connection } = await setup();
