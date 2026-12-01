@@ -38,10 +38,20 @@ import createSinkLogger from './createSinkLogger.js';
 //   needs the browser.
 // - the websocket client is inert (createInertWebSocketClient): a subscribe succeeds and no
 //   message arrives, and a publish tells onBrowserOnly.
+// - window.history: a URL a plugin pushes or replaces goes to onHistoryChange (createNodeHistory).
 // Every completed event's trace payload goes to onTrace, as a browser journey's step observer
 // reads them. Returns { globals, lowdefy, appContext }.
-function createActorClient({ actor, host, onBrowserOnly, onTrace, plugins, rootConfig, router }) {
-  const globals = createNodeGlobals({ path: '', urlQuery: {} });
+function createActorClient({
+  actor,
+  host,
+  onBrowserOnly,
+  onHistoryChange,
+  onTrace,
+  plugins,
+  rootConfig,
+  router,
+}) {
+  const globals = createNodeGlobals({ onHistoryChange, path: '', urlQuery: {} });
   const lowdefy = {};
   createLowdefyCore({
     apiBase: '',

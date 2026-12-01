@@ -16,7 +16,7 @@
 
 import { createStepRunner, updateLowdefyPage, waitForSettle } from '@lowdefy/client-core';
 import getContext from '@lowdefy/engine';
-import { serializer, type } from '@lowdefy/helpers';
+import { serializer, type, urlQuery as urlQueryFn } from '@lowdefy/helpers';
 
 import collectBlockParents from './collectBlockParents.js';
 import createActorClient from './createActorClient.js';
@@ -31,6 +31,8 @@ import reportParseErrors from './reportParseErrors.js';
 // The settle after a step is capped, as the browser runner's is: it never fails a step.
 const SETTLE_MS = 5000;
 
+// A query string as the server reads it from the URL: each value its text, a nested value the JSON
+// the browser wrote (urlQuery.stringify). The page reads it back with urlQuery.parse (createLocation).
 function readQuery(query) {
   if (type.isNone(query) || query === '') {
     return {};
@@ -48,7 +50,9 @@ function readQuery(query) {
 //   page): a new lowdefy object, then the page is shown.
 // - A Link the page follows is a client-side navigation: the next page is shown on the same
 //   lowdefy object, as the web client's router does, and joins the history. back() goes back one
-//   page, by a full load when that page was opened by an earlier load.
+//   page, by a full load when that page was opened by an earlier load. A plugin's
+//   window.history.pushState or replaceState changes the page's URL and history entry without
+//   showing the page again (changeHistory).
 // - Showing a page runs what the web client's components run: the app's and the page's onInit
 //   and onInitAsync, then its subscriptions open (each succeeds and no message arrives), then
 //   onMount on every block it mounts. Whenever the engine updates a block, and whenever a block's
@@ -117,8 +121,32 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     },
   };
 
+  // The page route is sent the query as a browser's URL carries it to the server (readQuery), so a
+  // journey's nested urlQuery reaches it as JSON text, not as an object.
   async function readPage({ pageId, path, pathParams, urlQuery }) {
-    return host.readPageConfig({ pageId, path, pathParams, urlQuery, user });
+    return host.readPageConfig({
+      pageId,
+      path,
+      pathParams,
+      urlQuery: readQuery(urlQueryFn.stringify(urlQuery ?? {})),
+      user,
+    });
+  }
+
+  // A plugin's window.history.pushState or replaceState (createNodeHistory) has changed the shown
+  // page's URL: a push adds a history entry on the same load, a replace takes the place of the
+  // current one, as in a browser. The page is not shown again: the History API does not navigate.
+  function changeHistory({ method, url }) {
+    const entry = {
+      load: loadCount,
+      path: url.pathname.replace(/^\/+/, ''),
+      urlQuery: readQuery(url.search.replace(/^\?/, '')),
+    };
+    if (method === 'replace') {
+      actor.history[actor.history.length - 1] = entry;
+    } else {
+      actor.history.push(entry);
+    }
   }
 
   // Checks the page's mounts against what the web client now renders (fireMountEvents). First it
@@ -245,6 +273,7 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
       actor,
       host,
       onBrowserOnly: (reason) => actor.browserOnly.push(reason),
+      onHistoryChange: changeHistory,
       onTrace,
       plugins,
       rootConfig,
