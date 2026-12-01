@@ -25,6 +25,7 @@ const STEP_KEYS = [
   'open',
   'fill',
   'select',
+  'clear',
   'press',
   'back',
   'goto',
@@ -41,7 +42,7 @@ const STEP_KEYS = [
 ];
 // The steps a person does to the page. An app error one causes can be
 // asserted by an expect.error step straight after it.
-const INTERACTION_STEP_KEYS = ['click', 'open', 'fill', 'select', 'press', 'back'];
+const INTERACTION_STEP_KEYS = ['click', 'open', 'fill', 'select', 'clear', 'press', 'back'];
 // The steps that call the server directly, with a payload the page would never
 // send. Their answer is read by the expect.error and expect.status steps after
 // them.
@@ -738,6 +739,23 @@ function validateGoto(params) {
   return undefined;
 }
 
+// clear takes a blockId string or a target object, as fill does without its value: it clicks
+// the clear (x) button of the block's input, which needs the block.
+function validateClear(params) {
+  if (type.isString(params) && params !== '') {
+    return undefined;
+  }
+  if (!type.isObject(params)) {
+    return `Step "clear" requires a blockId string or { blockId }. Received ${describe(params)}.`;
+  }
+  return validateTargetObject({
+    key: 'clear',
+    params,
+    refusedKeys: ['rowKey', 'control'],
+    requireBlockId: true,
+  });
+}
+
 // fill takes { blockId, value }, or { blockId, fromEmail } to type text read
 // from an email - a one-time code - instead of a literal value.
 function validateFill(params) {
@@ -1044,6 +1062,8 @@ function validateStepParams({ key, params }) {
       return validateFill(params);
     case 'select':
       return validateBlockValue({ key, params });
+    case 'clear':
+      return validateClear(params);
     case 'press':
       if (!type.isString(params)) {
         return `Step "press" requires a key string such as "Enter" or "Mod+k". Received ${describe(

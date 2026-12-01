@@ -31,6 +31,7 @@ const JOURNEY_STEP_EXAMPLES = {
     { fill: { blockId: 'code_input', fromEmail: { to: 'ada@example.com', match: '\\d{6}' } } },
   ],
   select: [{ select: { blockId: 'status_selector', value: 'Open' } }],
+  clear: [{ clear: 'effective_to' }],
   press: [{ press: 'Enter' }],
   back: [{ back: true }],
   goto: [

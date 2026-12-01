@@ -7,6 +7,9 @@ type: Box
 # `_event: value` to enable save_contact, as a form that checks a name as it is typed does.
 # space_picker and tier_radio draw their option labels as html (an icon and the name), which a
 # select picks by the text the label shows.
+# effective_to and locked_month are MonthSelectors a clear step clears by their clear (x) button
+# (LDF-1214); locked_month has allowClear false, so it shows none. Their onChange logs whether it
+# holds a date, so the log reads the same in both runners.
 blocks:
   - id: input_events_title
     type: Title
@@ -85,3 +88,42 @@ blocks:
                 - _if_none: [{ _state: log }, []]
                 - - event: tier_radio.onChange
                     payload: { _event: true }
+  - id: effective_to
+    type: MonthSelector
+    properties:
+      title: Effective to
+    events:
+      onChange:
+        - id: log_effective_to_change
+          type: SetState
+          params:
+            log:
+              _array.concat:
+                - _if_none: [{ _state: log }, []]
+                - - event: effective_to.onChange
+                    holdsDate:
+                      _ne: [{ _event: value }, null]
+      onClear:
+        - id: log_effective_to_clear
+          type: SetState
+          params:
+            log:
+              _array.concat:
+                - _if_none: [{ _state: log }, []]
+                - - event: effective_to.onClear
+  - id: locked_month
+    type: MonthSelector
+    properties:
+      title: Locked month
+      allowClear: false
+    events:
+      onChange:
+        - id: log_locked_month_change
+          type: SetState
+          params:
+            log:
+              _array.concat:
+                - _if_none: [{ _state: log }, []]
+                - - event: locked_month.onChange
+                    holdsDate:
+                      _ne: [{ _event: value }, null]

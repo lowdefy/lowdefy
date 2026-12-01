@@ -22,6 +22,7 @@ import {
   getState,
 } from '@lowdefy/e2e-utils/runtime';
 import {
+  describeNoClearButton,
   expectAnswerError,
   expectAnswerStatus,
   expectDb,
@@ -1125,6 +1126,44 @@ async function runSelect({ journey, page, step, timeout }) {
   return { blockId: rails.blockId() };
 }
 
+// The clear (x) button antd draws in an input with allowClear: a picker's (@rc-component/picker)
+// and a select's (rc-select, rc-tree-select) while it holds a value and is enabled, and a text
+// input's (rc-input), which stays in the page, hidden, while there is nothing to clear.
+const CLEAR_BUTTON = '.ant-picker-clear, .ant-select-clear, .ant-input-clear-icon';
+
+// A clear clicks the block's clear button, as a person clears an input: the pointer rests on the
+// block, which shows the button, then clicks it. The button is waited for, as a value the page
+// loads may bring it, and a block that shows none fails the step, naming it, in the words the
+// headless runner uses (describeNoClearButton): allowClear is off, the block holds no value, or it
+// is disabled.
+async function runClear({ journey, page, step, timeout }) {
+  const target = normaliseTarget(step.clear);
+  const rails = createStepRails({ journey, page, target, step: 'clear' });
+  await actOnTarget({
+    target,
+    action: async () => {
+      const located = await resolveActionTarget({ page, target, timeout });
+      await located.first().waitFor({ state: 'visible', timeout });
+      await waitForLoadingBlocks({ page, timeout });
+      await rails.check(located.first());
+      await located.first().hover({ timeout });
+      const button = located.locator(CLEAR_BUTTON).filter({ visible: true }).first();
+      try {
+        await button.waitFor({ state: 'visible', timeout });
+      } catch {
+        const blockType = await readBlockType({ page, blockId: target.blockId });
+        const { message, expected, actual } = describeNoClearButton({
+          blockId: target.blockId,
+          blockType,
+        });
+        throw new JourneyStepError(message, { expected, actual });
+      }
+      await button.click({ timeout });
+    },
+  });
+  return { blockId: rails.blockId() };
+}
+
 // An overlay antd is still animating stays on the page's Escape stack as it was before the
 // motion: one opening has not fired its afterOpenChange yet, and one closing takes the Escape, so
 // the overlay under it stays open. Escape waits, up to a second, for every overlay to come to
@@ -1682,6 +1721,8 @@ async function runStep({ journey, step, index, screenshots, requestWindowStart }
       return runFill({ journey, page, step, timeout });
     case 'select':
       return runSelect({ journey, page, step, timeout });
+    case 'clear':
+      return runClear({ journey, page, step, timeout });
     case 'press':
       return runPress({ journey, page, step, timeout });
     case 'back':

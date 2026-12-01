@@ -26,6 +26,8 @@ test('classifyJourney calls a journey of block-id steps and engine checks headle
   expect(
     classify([
       { select: { blockId: 'kind', value: 'Item' } },
+      { clear: 'effective_to' },
+      { clear: { blockId: 'effective_to' } },
       { fill: { blockId: 'name_input', value: 'Ada' } },
       { expect: { state: { path: 'name_input', equals: 'Ada' } } },
       { press: 'Enter' },
@@ -230,6 +232,16 @@ test('classifyJourney calls rowKey, control and open targets headless', () => {
     { expect: { hidden: { blockId: 'issue_cards', control: 'onOpen', rowKey: 'issue-17' } } },
   ];
   expect(classify(steps)).toEqual({ headless: true });
+});
+
+test('classifyJourney names a clear of an input in a displayed grid row as needing the browser', () => {
+  const step = { clear: { blockId: 'lines', row: 1, column: 'due' } };
+  expect(classify([step])).toEqual({
+    headless: false,
+    index: 0,
+    step,
+    reason: 'a target by row reads the displayed order; name the row with rowKey to run headless',
+  });
 });
 
 test('classifyJourney names an open by text as needing the browser', () => {

@@ -21,7 +21,7 @@ import matchPagePath from '../matchPagePath.js';
 import stepIdentity from './stepIdentity.js';
 import urlPath from './urlPath.js';
 
-const INTERACTION_VERBS = ['click', 'select', 'fill', 'press', 'back', 'open'];
+const INTERACTION_VERBS = ['click', 'select', 'fill', 'clear', 'press', 'back', 'open'];
 
 const EMPTY_ROUTE_TABLE = { routes: [], basePath: '' };
 

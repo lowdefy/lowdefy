@@ -26,6 +26,7 @@ const HEADLESS_STEP_KEYS = [
   'as',
   'back',
   'call',
+  'clear',
   'click',
   'expect',
   'fill',
@@ -81,7 +82,7 @@ const DOM_TARGET_KEYS = ['text', 'containing', 'row', 'column', 'nth'];
 // the step to the browser when none does.
 const HTML_TEXT_KEYS = ['text', 'containing'];
 // Steps whose target is the step's value (a string or a target object).
-const TARGET_STEP_KEYS = ['click', 'fill', 'open', 'select'];
+const TARGET_STEP_KEYS = ['clear', 'click', 'fill', 'open', 'select'];
 const TARGET_EXPECT_KEYS = ['visible', 'hidden'];
 // The target keys beside blockId that narrow an expect.text to part of the block: a grid row or
 // cell, or the elements a text or containing names, which a headless text check does not read.

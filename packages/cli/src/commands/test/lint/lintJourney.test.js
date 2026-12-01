@@ -101,6 +101,20 @@ test('L2 exempts input steps and event-less clicks, and counts as, email and scr
   expect(rules(problems, 'L2')).toEqual([]);
 });
 
+test('L2 reads a clear as an input step: exempt itself, and the step an action waits on', () => {
+  const problems = lintJourney({
+    journey: journey([
+      { click: 'assign_submit' },
+      { clear: 'effective_to' },
+      { expect: { state: { path: 'effective_to', equals: null } } },
+    ]),
+    exercisedEntry: entry({ events: [event('assign_submit'), event('effective_to', 'onChange')] }),
+  });
+  expect(rules(problems, 'L2').map(({ message }) => message)).toEqual([
+    'step 0 (click "assign_submit") is not followed by an expect or wait: { request } before step 1.',
+  ]);
+});
+
 test('L2 always checks goto and back, and an event that only mounted does not count', () => {
   const problems = lintJourney({
     journey: journey([

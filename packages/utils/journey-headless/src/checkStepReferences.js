@@ -21,7 +21,7 @@ import HeadlessStepError from './HeadlessStepError.js';
 import listPageBlockIds from './listPageBlockIds.js';
 
 const MAIN_ACTOR = 'main';
-const TARGET_STEPS = ['click', 'fill', 'select'];
+const TARGET_STEPS = ['click', 'fill', 'select', 'clear'];
 const TARGET_EXPECTATIONS = ['visible', 'hidden'];
 
 function describeKnown({ ids, noun }) {

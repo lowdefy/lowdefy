@@ -18,10 +18,11 @@ import { RAILED_STEPS } from '@lowdefy/node-utils';
 
 import HeadlessStepError from './HeadlessStepError.js';
 
-// On a data-set journey, refuses a step (a click, open, fill, select or press, see RAILED_STEPS)
-// before it acts when the block it acts on has events that reach a connection a data set cannot
-// run against, with the browser runner's message (checkStepRails in @lowdefy/server-dev). rails is
-// the run's createDataSetRails, or null for a journey with no data set, which acts on anything.
+// On a data-set journey, refuses a step (a click, open, fill, select, clear or press, see
+// RAILED_STEPS) before it acts when the block it acts on has events that reach a connection a data
+// set cannot run against, with the browser runner's message (checkStepRails in
+// @lowdefy/server-dev). rails is the run's createDataSetRails, or null for a journey with no data
+// set, which acts on anything.
 function checkHeadlessRails({ actor, blockId, rails, step }) {
   if (rails === null) {
     return;

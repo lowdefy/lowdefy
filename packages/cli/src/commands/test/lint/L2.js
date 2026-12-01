@@ -21,7 +21,7 @@ import describeStep from './describeStep.js';
 import isAssertionStep from './isAssertionStep.js';
 
 const ACTION_STEPS = ['click', 'open', 'press', 'back', 'goto', ...CALL_STEP_KEYS];
-const INPUT_STEPS = ['fill', 'select'];
+const INPUT_STEPS = ['fill', 'select', 'clear'];
 
 function targetBlockId(step) {
   const target = step[getStepKey(step)];
