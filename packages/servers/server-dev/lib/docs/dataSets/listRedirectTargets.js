@@ -18,9 +18,12 @@ import { type } from '@lowdefy/helpers';
 
 import describeTargetKey from './describeTargetKey.js';
 
-// Build artifacts carry ~k / ~r / ~l markers on their objects; they are not map keys.
+// The markers the build writes on artifact objects; they are not map keys. Only these are skipped,
+// so any other key, one starting with ~ included, is an address the gate must redirect or refuse.
+const buildMarkers = new Set(['~k', '~r', '~l', '~arr']);
+
 function mapKeys(value) {
-  return Object.keys(value).filter((key) => !key.startsWith('~'));
+  return Object.keys(value).filter((key) => !buildMarkers.has(key));
 }
 
 function isOperator(value) {

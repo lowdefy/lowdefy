@@ -311,7 +311,7 @@ test('readDataSet loads a <collection>@<secret> key into the database a multi-da
   );
   writeDataSet(
     'alpha',
-    'fixtures:\n  jobs@MONGODB_URI_CLIENT_A: [{ _id: job-a }]\n  jobs@MONGODB_URI_CLIENT_B: [{ _id: job-a }]\n  surveys@MONGODB_URI_MAIN: [{ _id: s1 }]\n'
+    'fixtures:\n  jobs@MONGODB_URI_CLIENT_A: [{ _id: job-a }]\n  jobs@MONGODB_URI_CLIENT_B: [{ _id: job-a }]\n  projects@MONGODB_URI_MAIN: [{ _id: s1 }]\n'
   );
   const dataSet = await readDataSet({
     configDirectory,
@@ -322,12 +322,12 @@ test('readDataSet loads a <collection>@<secret> key into the database a multi-da
   expect(dataSet.collections).toEqual({
     'jobs@MONGODB_URI_CLIENT_A': 'jobs',
     'jobs@MONGODB_URI_CLIENT_B': 'jobs',
-    'surveys@MONGODB_URI_MAIN': 'surveys',
+    'projects@MONGODB_URI_MAIN': 'projects',
   });
   expect(dataSet.targets).toEqual({
     'jobs@MONGODB_URI_CLIENT_A': JSON.stringify(['secret:MONGODB_URI_CLIENT_A', null]),
     'jobs@MONGODB_URI_CLIENT_B': JSON.stringify(['secret:MONGODB_URI_CLIENT_B', null]),
-    'surveys@MONGODB_URI_MAIN': JSON.stringify(['secret:MONGODB_URI_MAIN', null]),
+    'projects@MONGODB_URI_MAIN': JSON.stringify(['secret:MONGODB_URI_MAIN', null]),
   });
   expect(dataSet.databaseTargets).toEqual([
     JSON.stringify(['secret:MONGODB_URI_CLIENT_A', null]),

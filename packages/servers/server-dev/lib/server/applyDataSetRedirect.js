@@ -33,6 +33,7 @@ function hasLiteralKeys(properties) {
   return type.isObject(properties) && !Object.keys(properties).some((key) => key.startsWith('_'));
 }
 
+// An array path, not the dotted one helpers' set takes: a map key may itself hold a dot.
 function setAtPath({ value, path, replacement }) {
   const [key, ...rest] = path;
   if (rest.length === 0) {
@@ -106,6 +107,15 @@ function applyDataSetRedirect({ context, session, connections }) {
       return artifact;
     }
     const paths = readRedirectPaths(mode);
+    if (type.isObject(mode) && type.isNone(paths)) {
+      throw createDataSetRefusal({
+        artifact,
+        session,
+        reason: `its type's dataSet declaration ${JSON.stringify(
+          mode
+        )} should list the properties that hold its database addresses, such as { redirect: ['databases.*'] }`,
+      });
+    }
     if (mode !== 'redirect' && type.isNone(paths)) {
       throw createDataSetRefusal({
         artifact,

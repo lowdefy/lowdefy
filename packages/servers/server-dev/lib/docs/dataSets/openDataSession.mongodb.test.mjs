@@ -558,7 +558,7 @@ describe('a type that holds several database addresses', () => {
       `fixtures:
   jobs@MONGODB_URI_CLIENT_A: [{ _id: job-1, client: a }]
   jobs@MONGODB_URI_CLIENT_B: [{ _id: job-1, client: b }]
-  surveys@MONGODB_URI_MAIN: [{ _id: survey-1 }]
+  projects@MONGODB_URI_MAIN: [{ _id: project-1 }]
 `
     );
   });
@@ -610,14 +610,14 @@ describe('a type that holds several database addresses', () => {
       });
       const main = await withDefaultDb(properties.mainMongoDBUri, async (db) => ({
         name: db.databaseName,
-        surveys: await db.collection('surveys').find().toArray(),
+        projects: await db.collection('projects').find().toArray(),
       }));
       names = [clientA.name, clientB.name, main.name];
       expect(new Set(names).size).toBe(3);
       names.forEach((name) => expect(name.startsWith(`${session.prefix}_`)).toBe(true));
       expect(clientA.jobs).toEqual([{ _id: 'job-1', client: 'a' }, { _id: 'written-a' }]);
       expect(clientB.jobs).toEqual([{ _id: 'job-1', client: 'b' }, { _id: 'written-b' }]);
-      expect(main.surveys).toEqual([{ _id: 'survey-1' }]);
+      expect(main.projects).toEqual([{ _id: 'project-1' }]);
     } finally {
       await close();
     }

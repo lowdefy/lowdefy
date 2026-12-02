@@ -15,7 +15,7 @@
 */
 
 import { MongoClient } from 'mongodb';
-import { afterAll, expect } from 'vitest';
+import { afterAll, beforeEach, expect } from 'vitest';
 
 import { MULTI_DATABASES } from '../../../../../scripts/lib/startJourneyFixture.mjs';
 import { fixtureTest, postJourney } from './fixtureClient.mjs';
@@ -48,14 +48,18 @@ function countStandInJobs() {
   });
 }
 
-afterAll(async () => {
+// Each test starts with empty stand-ins, so neither depends on the other's writes or order.
+async function dropStandIns() {
   if (process.env.LOWDEFY_JOURNEY_FIXTURE_DATABASE_URI === undefined) return;
   await withStandIns(async (client) => {
     for (const databaseName of Object.values(MULTI_DATABASES)) {
       await client.db(databaseName).dropDatabase();
     }
   });
-});
+}
+
+beforeEach(dropStandIns);
+afterAll(dropStandIns);
 
 const saveSteps = [
   { expect: { visible: 'multi_title' } },

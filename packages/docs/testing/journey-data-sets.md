@@ -145,8 +145,8 @@ fixtures:
     - { _id: job-a1, status: open }
   jobs@MONGODB_URI_CLIENT_B:
     - { _id: job-b1, status: open }
-  surveys@MONGODB_URI_MAIN:
-    - { _id: survey-1, name: Fieldwork test }
+  projects@MONGODB_URI_MAIN:
+    - { _id: project-1, name: Test project }
 indexes:
   jobs@MONGODB_URI_CLIENT_A:
     - { key: { status: 1 } }
@@ -158,6 +158,7 @@ users:
 - The database is the one the secret's URI names with no `databaseName`, the same database a `MongoDBCollection` connection with that `databaseUri` and no `databaseName` reads. So `tickets@MONGODB_URI` and a `tickets` connection on `MONGODB_URI` load into one collection, and the usual `_id` rules apply across them.
 - The secret must be one a connection reads its database from: a `MongoDBCollection` `databaseUri` with no `databaseName`, or an address a type with several databases holds. Any other secret fails before a browser opens, listing the secrets a key can name, so a misspelt secret never loads a database nothing reads.
 - The run compares secret names, not their values, as it does for connections.
+- Only a secret can be named. An address written as a literal URI still gets a run database of its own, but a data set cannot load it, so it starts empty.
 
 ## Named users and `as`
 

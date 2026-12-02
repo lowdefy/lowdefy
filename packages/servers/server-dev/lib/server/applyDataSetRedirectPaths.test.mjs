@@ -161,8 +161,21 @@ test('applyDataSetRedirect refuses a multi-database connection whose properties 
   );
 });
 
-test('applyDataSetRedirect refuses a type whose dataSet declaration it cannot read', async () => {
+test('applyDataSetRedirect refuses a type whose { redirect } declaration lists no paths, showing it', async () => {
   await expect(redirectedContext().readConfigFile('connections/malformed.json')).rejects.toThrow(
-    'Connection "malformed" (type Malformed) cannot run under data set "board-sample": its type does not say how to redirect it.'
+    'Connection "malformed" (type Malformed) cannot run under data set "board-sample": its type\'s dataSet declaration {"redirect":"databases.*"} should list the properties that hold its database addresses, such as { redirect: [\'databases.*\'] }.'
   );
+});
+
+test('applyDataSetRedirect redirects a map key that starts with ~ but is not a build marker', async () => {
+  const context = {
+    readConfigFile: async () =>
+      board({ databases: { '~k': 'k', '~legacy': { _secret: 'MONGODB_URI_CLIENT_A' } } }),
+  };
+  applyDataSetRedirect({ context, session: createSession(), connections });
+  const artifact = await context.readConfigFile('connections/board.json');
+  expect(artifact.properties.databases).toEqual({
+    '~k': 'k',
+    '~legacy': 'mongodb://127.0.0.1:5555/ld_000000000001_0?replicaSet=testset',
+  });
 });
