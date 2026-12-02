@@ -19,8 +19,11 @@ import { parseDataSet } from '@lowdefy/node-utils';
 
 import checkSharedCollectionIds from './checkSharedCollectionIds.js';
 import describeTargetKey from './describeTargetKey.js';
+import listRedirectTargets from './listRedirectTargets.js';
 import readConnectionArtifacts from './readConnectionArtifacts.js';
+import readRedirectPaths from './readRedirectPaths.js';
 import resolveDataSetCollection from './resolveDataSetCollection.js';
+import resolveDataSetTargetKey from './resolveDataSetTargetKey.js';
 
 function getKeyedConnectionIds({ dataSet }) {
   return [
@@ -39,30 +42,49 @@ function sortKey(key) {
 }
 
 // Every database target the built connections name, sorted, so each run numbers them alike and the
-// first one (the database a computed target reads) is the same on every run.
-function listDatabaseTargets({ artifacts }) {
+// first one (the database a computed target reads) is the same on every run: each connection's
+// databaseUri and databaseName, and each address a type that declares { redirect: [...paths] }
+// holds at those paths.
+function listDatabaseTargets({ artifacts, connections }) {
   const keys = new Set();
   Object.values(artifacts).forEach((artifact) => {
     const key = describeTargetKey({ properties: artifact.properties });
     if (!type.isNone(key)) keys.add(key);
+    const paths = readRedirectPaths(connections[artifact.type]?.meta?.dataSet);
+    if (type.isNone(paths)) return;
+    listRedirectTargets({ properties: artifact.properties, paths }).forEach(({ target }) => {
+      if (!type.isNone(target)) keys.add(target);
+    });
   });
   return [...keys].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 }
 
 // The data set checks only the dev build can make, on top of parseDataSet's: every connection the
-// data set names is a MongoDBCollection with a literal collection, and a generated _id that another
-// connection on the same collection in the same database target also holds is refused. Adds the
-// database target of each connection it names (targets) and of every connection in the build
-// (databaseTargets): a data session gives each target a database of its own. Runs before any
-// browser opens.
-async function readDataSet({ configDirectory, buildDirectory, name }) {
+// data set names is a MongoDBCollection with a literal collection, every <collection>@<secret> key
+// names a secret a connection reads its database from, and a generated _id that another key on the
+// same collection in the same database target also holds is refused. Adds the collection and
+// database target of each key (collections, targets) and every target in the build
+// (databaseTargets): a data session gives each target a database of its own. `connections` is the
+// plugin connection map, whose meta.dataSet says which properties of a type hold its addresses.
+// Runs before any browser opens.
+async function readDataSet({ configDirectory, buildDirectory, connections, name }) {
   const dataSet = await parseDataSet({ configDirectory, name });
   const artifacts = await readConnectionArtifacts({ buildDirectory });
   const keyedIds = getKeyedConnectionIds({ dataSet });
-  const databaseTargets = listDatabaseTargets({ artifacts });
+  const databaseTargets = listDatabaseTargets({ artifacts, connections });
   const collections = {};
   const targets = {};
   keyedIds.forEach((connectionId) => {
+    if (connectionId.includes('@')) {
+      const resolved = resolveDataSetTargetKey({
+        dataSetName: name,
+        key: connectionId,
+        databaseTargets,
+      });
+      collections[connectionId] = resolved.collection;
+      targets[connectionId] = resolved.target;
+      return;
+    }
     const artifact = artifacts[connectionId];
     collections[connectionId] = resolveDataSetCollection({
       dataSetName: name,

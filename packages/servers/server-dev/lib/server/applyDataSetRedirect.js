@@ -18,7 +18,10 @@ import { mergeObjects, type } from '@lowdefy/helpers';
 
 import createDataSetRefusal from './createDataSetRefusal.js';
 import describeTargetKey from '../docs/dataSets/describeTargetKey.js';
+import listRedirectTargets from '../docs/dataSets/listRedirectTargets.js';
+import readRedirectPaths from '../docs/dataSets/readRedirectPaths.js';
 import sessionDatabaseName from '../docs/dataSets/sessionDatabaseName.js';
+import uriWithDatabase from '../docs/dataSets/uriWithDatabase.js';
 
 // Module connections are written under their module's folder (connections/<module>/<id>.json), so
 // the pattern matches every depth.
@@ -30,14 +33,55 @@ function hasLiteralKeys(properties) {
   return type.isObject(properties) && !Object.keys(properties).some((key) => key.startsWith('_'));
 }
 
+function setAtPath({ value, path, replacement }) {
+  const [key, ...rest] = path;
+  if (rest.length === 0) {
+    value[key] = replacement;
+    return;
+  }
+  setAtPath({ value: value[key], path: rest, replacement });
+}
+
+// A type that names the properties holding its database addresses ({ redirect: [...paths] }):
+// each address is replaced with the session's URI naming its own target's session database, so
+// the type's client.db() lands there. An address the artifact cannot show refuses, naming it.
+function redirectPaths({ artifact, session, paths }) {
+  const entries = listRedirectTargets({ properties: artifact.properties, paths });
+  const computed = entries.find((entry) => type.isNone(entry.target));
+  if (!type.isUndefined(computed)) {
+    throw createDataSetRefusal({
+      artifact,
+      session,
+      reason: `its property "${computed.label}" ${computed.reason}, so the redirect cannot be checked`,
+    });
+  }
+  const properties = structuredClone(artifact.properties);
+  entries.forEach(({ path, target }) => {
+    setAtPath({
+      value: properties,
+      path,
+      replacement: uriWithDatabase({
+        uri: session.databaseUri,
+        databaseName: sessionDatabaseName({ session, target }),
+      }),
+    });
+  });
+  return { ...artifact, properties };
+}
+
 // The one gate for connections under a data session, for this request only. It fails closed: a
 // connection is either verifiably pointed at a session database or the read throws. A type
-// declares how it behaves through meta.dataSet on its plugin, in one of three modes:
+// declares how it behaves through meta.dataSet on its plugin, in one of four modes:
 // - 'redirect' takes its database from databaseUri and databaseName, so the session's URI and the
 //   session database of its own target (its databaseUri secret or literal and databaseName) are
 //   merged over its properties whether or not the data set lists it. Connections on different
 //   targets read different databases, as they do outside the session; one whose target is computed
 //   per request reads the session's first database.
+// - { redirect: [...paths] } holds several database addresses (one main database and one per
+//   client, say) at the properties the paths name, a `*` segment matching every key of a map. Each
+//   address is replaced with the session's URI naming the session database of its own target (its
+//   _secret name or literal), so different secrets read different databases. An address computed
+//   per request refuses, naming its property.
 // - 'walled' holds no database address and reaches MongoDB only through the walled client (the
 //   resolver's walled(connectionId) argument), so it passes unchanged: the walled connections it
 //   names are read through this same gate and take their session databases as redirect connections.
@@ -61,7 +105,8 @@ function applyDataSetRedirect({ context, session, connections }) {
     if (mode === 'external' || mode === 'walled') {
       return artifact;
     }
-    if (mode !== 'redirect') {
+    const paths = readRedirectPaths(mode);
+    if (mode !== 'redirect' && type.isNone(paths)) {
       throw createDataSetRefusal({
         artifact,
         session,
@@ -74,6 +119,9 @@ function applyDataSetRedirect({ context, session, connections }) {
         session,
         reason: 'its properties are an operator, so the redirect cannot be checked',
       });
+    }
+    if (!type.isNone(paths)) {
+      return redirectPaths({ artifact, session, paths });
     }
     const target = describeTargetKey({ properties: artifact.properties });
     return {

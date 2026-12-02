@@ -18,8 +18,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import resolveJourneyDataSet from './resolveJourneyDataSet.js';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+// The plugin connection map lives in a running server's build; these tests have none.
+vi.doMock('../readConnectionPlugins.js', () => ({
+  default: async () => ({ MongoDBCollection: { meta: { dataSet: 'redirect' } } }),
+}));
+
+const { default: resolveJourneyDataSet } = await import('./resolveJourneyDataSet.js');
 
 let configDirectory;
 let buildDirectory;
