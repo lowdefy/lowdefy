@@ -111,6 +111,7 @@ The agent dev tools take `user` and `data` in the journey forms, without lists: 
 Under a data session every connection read goes through one gate, `lib/server/applyDataSetRedirect.js`, which reads the connection type's `meta.dataSet`:
 
 - `redirect` merges the session database over the properties. A connection whose properties have a top-level operator key is refused.
+- `{ redirect: [...paths] }` (read by `readRedirectPaths`) is for a type that holds several database addresses, such as a main database and one per client. `listRedirectTargets` expands the paths (`*` matches every key of a map, `~` markers skipped) into each address and its target key: the address alone through `describeTargetKey`, so a secret's key matches a `MongoDBCollection` on that secret with no `databaseName`. The gate replaces each address with the store URI naming the session database of its target (`uriWithDatabase`), so the type's `client.db()` lands there. An address or map computed by an operator refuses, naming its property. `readDataSet` adds these targets to `databaseTargets`, and resolves data set keys of the form `<collection>@<SECRET>` (`resolveDataSetTargetKey`) to that collection in the secret's target, refusing a secret no connection reads from. `@` cannot appear in a connection id (`validateId`), so the two key forms never collide. `readDataSet` takes the plugin connection map for this; `resolveJourneyDataSet` loads it with `readConnectionPlugins`.
 - `walled` passes unchanged: the type holds no database URI and reaches MongoDB only through the walled client (`walled(connectionId)` from `packages/api/src/routes/request/createWalledResolver.js`, with `getWalledCollection` from `@lowdefy/connection-mongodb/walled`). The walled connections it names are read through the same gate and redirected.
 - `external` keeps its target, and its requests are sunk (below).
 - Anything else refuses. A read after the session closed throws.
@@ -254,22 +255,23 @@ The PostHog plugin's `before_send` masks clicked text the page config does not s
 
 `apps/journey-fixture` backs the real-Chromium suites (`pnpm --filter=@lowdefy/server-dev test:fixture` and `pnpm --filter=lowdefy test:fixture`; see [testing.md](../testing.md#journey-fixture-app)).
 
-| Feature                                           | Page / data set                                             | Test                                                                    |
-| ------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| App errors, failure on open                       | `explore`, `app_errors`, `app_errors_open`                  | `server-dev/test/journeyFixture/appErrors.test.mjs`                     |
-| Failure at the page root                          | `explore_guarded`                                           | `pageRoot.test.mjs`                                                     |
-| Strict action targets                             | `targets`                                                   | `targets.test.mjs`                                                      |
-| Path params                                       | `ticket` (`tickets/{ticket_id}`)                            | `pathParams.test.mjs`                                                   |
-| Step timing and settle                            | `timing`                                                    | `timing.test.mjs`                                                       |
-| `expect.effect`                                   | `home`, `second`, `explore`                                 | `effect.test.mjs`                                                       |
-| Click rails, sunk external request                | `rails` page and data set                                   | `rails.test.mjs`                                                        |
-| Walled data-set mode                              | `walled` page and data set, `plugins/walled-fixture`        | `walled.test.mjs`                                                       |
-| Object storage declared `external`                | `storage` page and data set                                 | `storage.test.mjs`                                                      |
-| Generated documents                               | `generated` page and data set                               | `dataSetGenerate.test.mjs`                                              |
-| A second user sees the first one's write          | `handoff` page and data set                                 | `crossUser.test.mjs`                                                    |
-| Recorder and session log end to end               |                                                             | `sessionLog.test.mjs`                                                   |
-| Grammar, references, observer, exercised, mutants |                                                             | `grammar`, `references`, `observer`, `exercised`, `mutants` `.test.mjs` |
-| Persona runs                                      | `personas` data set                                         | `cli/test/journeyFixture/personas.test.mjs`                             |
-| Selection                                         |                                                             | `cli/test/journeyFixture/select.test.mjs`                               |
-| Harden, shared copies                             | `shared_alpha`, `shared_beta`, `shared/`, `harden` data set | `cli/test/journeyFixture/harden.test.mjs`                               |
-| PR scope                                          | `explore_pr`                                                | `cli/test/journeyFixture/scope.test.mjs`                                |
+| Feature                                           | Page / data set                                              | Test                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| App errors, failure on open                       | `explore`, `app_errors`, `app_errors_open`                   | `server-dev/test/journeyFixture/appErrors.test.mjs`                     |
+| Failure at the page root                          | `explore_guarded`                                            | `pageRoot.test.mjs`                                                     |
+| Strict action targets                             | `targets`                                                    | `targets.test.mjs`                                                      |
+| Path params                                       | `ticket` (`tickets/{ticket_id}`)                             | `pathParams.test.mjs`                                                   |
+| Step timing and settle                            | `timing`                                                     | `timing.test.mjs`                                                       |
+| `expect.effect`                                   | `home`, `second`, `explore`                                  | `effect.test.mjs`                                                       |
+| Click rails, sunk external request                | `rails` page and data set                                    | `rails.test.mjs`                                                        |
+| Walled data-set mode                              | `walled` page and data set, `plugins/walled-fixture`         | `walled.test.mjs`                                                       |
+| Multi-database data-set mode                      | `multi_database` page and data set, `plugins/walled-fixture` | `multiDatabase.test.mjs`                                                |
+| Object storage declared `external`                | `storage` page and data set                                  | `storage.test.mjs`                                                      |
+| Generated documents                               | `generated` page and data set                                | `dataSetGenerate.test.mjs`                                              |
+| A second user sees the first one's write          | `handoff` page and data set                                  | `crossUser.test.mjs`                                                    |
+| Recorder and session log end to end               |                                                              | `sessionLog.test.mjs`                                                   |
+| Grammar, references, observer, exercised, mutants |                                                              | `grammar`, `references`, `observer`, `exercised`, `mutants` `.test.mjs` |
+| Persona runs                                      | `personas` data set                                          | `cli/test/journeyFixture/personas.test.mjs`                             |
+| Selection                                         |                                                              | `cli/test/journeyFixture/select.test.mjs`                               |
+| Harden, shared copies                             | `shared_alpha`, `shared_beta`, `shared/`, `harden` data set  | `cli/test/journeyFixture/harden.test.mjs`                               |
+| PR scope                                          | `explore_pr`                                                 | `cli/test/journeyFixture/scope.test.mjs`                                |
