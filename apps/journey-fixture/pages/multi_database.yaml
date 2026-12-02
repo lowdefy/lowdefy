@@ -1,0 +1,64 @@
+# The page the multi-database test drives
+# (packages/servers/server-dev/test/journeyFixture/multiDatabase.test.mjs):
+# save_multi_button writes one job into client_a's database and one into
+# client_b's through the multi_database plugin connection, then reads each back
+# into state (client_a_jobs, client_b_jobs). The data set loads one job into
+# each, keyed jobs@<secret>, so each read holds exactly its own client's fixture
+# and write only when the two clients read separate session databases.
+id: multi_database
+type: Box
+requests:
+  - id: insert_client_a
+    type: MultiDatabaseFixtureInsert
+    connectionId: multi_database
+    properties:
+      database: client_a
+      collection: jobs
+      doc: { _id: written-a, client: a }
+  - id: insert_client_b
+    type: MultiDatabaseFixtureInsert
+    connectionId: multi_database
+    properties:
+      database: client_b
+      collection: jobs
+      doc: { _id: written-b, client: b }
+  - id: get_client_a_jobs
+    type: MultiDatabaseFixtureFind
+    connectionId: multi_database
+    properties:
+      database: client_a
+      collection: jobs
+  - id: get_client_b_jobs
+    type: MultiDatabaseFixtureFind
+    connectionId: multi_database
+    properties:
+      database: client_b
+      collection: jobs
+blocks:
+  - id: multi_title
+    type: Title
+    properties:
+      content: Multi-database
+      level: 2
+  - id: save_multi_button
+    type: Button
+    properties:
+      title: Save a job for each client
+    events:
+      onClick:
+        - id: insert_client_a
+          type: Request
+          params: insert_client_a
+        - id: insert_client_b
+          type: Request
+          params: insert_client_b
+        - id: get_jobs
+          type: Request
+          params: [get_client_a_jobs, get_client_b_jobs]
+        - id: show_jobs
+          type: SetState
+          params:
+            client_a_jobs:
+              _request: get_client_a_jobs
+            client_b_jobs:
+              _request: get_client_b_jobs

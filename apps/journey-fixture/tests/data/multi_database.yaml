@@ -1,0 +1,11 @@
+# The data set the multi-database test runs on
+# (packages/servers/server-dev/test/journeyFixture/multiDatabase.test.mjs). The
+# multi_database connection has no MongoDBCollection connection per collection,
+# so its fixtures are keyed <collection>@<secret>.
+fixtures:
+  jobs@FIXTURE_MULTI_CLIENT_A_URI:
+    - { _id: fixture-a, client: a }
+  jobs@FIXTURE_MULTI_CLIENT_B_URI:
+    - { _id: fixture-b, client: b }
+users:
+  member: { id: u_multi_member, roles: [member] }
