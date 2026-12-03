@@ -342,3 +342,32 @@ pages:
   expect(pagesArr['~k']).toBe('3');
   expect(blocksArr['~k']).toBe('5');
 });
+
+test('takes ~ignoreBuildChecks off request data and keeps it in the keyMap', async () => {
+  makeId.reset();
+  const context = testContext();
+  const addKeys = (await import('./addKeys.js')).default;
+
+  const components = parseTestYaml(`
+api:
+  - id: close-ticket
+    type: Api
+    routine:
+      - id: insert_event
+        type: MongoDBInsertOne
+        connectionId: events
+        properties:
+          doc:
+            ~ignoreBuildChecks:
+              - link-refs
+            title: <a data-page-id="other-app-page">Ticket</a> closed
+`);
+
+  const doc = components.api[0].routine[0].properties.doc;
+
+  addKeys({ components, context });
+
+  expect(doc).toEqual({ title: '<a data-page-id="other-app-page">Ticket</a> closed' });
+  expect(JSON.stringify(components)).not.toContain('~ignoreBuildChecks');
+  expect([...context.keyMap[doc['~k']]['~ignoreBuildChecks']]).toEqual(['link-refs']);
+});

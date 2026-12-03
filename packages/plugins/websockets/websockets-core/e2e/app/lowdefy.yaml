@@ -42,7 +42,18 @@ pages:
               type: SetState
               params:
                 subscribed: true
+                resubscribed:
+                  _event: resubscribed
     blocks:
+      - id: resubscribed_status
+        type: Html
+        properties:
+          html:
+            _string.concat:
+              - 'resubscribed:'
+              - _if_none:
+                  - _state: resubscribed
+                  - 'none'
       - id: subscribed_status
         type: Html
         properties:

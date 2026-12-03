@@ -228,7 +228,7 @@ test('a subscribe the client keeps after a timeout leaves the channel active, so
   });
 
   const { onConnected, onMessage } = subscribeHandlers(client);
-  onConnected();
+  onConnected({ resubscribed: false });
   expect(context.websockets.ticker.connected).toBe(true);
   expect(context.websockets.ticker.error).toBe(null);
   onMessage(serializer.serialize({ data: { tick: 1 } }));
@@ -254,7 +254,7 @@ test('onConnected handler sets connected true and fires the onSubscribe event', 
   const websockets = new WebSockets(context);
   await websockets.subscribe({ websocketId: 'ticker' });
 
-  subscribeHandlers(client).onConnected();
+  subscribeHandlers(client).onConnected({ resubscribed: false });
 
   expect(context.websockets.ticker.connected).toBe(true);
   expect(context.websockets.ticker.error).toBe(null);
@@ -264,6 +264,29 @@ test('onConnected handler sets connected true and fires the onSubscribe event', 
   expect(context._internal.Actions.callActions.mock.calls[0][0].actions).toEqual([
     { id: 'a', type: 'SetState' },
   ]);
+  expect(context._internal.Actions.callActions.mock.calls[0][0].event).toEqual({
+    resubscribed: false,
+  });
+});
+
+test('onSubscribe after a resubscribe receives event.resubscribed true', async () => {
+  const { client, context } = createTestContext({
+    subscriptions: [
+      {
+        websocketId: 'ticker',
+        events: { onSubscribe: [{ id: 'a', type: 'SetState' }] },
+      },
+    ],
+  });
+  const websockets = new WebSockets(context);
+  await websockets.subscribe({ websocketId: 'ticker' });
+
+  subscribeHandlers(client).onConnected({ resubscribed: true });
+
+  expect(context._internal.Actions.callActions.mock.calls[0][0].eventName).toBe('onSubscribe');
+  expect(context._internal.Actions.callActions.mock.calls[0][0].event).toEqual({
+    resubscribed: true,
+  });
 });
 
 test('onDisconnected handler sets connected false', async () => {
@@ -273,7 +296,7 @@ test('onDisconnected handler sets connected false', async () => {
   const websockets = new WebSockets(context);
   await websockets.subscribe({ websocketId: 'ticker' });
 
-  subscribeHandlers(client).onConnected();
+  subscribeHandlers(client).onConnected({ resubscribed: false });
   expect(context.websockets.ticker.connected).toBe(true);
   subscribeHandlers(client).onDisconnected();
 
@@ -407,7 +430,7 @@ test('unsubscribe resets channel state, clears the flush timer and calls client 
   const websockets = new WebSockets(context);
   await websockets.subscribe({ websocketId: 'ticker' });
   const { onMessage } = subscribeHandlers(client);
-  subscribeHandlers(client).onConnected();
+  subscribeHandlers(client).onConnected({ resubscribed: false });
   onMessage(serializer.serialize({ data: { tick: 1 } }));
   onMessage(serializer.serialize({ data: { tick: 2 } }));
 
@@ -527,7 +550,7 @@ test('a subscription that waits for Subscribe opens on subscribe and receives me
   websockets.subscribeAll();
 
   await websockets.subscribe({ websocketId: 'thread' });
-  subscribeHandlers(client).onConnected();
+  subscribeHandlers(client).onConnected({ resubscribed: false });
   subscribeHandlers(client).onMessage(serializer.serialize({ data: { text: 'hi' } }));
 
   expect(client.subscribe).toHaveBeenCalledTimes(1);
@@ -550,7 +573,7 @@ test('subscribe with a changed payload replaces the open channel', async () => {
   context._internal.parser.parse.mockReturnValue({ output: { ticket_id: 't-1' }, errors: [] });
   const websockets = new WebSockets(context);
   await websockets.subscribe({ websocketId: 'thread' });
-  subscribeHandlers(client, 0).onConnected();
+  subscribeHandlers(client, 0).onConnected({ resubscribed: false });
   subscribeHandlers(client, 0).onMessage(serializer.serialize({ data: { text: 'one' } }));
 
   context._internal.parser.parse.mockReturnValue({ output: { ticket_id: 't-2' }, errors: [] });
@@ -566,7 +589,7 @@ test('subscribe with a changed payload replaces the open channel', async () => {
   handlers.onMessage(serializer.serialize({ data: { text: 'stale' } }));
   expect(context.websockets.thread.messages).toEqual([]);
 
-  handlers.onConnected();
+  handlers.onConnected({ resubscribed: false });
   vi.advanceTimersByTime(1000);
   handlers.onMessage(serializer.serialize({ data: { text: 'two' } }));
   expect(context.websockets.thread.connected).toBe(true);
