@@ -36,6 +36,8 @@ vi.doMock('./installHeadlessShell.js', () => ({ default: () => null }));
 const mockReadDataSet = vi.fn();
 const mockOpenDataSession = vi.fn();
 vi.doMock('./dataSets/readDataSet.js', () => ({ default: mockReadDataSet }));
+// readDataSet is mocked, so the plugin connection map it would take is never read.
+vi.doMock('./readConnectionPlugins.js', () => ({ default: async () => ({}) }));
 vi.doMock('./dataSets/getDataStore.js', () => ({ default: async () => ({}) }));
 vi.doMock('./dataSets/openDataSession.js', () => ({
   default: mockOpenDataSession,

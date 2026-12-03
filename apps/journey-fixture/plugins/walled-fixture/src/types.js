@@ -14,15 +14,18 @@
   limitations under the License.
 */
 
-// A plugin connection type for the journey fixture app
-// (packages/servers/server-dev/test/journeyFixture/walled.test.mjs). It holds
-// no database address: it names a walled MongoDBCollection connection and
-// reaches MongoDB only through the walled client, so it declares
-// meta.dataSet 'walled'.
+// Plugin connection types for the journey fixture app.
+// - WalledFixture (packages/servers/server-dev/test/journeyFixture/walled.test.mjs) holds no
+//   database address: it names a walled MongoDBCollection connection and reaches MongoDB only
+//   through the walled client, so it declares meta.dataSet 'walled'.
+// - MultiDatabaseFixture (packages/servers/server-dev/test/journeyFixture/multiDatabase.test.mjs)
+//   holds a main database address and one per client, opens a MongoClient with each and uses
+//   client.db(), so it declares meta.dataSet { redirect: ['mainMongoDBUri', 'databases.*'] }.
 export default {
-  connections: ['WalledFixture'],
+  connections: ['MultiDatabaseFixture', 'WalledFixture'],
   connectionMetas: {
+    MultiDatabaseFixture: { tenant: false },
     WalledFixture: { tenant: false },
   },
-  requests: ['WalledFixtureInsert'],
+  requests: ['MultiDatabaseFixtureFind', 'MultiDatabaseFixtureInsert', 'WalledFixtureInsert'],
 };

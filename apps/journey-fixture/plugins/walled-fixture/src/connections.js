@@ -14,4 +14,5 @@
   limitations under the License.
 */
 
+export { default as MultiDatabaseFixture } from './MultiDatabaseFixture/MultiDatabaseFixture.js';
 export { default as WalledFixture } from './WalledFixture/WalledFixture.js';

@@ -3238,7 +3238,7 @@
       "files": [
         "plugins/plugins-connections.yaml"
       ],
-      "hash": "284a0186a8153108d11a7096dd880c1bcd2d84c3e2f6b2384d380069155884b5"
+      "hash": "6564d73edf7034931db5b3d122fdb0b3c56f91807d1d41b827902a8c6b8b95af"
     },
     "plugins/plugins-operators": {
       "files": [
@@ -3368,7 +3368,7 @@
         "testing/journey-data-sets.md",
         "testing/journey-data-sets.yaml"
       ],
-      "hash": "b88281aa53a6a388dff04045c3be230aec6e959d2455f13dd8338cf040963c75"
+      "hash": "6694b19f87af183c19a6685ceeb77ed098eb894f28a22601b911f1339285fc7f"
     },
     "testing/explore-pull-request": {
       "files": [
