@@ -142,17 +142,17 @@ Body: { messages: UIMessage[], urlQuery }
         │
         ▼
 ┌───────────────────┐
-│evaluateOperators()│  ◀── Resolve _secret, _user in agent properties
+│getAgentResolver() │  ◀── Get agent type (ClaudeAgent, OpenAIAgent, etc.)
 └───────────────────┘
+        │
+        ▼
+┌───────────────────┐
+│evaluateOperators()│  ◀── Resolve _secret, _user in agent properties, then the
+└───────────────────┘      agent type's prepareProperties (providerOptions)
         │
         ▼
 ┌───────────────────┐
 │  getConnection()  │  ◀── Load AI provider (Anthropic, OpenAI, Google)
-└───────────────────┘
-        │
-        ▼
-┌───────────────────┐
-│getAgentResolver() │  ◀── Get agent type (ClaudeAgent, OpenAIAgent, etc.)
 └───────────────────┘
         │
         ▼
@@ -164,7 +164,7 @@ Body: { messages: UIMessage[], urlQuery }
    Streaming Response (text/event-stream)
 ```
 
-The resolver context includes `callEndpoint` (for tool execution), `getAgentConfig` (for sub-agents), `getConnectionForAgent` (for sub-agent connections), and `resolveMcpSources` (for MCP connectionId references).
+The steps from `getAgentConfig()` to `getConnection()` are `loadAgent`, which returns a new agent config and never writes onto the cached one. The resolver context includes `callEndpoint` (for tool execution) and `prepareSubAgent` (runs `loadAgent` for a sub-agent, for the same caller).
 
 See [Agent System Architecture](../architecture/agent-system.md) for the complete flow.
 
@@ -220,6 +220,7 @@ See [Agent System Architecture](../architecture/agent-system.md) for the complet
 | `callAgent.js`        | Main entry point for agent chat execution with streaming        |
 | `getAgentConfig.js`   | Load agent definition from build artifacts (`agents/{id}.json`) |
 | `getAgentResolver.js` | Load agent type resolver from plugin registry                   |
+| `loadAgent.js`        | Load an agent or sub-agent for one caller, onto a new object    |
 
 ### `/routes/auth/`
 

@@ -45,100 +45,10 @@ test('OpenAIAgent resolver delegates to handleAgentChat', async () => {
   expect(result).toBe(mockResult);
 });
 
-test('OpenAIAgent resolver maps reasoningEffort to providerOptions', async () => {
-  mockHandleAgentChat.mockResolvedValue({ text: 'ok' });
-
+test('OpenAIAgent exposes prepareProperties for the API to run on evaluated properties', async () => {
   const { default: OpenAIAgent } = await import('./OpenAIAgent.js');
-
-  const properties = {
-    agent: { properties: { model: 'o3', reasoningEffort: 'high' } },
-    messages: [],
-  };
-  const args = { connection: { provider: vi.fn() }, properties, context: {} };
-
-  await OpenAIAgent.resolver(args);
-
-  expect(properties.agent.properties.providerOptions).toEqual({
-    openai: { reasoningEffort: 'high' },
-  });
-});
-
-test('OpenAIAgent resolver maps reasoningSummary to providerOptions', async () => {
-  mockHandleAgentChat.mockResolvedValue({ text: 'ok' });
-
-  const { default: OpenAIAgent } = await import('./OpenAIAgent.js');
-
-  const properties = {
-    agent: { properties: { model: 'o3', reasoningSummary: 'detailed' } },
-    messages: [],
-  };
-  const args = { connection: { provider: vi.fn() }, properties, context: {} };
-
-  await OpenAIAgent.resolver(args);
-
-  expect(properties.agent.properties.providerOptions).toEqual({
-    openai: { reasoningSummary: 'detailed' },
-  });
-});
-
-test('OpenAIAgent resolver maps both reasoning props to providerOptions', async () => {
-  mockHandleAgentChat.mockResolvedValue({ text: 'ok' });
-
-  const { default: OpenAIAgent } = await import('./OpenAIAgent.js');
-
-  const properties = {
-    agent: {
-      properties: { model: 'o3', reasoningEffort: 'medium', reasoningSummary: 'auto' },
-    },
-    messages: [],
-  };
-  const args = { connection: { provider: vi.fn() }, properties, context: {} };
-
-  await OpenAIAgent.resolver(args);
-
-  expect(properties.agent.properties.providerOptions).toEqual({
-    openai: { reasoningEffort: 'medium', reasoningSummary: 'auto' },
-  });
-});
-
-test('OpenAIAgent resolver merges with existing providerOptions', async () => {
-  mockHandleAgentChat.mockResolvedValue({ text: 'ok' });
-
-  const { default: OpenAIAgent } = await import('./OpenAIAgent.js');
-
-  const properties = {
-    agent: {
-      properties: {
-        model: 'o3',
-        reasoningEffort: 'high',
-        providerOptions: { openai: { strictJsonSchema: true } },
-      },
-    },
-    messages: [],
-  };
-  const args = { connection: { provider: vi.fn() }, properties, context: {} };
-
-  await OpenAIAgent.resolver(args);
-
-  expect(properties.agent.properties.providerOptions).toEqual({
-    openai: { strictJsonSchema: true, reasoningEffort: 'high' },
-  });
-});
-
-test('OpenAIAgent resolver does not set providerOptions when no sugar props', async () => {
-  mockHandleAgentChat.mockResolvedValue({ text: 'ok' });
-
-  const { default: OpenAIAgent } = await import('./OpenAIAgent.js');
-
-  const properties = {
-    agent: { properties: { model: 'gpt-4o' } },
-    messages: [],
-  };
-  const args = { connection: { provider: vi.fn() }, properties, context: {} };
-
-  await OpenAIAgent.resolver(args);
-
-  expect(properties.agent.properties.providerOptions).toBeUndefined();
+  const { default: prepareProperties } = await import('./prepareProperties.js');
+  expect(OpenAIAgent.prepareProperties).toBe(prepareProperties);
 });
 
 test('OpenAIAgent has schema', async () => {

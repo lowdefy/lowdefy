@@ -64,17 +64,18 @@ This separation means the same endpoint can serve a page button, another endpoin
 
 4. `callAgent` (`packages/api/src/routes/agent/callAgent.js`) orchestrates the server-side flow:
 
-   - Loads agent config from `agents/{agentId}.json` via `getAgentConfig`
    - Builds `agentContext` (`{ conversationId, pageId, sharedState, urlQuery, userId }`)
-   - Evaluates operators in agent properties (`_user`, `_secret`, `_payload`) with `agentContext` as payload
-   - Loads connection config, creates the provider instance (e.g., Anthropic SDK client)
-   - Resolves MCP connection references to inline transport config
-   - Looks up the agent type resolver from the plugin registry via `getAgentResolver`
-   - Builds a `resolverContext` with `callEndpoint`, `getEndpointConfig`, `getAgentConfig`, `getConnectionForAgent`, and `resolveMcpSources` -- these are the capabilities available to the agent runtime
+   - Calls `prepareAgent`, which loads the agent through `loadAgent` (`packages/api/src/routes/agent/loadAgent.js`):
+     - Reads `agents/{agentId}.json` via `getAgentConfig` and authorizes the caller
+     - Looks up the agent type from the plugin registry via `getAgentResolver`
+     - Evaluates operators in agent properties (`_user`, `_secret`, `_payload`) with `agentContext` as payload, then runs the agent type's `prepareProperties` when it has one (e.g. `ClaudeAgent` maps `thinking` and `effort` into `providerOptions.anthropic`)
+     - Creates the provider instance (e.g., Anthropic SDK client) and resolves MCP connection references to inline transport config
+     - Returns a new agent config object. `readConfigFile` hands every request on the server process the same cached config, so nothing is written onto it: a written value would be what the next caller's chat reads
+   - Builds a `resolverContext` with `callEndpoint`, `getEndpointConfig` and `prepareSubAgent` (which runs `loadAgent` for a sub-agent, for the same caller) -- these are the capabilities available to the agent runtime
    - When the agent has `redact`, evaluates its operators and masks every match of its patterns in the `text` parts of every `role: user` message (`redactMessages`), so the model, title generation, tools and hooks only see the masked text. Assistant, tool and file parts pass through; the debug log counts replacements per pattern name, never the text
    - Calls `agentType.resolver()` with the connection, properties, and context
 
-5. The agent resolver (e.g., `ClaudeAgent`) maps provider-specific properties into `providerOptions` and delegates to `handleAgentChat()`.
+5. The agent resolver (e.g., `ClaudeAgent`) delegates to `handleAgentChat()`. Provider-specific properties were already mapped into `providerOptions` by the agent type's `prepareProperties` in `loadAgent`, so sub-agents get them too.
 
 6. `handleAgentChat` (`packages/utils/ai-utils/src/handleAgentChat.js`) is the shared runtime:
    - Calls `buildAgentTools` to merge endpoint, MCP, sub-agent, and file system tools (after rejecting any user tool whose name collides with a platform reserved name like `update-page-state`)
@@ -168,12 +169,12 @@ Configured as `agent.mcp[]`, each source specifying either an HTTP URL or stdio 
 
 Configured as `agent.agents[]`, each referencing another agent ID. At runtime:
 
-- Loads the sub-agent's config and connection
+- Loads the sub-agent through `context.prepareSubAgent`, which evaluates its properties for the same caller, maps its provider properties into `providerOptions` and resolves its MCP sources, the same way as the agent the chat runs
 - Recursively calls `buildAgentTools` with `depth + 1` (max depth: 5)
 - Creates a nested `ToolLoopAgent` with the sub-agent's own tools and instructions
 - Wraps it as a tool with `description` (defaults to "Delegate task to the {agentId} agent") and `inputSchema` (defaults to `{ task: string }`)
 - Uses `toModelOutput` to extract the text response for the parent agent
-- Cleans up sub-agent MCP clients after execution
+- Returns the sub-agent's MCP clients with the parent's, so they stay open for the whole run (the model can call a sub-agent several times, or never) and close when the chat or generate run ends
 
 ### FileSystem Tools
 

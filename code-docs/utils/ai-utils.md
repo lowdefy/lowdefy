@@ -52,9 +52,7 @@ The main entry point called by all agent resolvers (ClaudeAgent, OpenAIAgent, Ge
     callEndpoint,        // Execute API endpoint as tool
     evaluateOperators,
     getEndpointConfig,
-    getAgentConfig,      // For sub-agent references
-    getConnectionForAgent,
-    resolveMcpSources
+    prepareSubAgent      // Loads a sub-agent for the caller: { agentConfig, connection }
   }
 }
 ```
@@ -167,7 +165,7 @@ Sharp edges:
 ## Integration Points
 
 - **Called by**: ClaudeAgent, OpenAIAgent, GeminiAgent, AIGatewayAgent resolvers
-- **Calls**: `context.callEndpoint`, `context.getEndpointConfig`, `context.getAgentConfig`, `context.getConnectionForAgent`, `context.resolveMcpSources`
+- **Calls**: `context.callEndpoint`, `context.getEndpointConfig`, `context.prepareSubAgent`
 
 ## Key Files
 
