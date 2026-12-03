@@ -2935,7 +2935,7 @@
       "files": [
         "concepts/core/lowdefy-schema.yaml"
       ],
-      "hash": "28537260c8bfa4ef068dada587f5585d1dd0397c3ff5401a1bce4cb3537766db"
+      "hash": "b5bf1cbd4613fce87c6c2e42227f922c0028c2ccc6d85856f2df0cccd5f0d886"
     },
     "concepts/menus": {
       "files": [
@@ -3075,7 +3075,7 @@
       "files": [
         "concepts/advanced/html-attributes.yaml"
       ],
-      "hash": "05ec5c7d8575e929eba0bc2796c87462ad1193d5b97af876d968050437cc343c"
+      "hash": "c28d7481eed072510865eb7d8f02cecfa89b4ef36629ee0b81381b1476c7d14c"
     },
     "reference/cli": {
       "files": [
