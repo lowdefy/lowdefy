@@ -33,8 +33,10 @@ _ref:
             - `callApi: function`: Invoke another Lowdefy API endpoint in-process. See [Calling another endpoint](#calling-another-endpoint) below.
             - `connection: object`: The connection `properties` defined by the user in the Lowdefy configuration. Operators are evaluated before the properties are passed to the request.
             - `connectionId: string`: The connectionId used by the request and as set on the request.
+            - `logger: object`: The request's logger, with the step's `endpointId`, `stepId` and `connectionId` bound, so the plugin's own lines sit with the rest of the request's lines. It has `debug`, `info`, `warn` and `error` methods. See [Logging and reporting errors](#logging-and-reporting-errors) below.
             - `pageId: string`: The pageId from which the request was called.
             - `payload: object`: The payload data object passed to the request. Operators are evaluated on the client before the payload is passed to the server request function.
+            - `reportError: function`: Report a fault the request has handled, without failing the request. See [Logging and reporting errors](#logging-and-reporting-errors) below.
             - `request: object`: The request `properties` defined by the user in the Lowdefy configuration. Operators are evaluated before the properties are passed to the request.
             - `requestId: object`: The requestId of the request.
 
@@ -89,6 +91,32 @@ _ref:
 
             export default FetchOrderWithUser;
             ```
+
+            #### Logging and reporting errors
+
+            A request that fails should throw. Lowdefy catches the error, adds the request's config location and ids, logs it and sends it to error tracking, and the user sees a generic error message. A thrown `UserError` is treated as an expected outcome instead: its message reaches the user, and it is not logged as an error or sent to error tracking.
+
+            Some failures need both. A request that saved the user's work and then failed to send a notification should tell the user their changes were saved, and still report the real error. `reportError` covers this: it reports the error without failing the request, and the request then returns or throws as usual.
+
+            ```js
+            async function SubmitStep({ request, connection, logger, reportError }) {
+              const step = await saveStep({ request, connection });
+              try {
+                await sendNotifications({ step, connection });
+              } catch (error) {
+                await reportError(error);
+                throw new UserError('Your changes were saved, but the notifications could not be sent.');
+              }
+              logger.info({ event: 'step_submitted', stepId: step.id }, 'Step submitted.');
+              return step;
+            }
+            ```
+
+            - `reportError(error)` logs the error with the request's config location and ids, and sends it to error tracking, the same way as a thrown error. It returns a promise that resolves when the error is logged, and it never throws.
+            - Reporting the same error twice, or reporting it and then throwing it, logs it once.
+            - A reported `UserError` is logged as a warning and not sent to error tracking.
+            - A connection's own error is logged with its message cut to a summary, as a thrown error is, so the data a database or API error can carry stays out of the logs.
+            - Log lines written with `logger` carry the request's id and the step's ids. Production logs should not hold the values a request reads or writes, so log ids and counts rather than documents or payloads.
 
             #### Journey data sets
 
