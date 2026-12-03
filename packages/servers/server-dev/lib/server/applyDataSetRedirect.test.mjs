@@ -395,7 +395,15 @@ describe('a request through callRequest under a data session', () => {
         properties: {},
       },
     };
-    const logger = { debug: () => {}, error: () => {}, info: () => {}, warn: () => {} };
+    const logger = {
+      child() {
+        return this;
+      },
+      debug: () => {},
+      error: () => {},
+      info: () => {},
+      warn: () => {},
+    };
     const context = {
       appMeta: {},
       authorizeOutcome: () => 'allow',
