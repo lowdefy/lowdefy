@@ -3133,7 +3133,7 @@
       "files": [
         "agents/agent-properties.yaml"
       ],
-      "hash": "5f6778173d5ce47f50b5098ec59859916da99e953ac89d84cecebdaacb7c2304"
+      "hash": "bdce21e70097b8d14ab548d37bf8249f2fe6bdfe2389f5d90d7bce4396d78707"
     },
     "agents/agent-endpoint-tools": {
       "files": [
@@ -3157,7 +3157,7 @@
       "files": [
         "agents/server-hooks.yaml"
       ],
-      "hash": "9a4b2d0c867bbb31e6b9d2936354a6aa786187b0f33826ff83eca73e0429f20b"
+      "hash": "690e7fd77b6498332062cab48efaae3756a41a64eb7c4df2bf09894cc39bf247"
     },
     "agents/agentchat": {
       "files": [
@@ -3238,7 +3238,7 @@
       "files": [
         "plugins/plugins-connections.yaml"
       ],
-      "hash": "284a0186a8153108d11a7096dd880c1bcd2d84c3e2f6b2384d380069155884b5"
+      "hash": "d46bfca2731a993c081ff1561daea1448f88fddb76f2bc551ab4b27fa03a6219"
     },
     "plugins/plugins-operators": {
       "files": [

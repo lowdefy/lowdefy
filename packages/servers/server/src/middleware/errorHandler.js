@@ -78,14 +78,18 @@ function createErrorHandler({ basePath = '', logger }) {
       return error.getResponse();
     }
     const context = c.get('lowdefyContext');
-    if (context) {
-      // context.handleError already captures to Sentry (createHandleError ->
-      // captureSentryError), so capturing here too would report the fault twice.
-      await context.handleError(error);
-    } else {
-      logger.error(error);
-      if (sentrySdk.current) {
-        sentrySdk.current.captureException(error);
+    // Logged and captured where it happened already, such as a fault a request plugin reported
+    // with reportError and then threw: not logged or captured again here.
+    if (error.handled !== true) {
+      if (context) {
+        // context.handleError already captures to Sentry (createHandleError ->
+        // captureSentryError), so capturing here too would report the fault twice.
+        await context.handleError(error);
+      } else {
+        logger.error(error);
+        if (sentrySdk.current) {
+          sentrySdk.current.captureException(error);
+        }
       }
     }
     if (path.startsWith('/api/')) {

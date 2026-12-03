@@ -63,7 +63,7 @@ const WIRE_ERROR_KEYS = new Set([
   'handled',
 ]);
 
-const silentLogger = { debug: () => {}, error: () => {}, info: () => {}, warn: () => {} };
+const silentLogger = { child() { return this; }, debug: () => {}, error: () => {}, info: () => {}, warn: () => {} };
 
 // The evaluated request properties, which a RequestError no longer carries.
 const requestProperties = {
@@ -533,7 +533,14 @@ function createWebsocketContext() {
   return {
     rid: 'r',
     mode: 'prod',
-    logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn() },
+    logger: {
+      child() {
+        return this;
+      },
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    },
     handleError: vi.fn(),
   };
 }
@@ -589,7 +596,15 @@ function createMcpContext({ thrown }) {
     connections: {
       TestConnection: { schema: {}, requests: { FailingRequest: failingRequest } },
     },
-    logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+    logger: {
+      child() {
+        return this;
+      },
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    },
     mode: 'prod',
     readConfigFile: vi.fn((path) => files[path] ?? null),
   });

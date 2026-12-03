@@ -75,10 +75,14 @@ function createErrorHandler({ basePath = '', logger }) {
       return error.getResponse();
     }
     const context = c.get('lowdefyContext');
-    if (context) {
-      await context.handleError(error);
-    } else {
-      logger.error(error);
+    // Logged where it happened already, such as a fault a request plugin reported with
+    // reportError and then threw: not logged again here.
+    if (error.handled !== true) {
+      if (context) {
+        await context.handleError(error);
+      } else {
+        logger.error(error);
+      }
     }
     if (path.startsWith('/api/')) {
       return c.json(redactErrorResponse(context, error), 500);
