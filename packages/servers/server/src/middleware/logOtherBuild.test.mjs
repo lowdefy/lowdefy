@@ -29,7 +29,11 @@ function createApp() {
   });
   app.use('/api/request/*', logOtherBuild({ buildId: 'build-2' }));
   app.post('/api/request/home/save', handler);
-  app.post('/api/request/home/gone', (c) => c.json({ buildId: 'build-2' }, 409));
+  app.post('/api/request/home/gone', () => {
+    throw Object.assign(new Error('Other build.'), { buildId: 'build-2' });
+  });
+  app.post('/api/request/home/conflict', (c) => c.json({ conflict: true }, 409));
+  app.onError((error, c) => c.json({ buildId: error.buildId }, 409));
   return { app, handler, info };
 }
 
@@ -57,6 +61,18 @@ test('logOtherBuild logs the 409 refusal for a missing id as refused_other_build
   });
   expect(res.status).toBe(409);
   expect(info).toHaveBeenCalledWith(expect.objectContaining({ event: 'refused_other_build' }));
+});
+
+test('logOtherBuild logs a 409 the endpoint answered itself as ran_other_build', async () => {
+  const { app, info } = createApp();
+  const res = await app.request('/api/request/home/conflict', {
+    method: 'POST',
+    headers: { 'x-lowdefy-build': 'build-1' },
+  });
+  expect(res.status).toBe(409);
+  expect(info).toHaveBeenCalledWith(
+    expect.objectContaining({ event: 'ran_other_build', status: 409 })
+  );
 });
 
 test.each([

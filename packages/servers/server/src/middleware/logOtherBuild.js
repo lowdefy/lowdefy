@@ -32,8 +32,11 @@ function logOtherBuild({ buildId }) {
     if (type.isNone(callerBuildId) || callerBuildId === buildId) {
       return;
     }
+    // Only the refusal's error carries buildId: a 409 an endpoint's own routine
+    // answered with is a call that ran.
+    const refused = !type.isNone(c.error?.buildId);
     c.get('lowdefyContext').logger.info({
-      event: c.res.status === 409 ? 'refused_other_build' : 'ran_other_build',
+      event: refused ? 'refused_other_build' : 'ran_other_build',
       path: c.req.path,
       callerBuildId,
       status: c.res.status,
