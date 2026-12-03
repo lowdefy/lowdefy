@@ -2935,7 +2935,7 @@
       "files": [
         "concepts/core/lowdefy-schema.yaml"
       ],
-      "hash": "28537260c8bfa4ef068dada587f5585d1dd0397c3ff5401a1bce4cb3537766db"
+      "hash": "b5bf1cbd4613fce87c6c2e42227f922c0028c2ccc6d85856f2df0cccd5f0d886"
     },
     "concepts/menus": {
       "files": [
@@ -3075,7 +3075,7 @@
       "files": [
         "concepts/advanced/html-attributes.yaml"
       ],
-      "hash": "f3401c45307b47ff91f4d71d0dc4ad50a9533ecc0148698d3c6f9892f3015741"
+      "hash": "7fd7d4a119aaf0817056eff4be677ae75273ab2716046528f1be7302c4f791ee"
     },
     "reference/cli": {
       "files": [
@@ -3183,7 +3183,7 @@
         "version.yaml",
         "websockets/subscriptions.yaml"
       ],
-      "hash": "5ac50cfa0c54160632bf1de3b2a8ca95adb32232ca5252431e0d1fe15b273870"
+      "hash": "1c0057c38a2e1cda0789ad96345818d422549e88787707a89fc5dff64c25b0a5"
     },
     "websockets/websocket-publish": {
       "files": [
@@ -5615,7 +5615,7 @@
         "operators/_nunjucks.yaml",
         "templates/operators.yaml.njk"
       ],
-      "hash": "f4c893cc1d9b5e798e3d993195e86c6c5b5bb946b6311f66fd9019dea67f1bf2"
+      "hash": "44e804173c7b9e48d7d15618ab91973cfb19d2a3b9c93cd33441aaa2de88eb21"
     },
     "operators/_object": {
       "files": [
