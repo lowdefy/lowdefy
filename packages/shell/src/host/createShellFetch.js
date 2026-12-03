@@ -30,6 +30,9 @@ const BUILD_HEADER = 'x-lowdefy-build';
  * - A request sent with `keepBuild: true` (the offline queue's, stamped with the build it was
  *   queued under) keeps its stamp, so a request from an older build that the current build lacks
  *   gets the 409 and its check.
+ * - Every response names the server's build, which the session notes (noteServerBuild). A call
+ *   from an earlier build runs, so this is how the shell learns of a deploy: it syncs when the user
+ *   next moves to another screen, never under the screen they are on (setCurrentPath).
  *
  * @param {Object} params
  * @param {Function} params.fetch The Fetch API, sending the shell header (withShellHeader).
@@ -43,6 +46,7 @@ function createShellFetch({ fetch, session }) {
       headers[BUILD_HEADER] = session.getState().buildId ?? headers[BUILD_HEADER];
     }
     const res = await fetch(url, { ...init, headers });
+    session.noteServerBuild(res.headers.get(BUILD_HEADER));
     if (res.status !== 409 || !stamped) {
       return res;
     }

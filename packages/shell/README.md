@@ -219,8 +219,11 @@ opens with no sign-in screen).
 - A page whose type set names a type the shell lacks, or carries at another major version, shows
   "Update the app to open this page" with the store link. Other pages still open.
 - `mobile.minShellVersion` above the shell's version shows the same screen for every page.
-- A page request from another build runs. One the current build no longer has is refused with a
-  409, which syncs the root and changed pages; the request is then retried once when its own page
+- A request or endpoint call from another build runs, and its response names the server's build.
+  When that is newer than the root the shell holds, the shell syncs the root and changed pages the
+  next time the user moves to another screen, never under the screen they are on (a new version of
+  a shown page would rebuild it and lose what was entered).
+- A page request the current build no longer has is refused with a 409, which syncs the root and changed pages; the request is then retried once when its own page
   did not change, and otherwise the screen is rebuilt on the new page.
 - A response answered as another caller drops the screens, syncs under the new caller's key and
   opens home.

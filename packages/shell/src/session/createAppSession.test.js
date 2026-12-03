@@ -343,6 +343,49 @@ test('onBuildChanged syncs and rebuilds every screen on the new build', async ()
   expect(state.homeRequests).toBe(before.homeRequests);
 });
 
+describe('a newer build named by a response', () => {
+  async function startBehind() {
+    const server = createServer();
+    const { session } = createSession({ server });
+    await session.start();
+    session.setCurrentPath('/today', 'route-today');
+    server.state.root = createRoot({ buildId: 'build-2' });
+    server.state.rootEtag = '"root-2"';
+    session.noteServerBuild('build-2');
+    server.fetch.mockClear();
+    return { server, session };
+  }
+
+  test('syncs once per server build, at screen changes, without rebuilding the screens', async () => {
+    const { server, session } = await startBehind();
+    const { generation } = session.getState();
+    await session.setCurrentPath('/jobs', 'route-jobs');
+    expect(callsTo(server, '/api/mobile/root')).toHaveLength(1);
+    expect(session.getState().buildId).toBe('build-2');
+    expect(session.getState().generation).toBe(generation);
+    expect(session.setCurrentPath('/today', 'route-today-2')).toBeNull();
+    expect(callsTo(server, '/api/mobile/root')).toHaveLength(1);
+  });
+
+  test('a response naming no build keeps the newer one', async () => {
+    const { server, session } = await startBehind();
+    session.noteServerBuild(null);
+    await session.setCurrentPath('/jobs', 'route-jobs');
+    expect(callsTo(server, '/api/mobile/root')).toHaveLength(1);
+  });
+
+  test('a sync that fails is tried again at the next screen change', async () => {
+    const { server, session } = await startBehind();
+    const serve = server.fetch.getMockImplementation();
+    server.fetch.mockImplementationOnce(async () => Promise.reject(createNetworkError()));
+    await session.setCurrentPath('/jobs', 'route-jobs');
+    expect(session.getState().buildId).toBe('build-1');
+    server.fetch.mockImplementation(serve);
+    await session.setCurrentPath('/today', 'route-today-2');
+    expect(session.getState().buildId).toBe('build-2');
+  });
+});
+
 describe('loadPage', () => {
   test('a cached page with a hash is not fetched again on a visit', async () => {
     const server = createServer();

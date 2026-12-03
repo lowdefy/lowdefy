@@ -609,10 +609,11 @@ describe('a page call from another build', () => {
     }
   );
 
-  test('refuses a payload the current payloadSchema rejects as from another build', async () => {
+  test('answers a payload the current payloadSchema rejects as a config error, with no reload', async () => {
+    // A 409 would reload the tab and throw away what the user entered.
     const call = callEndpoint(otherBuildContext(), params('schema_ep'));
-    await expect(call).rejects.toThrow(UserError);
-    await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
+    await expect(call).rejects.toThrow(ConfigError);
+    await expect(call).rejects.not.toHaveProperty('buildId');
   });
 
   test('runs a payload the current payloadSchema accepts', async () => {

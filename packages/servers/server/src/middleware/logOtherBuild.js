@@ -32,7 +32,7 @@ function logOtherBuild({ buildId }) {
     if (type.isNone(callerBuildId) || callerBuildId === buildId) {
       return;
     }
-    c.get('lowdefyContext')?.logger.info({
+    c.get('lowdefyContext').logger.info({
       event: c.res.status === 409 ? 'refused_other_build' : 'ran_other_build',
       path: c.req.path,
       callerBuildId,

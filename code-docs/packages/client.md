@@ -66,15 +66,16 @@ holding its Better Auth session token. Then:
   (`auth/endBearerSession.js`), and `Logout` clears it after sign-out;
 - endpoint calls send no `x-lowdefy-build`, so a server build change never refuses them; page
   requests still send it, and the server refuses one only when the current build no longer has
-  that request.
+  that request. The shell reads the build each response names and syncs onto a newer one when
+  the user next moves to another screen (`createShellFetch`, the session's `setCurrentPath`).
 
 On the web, `initLowdefyContext.js` builds the browser host (`host/createWebHost.js`): the
 window's `fetch`, `localStorage` and `sessionStorage`, the page origin for the websocket URL, and
 `window.location.reload()` for a build or caller change. It then adds the web renderer's parts:
 `Icon`, `ShortcutBadge`, `Link`, `setupLink` and the HTML enhancements. The server templates
 import `claimCallerReload`, `isBehindServerBuild`, `recordCallerStamp`, `shouldReloadForBuild`,
-`shouldReloadForCaller` and `adapters/url.js` from `@lowdefy/client`, which binds the first three to
-`window.sessionStorage`.
+`shouldReloadForCaller` and `adapters/url.js` from `@lowdefy/client`, which binds
+`claimCallerReload`, `shouldReloadForBuild` and `shouldReloadForCaller` to `window.sessionStorage`.
 
 ## Architecture
 

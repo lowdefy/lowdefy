@@ -84,6 +84,10 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
   const listeners = new Set();
   let currentPath = '/';
   let currentInstanceId = null;
+  // The build the server last answered a request or endpoint call from (noteServerBuild), and the
+  // build the session last synced for because of it, so it syncs once per server build.
+  let serverBuildId = null;
+  let syncedForBuildId = null;
   let homeRequestsTaken = 0;
   let syncing = null;
   const pageLoads = new Map();
@@ -287,6 +291,39 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     return state.root.pageIndex.find((entry) => entry.pageId === pageId) ?? null;
   }
 
+  // The build a request or endpoint response named (x-lowdefy-build, createShellFetch). The server
+  // runs a call from an earlier build, so this is how the shell learns a deploy went out. A
+  // response naming no build leaves the last one in place.
+  function noteServerBuild(buildId) {
+    if (type.isNone(buildId)) {
+      return;
+    }
+    serverBuildId = buildId;
+  }
+
+  // The focused screen: its route (path and query) and its route instance, which keys its page
+  // context. Moving to another screen after a response named a newer build syncs the root and the
+  // changed pages, once per server build, so the screen being opened shows the current version.
+  // It never syncs on the screen the user is on: a new version of a shown page rebuilds its
+  // context in place, which would throw away what the user entered (LowdefyPage). Returns the
+  // sync, or null when there is none.
+  function setCurrentPath(path, instanceId = null) {
+    const movedScreen = instanceId !== currentInstanceId;
+    currentPath = path;
+    currentInstanceId = instanceId;
+    const behind =
+      serverBuildId !== null && state.buildId !== null && serverBuildId !== state.buildId;
+    if (!movedScreen || !behind || syncedForBuildId === serverBuildId) {
+      return null;
+    }
+    syncedForBuildId = serverBuildId;
+    return sync().catch((error) => {
+      // Tried again at the next screen change.
+      syncedForBuildId = null;
+      reportShellError({ error, session: { getState } });
+    });
+  }
+
   // True once for each home request: the frame that is mounted when it comes goes home.
   function takeHomeRequest() {
     if (state.homeRequests <= homeRequestsTaken) {
@@ -307,12 +344,8 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     handleBuildChanged,
     handleCallerChanged,
     loadPage,
-    // The focused screen: its route (path and query) and its route instance, which keys its page
-    // context.
-    setCurrentPath: (path, instanceId = null) => {
-      currentPath = path;
-      currentInstanceId = instanceId;
-    },
+    noteServerBuild,
+    setCurrentPath,
     start,
     subscribe,
     sync,
