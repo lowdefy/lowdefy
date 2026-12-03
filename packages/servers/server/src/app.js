@@ -38,6 +38,7 @@ import getAuth from '../lib/server/auth/getAuth.js';
 import getRequestSurface from './lib/getRequestSurface.js';
 import getStrategies from '../lib/server/auth/getStrategies.js';
 import lowdefyConfig from '../lib/build/config.js';
+import logOtherBuild from './middleware/logOtherBuild.js';
 import mcpHandler from './routes/mcp.js';
 import mobileConfig from '../lib/build/mobileConfig.js';
 import mobileRootHandler from './routes/mobileRoot.js';
@@ -48,7 +49,6 @@ import noStore from './middleware/noStore.js';
 import wellKnownFallbackHandler from './routes/wellKnownFallback.js';
 import renderPage from './html/renderPage.js';
 import requestHandler from './routes/request.js';
-import refuseOtherBuild from './middleware/refuseOtherBuild.js';
 import requestTimeout from './middleware/requestTimeout.js';
 import sentryMiddleware from './middleware/sentry.js';
 import stampBuildId from './middleware/stampBuildId.js';
@@ -146,9 +146,14 @@ function createApp({
     (route) => app.use(route, noStoreMiddleware)
   );
   // A tab left open across a deploy (or restored from the browser cache) runs
-  // the old bundle against this build: see refuseOtherBuild and stampBuildId.
-  app.use('/api/auth/*', stampBuildId({ buildId: appMeta.buildId }));
-  app.use('/api/user', stampBuildId({ buildId: appMeta.buildId }));
+  // the old bundle against this build. Its calls run, and every answer names
+  // this build so the tab moves onto it at its next page navigation: see
+  // stampBuildId and logOtherBuild.
+  ['/api/auth/*', '/api/user', '/api/request/*', '/api/endpoints/*'].forEach((route) =>
+    app.use(route, stampBuildId({ buildId: appMeta.buildId }))
+  );
+  app.use('/api/request/*', logOtherBuild({ buildId: appMeta.buildId }));
+  app.use('/api/endpoints/*', logOtherBuild({ buildId: appMeta.buildId }));
   app.use('/api/auth/*', authMiddleware({ logger }));
   // The caller each page, request and endpoint response was answered as: the
   // client reloads when it differs from the caller it renders (stampCaller).
@@ -165,15 +170,10 @@ function createApp({
     getRequestSurface(c) === 'mobile' ? etagMiddleware(c, next) : next()
   );
   app.use('/api/mobile/root', etagMiddleware);
-  app.all('/api/request/*', refuseOtherBuild({ buildId: appMeta.buildId }), requestHandler);
+  app.all('/api/request/*', requestHandler);
   // Endpoint payloads may carry base64 file content (emitFileContent + CallAPI);
   // cap bodies at 10 MiB to match the agent route.
-  app.all(
-    '/api/endpoints/*',
-    refuseOtherBuild({ buildId: appMeta.buildId }),
-    bodyLimit({ maxSize: 10 * 1024 * 1024 }),
-    endpointsHandler
-  );
+  app.all('/api/endpoints/*', bodyLimit({ maxSize: 10 * 1024 * 1024 }), endpointsHandler);
   app.get('/api/cron/*', cronHandler);
   app.get('/api/cron-forward/*', cronForwardHandler);
   app.post('/api/detached/*', detachedHandler);

@@ -15,11 +15,11 @@
 */
 
 import { serializer, type } from '@lowdefy/helpers';
-import { AuthenticationError, ConfigError } from '@lowdefy/errors';
 
 import authorizeApiEndpoint from './authorizeApiEndpoint.js';
 import buildEndpointResult from '../../response/buildEndpointResult.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
+import endpointMissing from './endpointMissing.js';
 import getEndpointConfig from './getEndpointConfig.js';
 import runRoutine from './runRoutine.js';
 import scheduleBackground from './scheduleBackground.js';
@@ -39,21 +39,18 @@ async function callEndpoint(
   // Ids only: a payload can carry chat text or other personal information (an agent
   // chat's save-thread call sends the whole thread), which no log level may hold.
   logger.debug({ event: 'debug_endpoint', blockId, endpointId, pageId });
-  const endpointConfig = await getEndpointConfig(context, { endpointId });
+  // The build a page call names: a call from another build to an id this build
+  // does not answer is refused as from another build (missingConfigError).
+  const callerBuildId = context.headers['x-lowdefy-build'];
+  const endpointConfig = await getEndpointConfig(context, { callerBuildId, endpointId });
 
   // Block HTTP access to InternalApi endpoints - same error as a missing
-  // endpoint, including the guarded unauthenticated fork, so an internal
-  // endpoint is indistinguishable from one that does not exist on both paths.
-  // A link endpoint answers only the GET route (runLinkEndpoint), so a POST or
-  // MCP call to it is refused the same way.
+  // endpoint, including the guarded unauthenticated fork and the other-build
+  // refusal, so an internal endpoint is indistinguishable from one that does
+  // not exist on every path. A link endpoint answers only the GET route
+  // (runLinkEndpoint), so a POST or MCP call to it is refused the same way.
   if (endpointConfig.type === 'InternalApi' || endpointConfig.link === true) {
-    const unauthenticatedHuman =
-      type.isNone(context.user) && !type.isNone(context.authEnforcement) && context.system !== true;
-    const err = unauthenticatedHuman
-      ? new AuthenticationError(`Authentication required for API endpoint "${endpointId}".`)
-      : new ConfigError(`API Endpoint "${endpointId}" does not exist.`);
-    logger.debug({ params: { endpointId }, err }, err.message);
-    throw err;
+    throw endpointMissing(context, { callerBuildId, endpointId });
   }
 
   authorizeApiEndpoint(context, { endpointConfig });
@@ -64,6 +61,8 @@ async function callEndpoint(
   // A page's CallAPI names its page, whose config built the payload. A call that
   // names no page is an API client's own, as is an MCP tool call
   // (outsideCaller), so a refusal is that caller's mistake (validatePayload).
+  // A page on an earlier build gets the same answer as any page: reloading the
+  // tab would throw away what the user entered, which keeping it lets them copy.
   const deserializedPayload = serializer.deserialize(payload ?? {});
   validatePayload({
     endpointConfig,

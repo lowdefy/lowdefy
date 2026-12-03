@@ -47,8 +47,10 @@ async function setup() {
   return { server, session, shellFetch };
 }
 
-function deploy({ server, todayHash }) {
+// removed: the requests build-2 no longer has, which a call from build-1 is refused for (409).
+function deploy({ server, todayHash, removed = [] }) {
   server.state.buildId = 'build-2';
+  server.state.removedRequests = removed;
   server.state.root = createRoot({
     buildId: 'build-2',
     pageIndex: [
@@ -57,6 +59,10 @@ function deploy({ server, todayHash }) {
     ],
   });
   server.state.rootEtag = '"root-2"';
+}
+
+function callsTo(server, pathname) {
+  return server.fetch.mock.calls.filter(([url]) => new URL(url).pathname === pathname);
 }
 
 const requestInit = {
@@ -77,7 +83,7 @@ test('a page request carries the build of the root the shell holds', async () =>
 
 test('a request sent with keepBuild keeps its build, so an older build gets the 409 and its retry', async () => {
   const { server, shellFetch } = await setup();
-  deploy({ server, todayHash: 'h-today-1' });
+  deploy({ server, todayHash: 'h-today-1', removed: ['jobs/get_jobs'] });
   server.fetch.mockClear();
   const res = await shellFetch(`${apiBase}/api/request/jobs/get_jobs`, {
     ...requestInit,
@@ -92,7 +98,7 @@ test('a request sent with keepBuild keeps its build, so an older build gets the 
 
 test('a 409 syncs the root and changed pages, then retries the request once on the new build', async () => {
   const { server, session, shellFetch } = await setup();
-  deploy({ server, todayHash: 'h-today-2' });
+  deploy({ server, todayHash: 'h-today-2', removed: ['jobs/get_jobs'] });
   server.state.pages.today = { pageConfig: { pageId: 'today', v: 2 }, etag: '"p-today-2"' };
   server.fetch.mockClear();
   const res = await shellFetch(`${apiBase}/api/request/jobs/get_jobs`, requestInit);
@@ -113,7 +119,7 @@ test('a 409 syncs the root and changed pages, then retries the request once on t
 
 test('a 409 for a page that changed with the build goes to the core, not retried', async () => {
   const { server, session, shellFetch } = await setup();
-  deploy({ server, todayHash: 'h-today-2' });
+  deploy({ server, todayHash: 'h-today-2', removed: ['today/get_jobs'] });
   server.fetch.mockClear();
   const res = await shellFetch(`${apiBase}/api/request/today/get_jobs`, requestInit);
   expect(res.status).toBe(409);
@@ -144,7 +150,7 @@ test('a second 409 after the retry goes to the core', async () => {
 
 test('a 409 the shell cannot sync for goes to the core', async () => {
   const { server, shellFetch } = await setup();
-  deploy({ server, todayHash: 'h-today-1' });
+  deploy({ server, todayHash: 'h-today-1', removed: ['jobs/get_jobs'] });
   const serve = server.fetch.getMockImplementation();
   server.fetch.mockImplementation(async (url, init) => {
     if (url.includes('/api/mobile/root')) throw new TypeError('Network request failed');
@@ -152,6 +158,40 @@ test('a 409 the shell cannot sync for goes to the core', async () => {
   });
   const res = await shellFetch(`${apiBase}/api/request/jobs/get_jobs`, requestInit);
   expect(res.status).toBe(409);
+});
+
+test('a request from an earlier build runs, and the shell syncs at the next screen change, not under the shown one', async () => {
+  const { server, session, shellFetch } = await setup();
+  session.setCurrentPath('/jobs', 'route-jobs');
+  deploy({ server, todayHash: 'h-today-2' });
+  server.state.pages.today = { pageConfig: { pageId: 'today', v: 2 }, etag: '"p-today-2"' };
+  server.fetch.mockClear();
+  const res = await shellFetch(`${apiBase}/api/request/jobs/get_jobs`, requestInit);
+  expect(res.status).toBe(200);
+  expect(callsTo(server, '/api/mobile/root')).toHaveLength(0);
+  // The same screen gaining focus again is not a move.
+  expect(session.setCurrentPath('/jobs', 'route-jobs')).toBeNull();
+  expect(session.getState().buildId).toBe('build-1');
+  await session.setCurrentPath('/today', 'route-today');
+  expect(callsTo(server, '/api/mobile/root')).toHaveLength(1);
+  expect(session.getState().buildId).toBe('build-2');
+  expect(session.getState().pages.today.pageConfig.v).toBe(2);
+});
+
+test('a removed request of a page kept at its older version is refused for its build, not retried', async () => {
+  const { server, session, shellFetch } = await setup();
+  session.setCurrentPath('/today', 'route-today');
+  session.mountPage('today');
+  deploy({ server, todayHash: 'h-today-2', removed: ['today/get_jobs'] });
+  server.state.pages.today = { pageConfig: { pageId: 'today', v: 2 }, etag: '"p-today-2"' };
+  session.noteServerBuild('build-2');
+  await session.setCurrentPath('/jobs', 'route-jobs');
+  expect(session.getState().buildId).toBe('build-2');
+  server.fetch.mockClear();
+  const res = await shellFetch(`${apiBase}/api/request/today/get_jobs`, requestInit);
+  expect(res.status).toBe(409);
+  expect(header(server.fetch.mock.calls[0][1], 'x-lowdefy-build')).toBe('build-1');
+  expect(callsTo(server, '/api/request/today/get_jobs')).toHaveLength(1);
 });
 
 test('a call without a build stamp (an endpoint call) is never retried', async () => {
