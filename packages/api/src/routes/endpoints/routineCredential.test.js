@@ -82,6 +82,9 @@ function createLogger(lines) {
     };
   }
   return {
+    child() {
+      return this;
+    },
     debug: write('debug'),
     error: write('error'),
     info: write('info'),

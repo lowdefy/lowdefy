@@ -43,6 +43,9 @@ function createTestContext({ endpointConfigs = {} } = {}) {
   const context = testContext({
     operators,
     logger: {
+      child() {
+        return this;
+      },
       debug: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),

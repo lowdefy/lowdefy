@@ -25,6 +25,9 @@ function testContext({
   connections = {},
   headers = {},
   logger = {
+    child() {
+      return this;
+    },
     debug: () => {},
     error: () => {},
     info: () => {},
