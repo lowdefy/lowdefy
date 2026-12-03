@@ -32,6 +32,7 @@ import readFile from './fileSystem/readFile.js';
 import searchFiles from './fileSystem/searchFiles.js';
 import statFile from './fileSystem/statFile.js';
 import buildToolInputSchema from './buildToolInputSchema.js';
+import closeMcpClients from './closeMcpClients.js';
 import RESERVED_PLATFORM_TOOL_NAMES from './reservedToolNames.js';
 
 function assertNotPlatformToolName(name, kind, i18n) {
@@ -123,147 +124,154 @@ async function buildAgentTools({ agent, context, depth = 0, autoApprove = false 
     if (confirm && !autoApprove) requireApproval(toolName);
   }
 
-  // Build MCP clients and merge their tools
-  for (const mcpSource of agent.mcp ?? []) {
-    const evaluatedSource = context.evaluateOperators(mcpSource);
+  // Until this function returns, no caller holds these clients, so a failure past this point
+  // (an MCP source or sub-agent that fails to load) closes them before it is thrown.
+  try {
+    // Build MCP clients and merge their tools
+    for (const mcpSource of agent.mcp ?? []) {
+      const evaluatedSource = context.evaluateOperators(mcpSource);
 
-    try {
-      let transport;
-      if (evaluatedSource.transport === 'stdio') {
-        transport = new Experimental_StdioMCPTransport({
-          command: evaluatedSource.command,
-          args: evaluatedSource.args,
-          env: { ...process.env, ...(evaluatedSource.env ?? {}) },
-        });
-      } else {
-        transport = {
-          type: evaluatedSource.transport ?? 'http',
-          url: evaluatedSource.url,
-          ...(evaluatedSource.headers ? { headers: evaluatedSource.headers } : {}),
-        };
+      try {
+        let transport;
+        if (evaluatedSource.transport === 'stdio') {
+          transport = new Experimental_StdioMCPTransport({
+            command: evaluatedSource.command,
+            args: evaluatedSource.args,
+            env: { ...process.env, ...(evaluatedSource.env ?? {}) },
+          });
+        } else {
+          transport = {
+            type: evaluatedSource.transport ?? 'http',
+            url: evaluatedSource.url,
+            ...(evaluatedSource.headers ? { headers: evaluatedSource.headers } : {}),
+          };
+        }
+        const client = await createMCPClient({ transport });
+        mcpClients.push({ client, source: evaluatedSource });
+      } catch (err) {
+        const label =
+          evaluatedSource.transport === 'stdio' ? evaluatedSource.command : evaluatedSource.url;
+        context.logger.warn({ err }, `MCP server "${label}" unreachable.`);
       }
-      const client = await createMCPClient({ transport });
-      mcpClients.push({ client, source: evaluatedSource });
-    } catch (err) {
-      const label =
-        evaluatedSource.transport === 'stdio' ? evaluatedSource.command : evaluatedSource.url;
-      context.logger.warn({ err }, `MCP server "${label}" unreachable.`);
     }
-  }
 
-  // Merge MCP tools with endpoint tools.
-  // MCP tool names come from external servers at runtime — on collisions with
-  // reserved platform names or existing endpoint tools we warn + skip rather
-  // than fail, since the names aren't under app control.
-  for (const { client, source } of mcpClients) {
-    try {
-      const mcpTools = await client.tools();
-      for (const [name, mcpTool] of Object.entries(mcpTools)) {
-        if (RESERVED_PLATFORM_TOOL_NAMES.includes(name)) {
-          context.logger.warn(
-            `MCP tool "${name}" from ${source.url ?? source.command} ` +
-              `uses a reserved platform tool name — skipped.`
-          );
-          continue;
+    // Merge MCP tools with endpoint tools.
+    // MCP tool names come from external servers at runtime — on collisions with
+    // reserved platform names or existing endpoint tools we warn + skip rather
+    // than fail, since the names aren't under app control.
+    for (const { client, source } of mcpClients) {
+      try {
+        const mcpTools = await client.tools();
+        for (const [name, mcpTool] of Object.entries(mcpTools)) {
+          if (RESERVED_PLATFORM_TOOL_NAMES.includes(name)) {
+            context.logger.warn(
+              `MCP tool "${name}" from ${source.url ?? source.command} ` +
+                `uses a reserved platform tool name — skipped.`
+            );
+            continue;
+          }
+          // Same policy as the reserved-platform-name and collision cases above:
+          // MCP tool names are not under app control, so warn and skip.
+          if (isReserved(name)) {
+            context.logger.warn(
+              `MCP tool "${name}" from ${source.url ?? source.command} ` +
+                `uses a reserved key name — skipped.`
+            );
+            continue;
+          }
+          if (getKey(tools, name)) {
+            context.logger.warn(
+              `MCP tool "${name}" from ${source.url ?? source.command} ` +
+                `conflicts with endpoint tool — skipped.`
+            );
+            continue;
+          }
+          setKey(tools, name, mcpTool);
+          if (source.confirm && !autoApprove) requireApproval(name);
         }
-        // Same policy as the reserved-platform-name and collision cases above:
-        // MCP tool names are not under app control, so warn and skip.
-        if (isReserved(name)) {
-          context.logger.warn(
-            `MCP tool "${name}" from ${source.url ?? source.command} ` +
-              `uses a reserved key name — skipped.`
-          );
-          continue;
-        }
-        if (getKey(tools, name)) {
-          context.logger.warn(
-            `MCP tool "${name}" from ${source.url ?? source.command} ` +
-              `conflicts with endpoint tool — skipped.`
-          );
-          continue;
-        }
-        setKey(tools, name, mcpTool);
-        if (source.confirm && !autoApprove) requireApproval(name);
+      } catch (err) {
+        const label = source.transport === 'stdio' ? source.command : source.url;
+        context.logger.warn({ err }, `MCP server "${label}" tool listing failed.`);
       }
-    } catch (err) {
-      const label = source.transport === 'stdio' ? source.command : source.url;
-      context.logger.warn({ err }, `MCP server "${label}" tool listing failed.`);
     }
-  }
 
-  // Build sub-agent tools — keyed by name for the same provider-rule reason
-  // as endpoint tools (scoped agent ids contain '/').
-  for (const subAgentRef of agent.agents ?? []) {
-    const subAgentToolName = subAgentRef.name ?? subAgentRef.agentId;
-    assertNotPlatformToolName(subAgentToolName, 'Sub-agent', context.i18n);
-    // Same as the endpoint tool name above: unreachable from a valid build artifact.
-    if (isReserved(subAgentToolName)) {
-      throw new LowdefyInternalError(
-        `Sub-agent tool "${subAgentToolName}" uses a reserved key name.`
+    // Build sub-agent tools — keyed by name for the same provider-rule reason
+    // as endpoint tools (scoped agent ids contain '/').
+    for (const subAgentRef of agent.agents ?? []) {
+      const subAgentToolName = subAgentRef.name ?? subAgentRef.agentId;
+      assertNotPlatformToolName(subAgentToolName, 'Sub-agent', context.i18n);
+      // Same as the endpoint tool name above: unreachable from a valid build artifact.
+      if (isReserved(subAgentToolName)) {
+        throw new LowdefyInternalError(
+          `Sub-agent tool "${subAgentToolName}" uses a reserved key name.`
+        );
+      }
+      // The sub-agent's properties are evaluated for this caller and its MCP sources resolved,
+      // the same way as the agent the chat runs.
+      const { agentConfig: subAgentConfig, connection: subConnection } =
+        await context.prepareSubAgent({ agentId: subAgentRef.agentId });
+
+      // Recursively build sub-agent's tools
+      const {
+        tools: subTools,
+        mcpClients: subMcpClients,
+        toolApproval: subToolApproval,
+      } = await buildAgentTools({
+        agent: subAgentConfig,
+        context,
+        depth: depth + 1,
+        autoApprove,
+      });
+      // The model can delegate to a sub-agent any number of times in one run, or never, so its
+      // MCP clients stay open for the whole run and close with this agent's own.
+      mcpClients.push(...subMcpClients);
+
+      const subModel = subConnection.provider(subAgentConfig.properties.model);
+
+      const subAgent = new ToolLoopAgent({
+        model: subModel,
+        instructions: subAgentConfig.properties.instructions,
+        tools: subTools,
+        toolApproval: subToolApproval,
+        stopWhen: isStepCount(subAgentConfig.properties.maxSteps ?? 10),
+        maxOutputTokens: subAgentConfig.properties.maxOutputTokens,
+        temperature: subAgentConfig.properties.temperature,
+        toolChoice: subAgentConfig.properties.toolChoice ?? 'auto',
+        providerOptions: subAgentConfig.properties.providerOptions,
+      });
+
+      const description =
+        subAgentRef.description ?? `Delegate task to the ${subAgentRef.agentId} agent`;
+
+      const inputSchema = subAgentRef.inputSchema
+        ? jsonSchema(subAgentRef.inputSchema)
+        : jsonSchema({
+            type: 'object',
+            properties: { task: { type: 'string', description: 'The task to delegate' } },
+            required: ['task'],
+          });
+
+      setKey(
+        tools,
+        subAgentToolName,
+        tool({
+          description,
+          inputSchema,
+          execute: async (input, { abortSignal }) => {
+            const prompt = input.task ?? JSON.stringify(input);
+            const result = await subAgent.generate({ prompt, abortSignal });
+            return { _subAgent: true, agentId: subAgentRef.agentId, text: result.text };
+          },
+          toModelOutput: ({ output }) => ({
+            type: 'text',
+            value: output.text ?? String(output),
+          }),
+        })
       );
     }
-    // The sub-agent's properties are evaluated for this caller and its MCP sources resolved,
-    // the same way as the agent the chat runs.
-    const { agentConfig: subAgentConfig, connection: subConnection } =
-      await context.prepareSubAgent({ agentId: subAgentRef.agentId });
-
-    // Recursively build sub-agent's tools
-    const {
-      tools: subTools,
-      mcpClients: subMcpClients,
-      toolApproval: subToolApproval,
-    } = await buildAgentTools({
-      agent: subAgentConfig,
-      context,
-      depth: depth + 1,
-      autoApprove,
-    });
-    // The model can delegate to a sub-agent any number of times in one run, or never, so its
-    // MCP clients stay open for the whole run and close with this agent's own.
-    mcpClients.push(...subMcpClients);
-
-    const subModel = subConnection.provider(subAgentConfig.properties.model);
-
-    const subAgent = new ToolLoopAgent({
-      model: subModel,
-      instructions: subAgentConfig.properties.instructions,
-      tools: subTools,
-      toolApproval: subToolApproval,
-      stopWhen: isStepCount(subAgentConfig.properties.maxSteps ?? 10),
-      maxOutputTokens: subAgentConfig.properties.maxOutputTokens,
-      temperature: subAgentConfig.properties.temperature,
-      toolChoice: subAgentConfig.properties.toolChoice ?? 'auto',
-      providerOptions: subAgentConfig.properties.providerOptions,
-    });
-
-    const description =
-      subAgentRef.description ?? `Delegate task to the ${subAgentRef.agentId} agent`;
-
-    const inputSchema = subAgentRef.inputSchema
-      ? jsonSchema(subAgentRef.inputSchema)
-      : jsonSchema({
-          type: 'object',
-          properties: { task: { type: 'string', description: 'The task to delegate' } },
-          required: ['task'],
-        });
-
-    setKey(
-      tools,
-      subAgentToolName,
-      tool({
-        description,
-        inputSchema,
-        execute: async (input, { abortSignal }) => {
-          const prompt = input.task ?? JSON.stringify(input);
-          const result = await subAgent.generate({ prompt, abortSignal });
-          return { _subAgent: true, agentId: subAgentRef.agentId, text: result.text };
-        },
-        toModelOutput: ({ output }) => ({
-          type: 'text',
-          value: output.text ?? String(output),
-        }),
-      })
-    );
+  } catch (error) {
+    await closeMcpClients({ mcpClients });
+    throw error;
   }
 
   // Build fileSystem tools

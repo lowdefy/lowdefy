@@ -16,6 +16,7 @@
 
 import agentErrorForLog, { agentErrorForThrow, agentLogIds } from './agentErrorForLog.js';
 import buildGeneratePrompt from './buildGeneratePrompt.js';
+import closeMcpClients from './closeMcpClients.js';
 import createToolLoopAgent from './createToolLoopAgent.js';
 import createUsageAccumulator from './createUsageAccumulator.js';
 
@@ -48,7 +49,7 @@ async function handleAgentGenerate({ connection, properties, context }) {
     // the messages.
     throw agentErrorForThrow(error);
   } finally {
-    await Promise.all(mcpClients.map(({ client }) => client.close().catch(() => {})));
+    await closeMcpClients({ mcpClients });
   }
 
   const toolCalls = result.steps

@@ -204,6 +204,75 @@ test('buildAgentTools keeps sub-agent MCP clients open across sub-agent calls', 
   expect(subClient.close).not.toHaveBeenCalled();
 });
 
+test('buildAgentTools closes the MCP clients it opened when a sub-agent fails to load', async () => {
+  const { default: buildAgentTools } = await import('./buildAgentTools.js');
+
+  const parentClient = { tools: vi.fn().mockResolvedValue({}), close: vi.fn().mockResolvedValue() };
+  const subClient = { tools: vi.fn().mockResolvedValue({}), close: vi.fn().mockResolvedValue() };
+  mockCreateMCPClient.mockResolvedValueOnce(parentClient).mockResolvedValueOnce(subClient);
+
+  const researcherConfig = {
+    agentId: 'researcher',
+    tools: [],
+    mcp: [{ transport: 'http', url: 'https://sub.example.com' }],
+    properties: { model: 'test' },
+  };
+  const agent = {
+    tools: [],
+    mcp: [{ transport: 'http', url: 'https://parent.example.com' }],
+    agents: [{ agentId: 'researcher' }, { agentId: 'admin-agent' }],
+  };
+  const refused = new Error('Not authorized for agent "admin-agent".');
+  const context = {
+    logger: testLogger,
+    getEndpointConfig: vi.fn(),
+    callEndpoint: vi.fn(),
+    evaluateOperators: vi.fn((x) => x),
+    prepareSubAgent: vi
+      .fn()
+      .mockResolvedValueOnce({
+        agentConfig: researcherConfig,
+        connection: { provider: vi.fn().mockReturnValue('sub-model') },
+      })
+      .mockRejectedValueOnce(refused),
+  };
+
+  await expect(buildAgentTools({ agent, context })).rejects.toBe(refused);
+  expect(parentClient.close).toHaveBeenCalledTimes(1);
+  expect(subClient.close).toHaveBeenCalledTimes(1);
+});
+
+test('buildAgentTools closes the MCP clients it opened when a later MCP source fails to evaluate', async () => {
+  const { default: buildAgentTools } = await import('./buildAgentTools.js');
+
+  const firstClient = { tools: vi.fn().mockResolvedValue({}), close: vi.fn().mockResolvedValue() };
+  mockCreateMCPClient.mockResolvedValueOnce(firstClient);
+
+  const operatorError = new Error('Operator "_nunjucks" failed.');
+  const agent = {
+    tools: [],
+    mcp: [
+      { transport: 'http', url: 'https://first.example.com' },
+      { transport: 'http', url: { _nunjucks: '{{ broken' } },
+    ],
+    agents: [],
+  };
+  const context = {
+    logger: testLogger,
+    getEndpointConfig: vi.fn(),
+    callEndpoint: vi.fn(),
+    evaluateOperators: vi
+      .fn()
+      .mockImplementationOnce((x) => x)
+      .mockImplementationOnce(() => {
+        throw operatorError;
+      }),
+  };
+
+  await expect(buildAgentTools({ agent, context })).rejects.toBe(operatorError);
+  expect(firstClient.close).toHaveBeenCalledTimes(1);
+});
+
 test('buildAgentTools sub-agent tool uses custom description when provided', async () => {
   const { default: buildAgentTools } = await import('./buildAgentTools.js');
 

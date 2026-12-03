@@ -31,6 +31,7 @@ import { serializer } from '@lowdefy/helpers';
 import agentErrorForLog, { agentLogIds, stackFramesForLog } from './agentErrorForLog.js';
 import buildChatTitlePrompt from './buildChatTitlePrompt.js';
 import buildTitleCallSettings from './buildTitleCallSettings.js';
+import closeMcpClients from './closeMcpClients.js';
 import createToolLoopAgent from './createToolLoopAgent.js';
 import createUsageAccumulator from './createUsageAccumulator.js';
 import handleAgentGenerate from './handleAgentGenerate.js';
@@ -110,7 +111,6 @@ async function handleAgentChat({ connection, properties, context }) {
 
   const onFinishEndpointIds = agent.hooks?.onFinish;
   const hasOnFinishHooks = onFinishEndpointIds && onFinishEndpointIds.length > 0;
-  const hasMcpClients = mcpClients.length > 0;
 
   const pruneConfig = agent.properties.prune;
 
@@ -313,9 +313,7 @@ async function handleAgentChat({ connection, properties, context }) {
       // onTitleGenerated event.
       await titlePromise;
 
-      if (hasMcpClients) {
-        await Promise.all(mcpClients.map(({ client }) => client.close().catch(() => {})));
-      }
+      await closeMcpClients({ mcpClients });
     },
   });
 
