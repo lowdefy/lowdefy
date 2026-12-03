@@ -14,9 +14,8 @@
   limitations under the License.
 */
 
-// Maps GeminiAgent's thinkingConfig and safetySettings into providerOptions.google. The API runs
-// this on the properties it evaluated for one caller, for the agent a chat runs and for each sub-
-// agent, and the result is a new object, so nothing is written onto the properties it is given.
+// The API runs this on properties it evaluated for one caller, for the agent a chat runs and for
+// each sub-agent, so it returns a new object instead of writing onto the properties it is given.
 function prepareProperties({ properties }) {
   const google = {};
   if (properties.thinkingConfig) google.thinkingConfig = properties.thinkingConfig;

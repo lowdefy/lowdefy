@@ -14,9 +14,8 @@
   limitations under the License.
 */
 
-// Maps OpenAIAgent's reasoningEffort and reasoningSummary into providerOptions.openai. The API runs
-// this on the properties it evaluated for one caller, for the agent a chat runs and for each sub-
-// agent, and the result is a new object, so nothing is written onto the properties it is given.
+// The API runs this on properties it evaluated for one caller, for the agent a chat runs and for
+// each sub-agent, so it returns a new object instead of writing onto the properties it is given.
 function prepareProperties({ properties }) {
   const openai = {};
   if (properties.reasoningEffort) openai.reasoningEffort = properties.reasoningEffort;

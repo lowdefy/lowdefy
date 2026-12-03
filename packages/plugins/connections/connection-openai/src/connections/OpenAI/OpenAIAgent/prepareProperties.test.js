@@ -19,14 +19,14 @@ import { expect, test } from 'vitest';
 import prepareProperties from './prepareProperties.js';
 
 test('OpenAIAgent prepareProperties maps reasoningEffort to providerOptions.openai', () => {
-  const properties = { model: 'o3', ...{ reasoningEffort: 'high' } };
+  const properties = { model: 'o3', reasoningEffort: 'high' };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     openai: { reasoningEffort: 'high' },
   });
 });
 
 test('OpenAIAgent prepareProperties maps reasoningSummary to providerOptions.openai', () => {
-  const properties = { model: 'o3', ...{ reasoningSummary: 'auto' } };
+  const properties = { model: 'o3', reasoningSummary: 'auto' };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     openai: { reasoningSummary: 'auto' },
   });
@@ -35,7 +35,7 @@ test('OpenAIAgent prepareProperties maps reasoningSummary to providerOptions.ope
 test('OpenAIAgent prepareProperties merges with existing providerOptions', () => {
   const properties = {
     model: 'o3',
-    ...{ reasoningEffort: 'high' },
+    reasoningEffort: 'high',
     providerOptions: { openai: { reasoningSummary: 'detailed' }, other: { setting: true } },
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
@@ -52,7 +52,7 @@ test('OpenAIAgent prepareProperties returns the properties as given when no prov
 test('OpenAIAgent prepareProperties leaves the properties it is given unchanged', () => {
   const properties = {
     model: 'o3',
-    ...{ reasoningEffort: 'high' },
+    reasoningEffort: 'high',
     providerOptions: { openai: { reasoningSummary: 'detailed' } },
   };
   const original = structuredClone(properties);

@@ -21,7 +21,7 @@ import prepareProperties from './prepareProperties.js';
 test('ClaudeAgent prepareProperties maps thinking to providerOptions.anthropic', () => {
   const properties = {
     model: 'claude-sonnet-4-5',
-    ...{ thinking: { type: 'enabled', budgetTokens: 10000 } },
+    thinking: { type: 'enabled', budgetTokens: 10000 },
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     anthropic: { thinking: { type: 'enabled', budgetTokens: 10000 } },
@@ -29,7 +29,7 @@ test('ClaudeAgent prepareProperties maps thinking to providerOptions.anthropic',
 });
 
 test('ClaudeAgent prepareProperties maps effort to providerOptions.anthropic', () => {
-  const properties = { model: 'claude-sonnet-4-5', ...{ effort: 'high' } };
+  const properties = { model: 'claude-sonnet-4-5', effort: 'high' };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     anthropic: { effort: 'high' },
   });
@@ -38,7 +38,7 @@ test('ClaudeAgent prepareProperties maps effort to providerOptions.anthropic', (
 test('ClaudeAgent prepareProperties merges with existing providerOptions', () => {
   const properties = {
     model: 'claude-sonnet-4-5',
-    ...{ thinking: { type: 'enabled', budgetTokens: 10000 } },
+    thinking: { type: 'enabled', budgetTokens: 10000 },
     providerOptions: { anthropic: { effort: 'low' }, other: { setting: true } },
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
@@ -55,7 +55,7 @@ test('ClaudeAgent prepareProperties returns the properties as given when no prov
 test('ClaudeAgent prepareProperties leaves the properties it is given unchanged', () => {
   const properties = {
     model: 'claude-sonnet-4-5',
-    ...{ thinking: { type: 'enabled', budgetTokens: 10000 } },
+    thinking: { type: 'enabled', budgetTokens: 10000 },
     providerOptions: { anthropic: { effort: 'low' } },
   };
   const original = structuredClone(properties);

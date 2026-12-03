@@ -14,10 +14,8 @@
   limitations under the License.
 */
 
-// Maps AIGatewayAgent's routing, fallback, tagging and BYOK properties into
-// providerOptions.gateway. The API runs this on the properties it evaluated for one caller, for the
-// agent a chat runs and for each sub-agent, and the result is a new object, so nothing is written
-// onto the properties it is given.
+// The API runs this on properties it evaluated for one caller, for the agent a chat runs and for
+// each sub-agent, so it returns a new object instead of writing onto the properties it is given.
 function prepareProperties({ properties }) {
   const gateway = {};
   if (properties.order) gateway.order = properties.order;

@@ -14,9 +14,8 @@
   limitations under the License.
 */
 
-// Maps ClaudeAgent's thinking and effort into providerOptions.anthropic. The API runs this on the
-// properties it evaluated for one caller, for the agent a chat runs and for each sub-agent, and the
-// result is a new object, so nothing is written onto the properties it is given.
+// The API runs this on properties it evaluated for one caller, for the agent a chat runs and for
+// each sub-agent, so it returns a new object instead of writing onto the properties it is given.
 function prepareProperties({ properties }) {
   const anthropic = {};
   if (properties.thinking) anthropic.thinking = properties.thinking;

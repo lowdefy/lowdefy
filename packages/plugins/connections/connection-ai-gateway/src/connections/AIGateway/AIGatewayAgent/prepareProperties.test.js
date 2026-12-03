@@ -21,7 +21,8 @@ import prepareProperties from './prepareProperties.js';
 test('AIGatewayAgent prepareProperties maps order and only to providerOptions.gateway', () => {
   const properties = {
     model: 'openai/gpt-5',
-    ...{ order: ['vertex', 'anthropic'], only: ['anthropic', 'vertex'] },
+    order: ['vertex', 'anthropic'],
+    only: ['anthropic', 'vertex'],
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     gateway: { order: ['vertex', 'anthropic'], only: ['anthropic', 'vertex'] },
@@ -29,7 +30,7 @@ test('AIGatewayAgent prepareProperties maps order and only to providerOptions.ga
 });
 
 test('AIGatewayAgent prepareProperties maps fallbackModels to providerOptions.gateway.models', () => {
-  const properties = { model: 'openai/gpt-5', ...{ fallbackModels: ['openai/gpt-5-mini'] } };
+  const properties = { model: 'openai/gpt-5', fallbackModels: ['openai/gpt-5-mini'] };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     gateway: { models: ['openai/gpt-5-mini'] },
   });
@@ -38,7 +39,9 @@ test('AIGatewayAgent prepareProperties maps fallbackModels to providerOptions.ga
 test('AIGatewayAgent prepareProperties maps user, tags and zeroDataRetention to providerOptions.gateway', () => {
   const properties = {
     model: 'openai/gpt-5',
-    ...{ user: 'user-123', tags: ['chat'], zeroDataRetention: false },
+    user: 'user-123',
+    tags: ['chat'],
+    zeroDataRetention: false,
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     gateway: { user: 'user-123', tags: ['chat'], zeroDataRetention: false },
@@ -48,7 +51,8 @@ test('AIGatewayAgent prepareProperties maps user, tags and zeroDataRetention to 
 test('AIGatewayAgent prepareProperties maps providerTimeouts and byok to providerOptions.gateway', () => {
   const properties = {
     model: 'openai/gpt-5',
-    ...{ providerTimeouts: { byok: { openai: 5000 } }, byok: { openai: [{ apiKey: 'k' }] } },
+    providerTimeouts: { byok: { openai: 5000 } },
+    byok: { openai: [{ apiKey: 'k' }] },
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     gateway: { providerTimeouts: { byok: { openai: 5000 } }, byok: { openai: [{ apiKey: 'k' }] } },
@@ -58,7 +62,7 @@ test('AIGatewayAgent prepareProperties maps providerTimeouts and byok to provide
 test('AIGatewayAgent prepareProperties merges with existing providerOptions', () => {
   const properties = {
     model: 'openai/gpt-5',
-    ...{ tags: ['demo'] },
+    tags: ['demo'],
     providerOptions: { gateway: { user: 'preexisting-user' }, other: { setting: true } },
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
@@ -75,7 +79,7 @@ test('AIGatewayAgent prepareProperties returns the properties as given when no p
 test('AIGatewayAgent prepareProperties leaves the properties it is given unchanged', () => {
   const properties = {
     model: 'openai/gpt-5',
-    ...{ tags: ['demo'] },
+    tags: ['demo'],
     providerOptions: { gateway: { user: 'preexisting-user' } },
   };
   const original = structuredClone(properties);

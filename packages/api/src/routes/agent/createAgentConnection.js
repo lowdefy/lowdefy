@@ -17,7 +17,6 @@
 import getConnection from '../connections/getConnection.js';
 import getConnectionConfig from '../connections/getConnectionConfig.js';
 
-// Creates the provider instance (e.g. the Anthropic client) for the connection an agent names.
 async function createAgentConnection(context, { agentConfig }) {
   const connectionConfig = await getConnectionConfig(context, {
     connectionId: agentConfig.connectionId,

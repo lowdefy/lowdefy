@@ -19,7 +19,7 @@ import { expect, test } from 'vitest';
 import prepareProperties from './prepareProperties.js';
 
 test('GeminiAgent prepareProperties maps thinkingConfig to providerOptions.google', () => {
-  const properties = { model: 'gemini-2.5-flash', ...{ thinkingConfig: { thinkingBudget: 1024 } } };
+  const properties = { model: 'gemini-2.5-flash', thinkingConfig: { thinkingBudget: 1024 } };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     google: { thinkingConfig: { thinkingBudget: 1024 } },
   });
@@ -28,7 +28,7 @@ test('GeminiAgent prepareProperties maps thinkingConfig to providerOptions.googl
 test('GeminiAgent prepareProperties maps safetySettings to providerOptions.google', () => {
   const properties = {
     model: 'gemini-2.5-flash',
-    ...{ safetySettings: [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' }] },
+    safetySettings: [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' }],
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
     google: { safetySettings: [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' }] },
@@ -38,7 +38,7 @@ test('GeminiAgent prepareProperties maps safetySettings to providerOptions.googl
 test('GeminiAgent prepareProperties merges with existing providerOptions', () => {
   const properties = {
     model: 'gemini-2.5-flash',
-    ...{ thinkingConfig: { thinkingBudget: 1024 } },
+    thinkingConfig: { thinkingBudget: 1024 },
     providerOptions: { google: { cachedContent: 'cache-1' }, other: { setting: true } },
   };
   expect(prepareProperties({ properties }).providerOptions).toEqual({
@@ -55,7 +55,7 @@ test('GeminiAgent prepareProperties returns the properties as given when no prov
 test('GeminiAgent prepareProperties leaves the properties it is given unchanged', () => {
   const properties = {
     model: 'gemini-2.5-flash',
-    ...{ thinkingConfig: { thinkingBudget: 1024 } },
+    thinkingConfig: { thinkingBudget: 1024 },
     providerOptions: { google: { cachedContent: 'cache-1' } },
   };
   const original = structuredClone(properties);
