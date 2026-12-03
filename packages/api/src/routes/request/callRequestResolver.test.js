@@ -844,3 +844,30 @@ test('a reported fault followed by a thrown UserError reaches the person and the
   expect(context.handleError).toHaveBeenCalledTimes(1);
   expect(context.handleError.mock.calls[0][0].cause.message).toBe('Event write failed.');
 });
+
+test('a reported error that the resolver then throws leaves as the error that was logged', async () => {
+  const context = createTestContext();
+  context.handleError = vi.fn(async (error) => {
+    error.handled = true;
+    error.source = 'pages/home.yaml:12';
+  });
+  const fault = new Error('Post-hook failed.');
+  const requestResolver = async ({ reportError }) => {
+    await reportError(fault);
+    throw fault;
+  };
+  let caught;
+  try {
+    await callRequestResolver(context, {
+      connectionProperties: {},
+      endpointDepth: 0,
+      requestConfig,
+      requestProperties: {},
+      requestResolver,
+    });
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBe(context.handleError.mock.calls[0][0]);
+  expect(caught.source).toBe('pages/home.yaml:12');
+});

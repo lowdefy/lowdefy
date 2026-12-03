@@ -107,16 +107,17 @@ _ref:
                 await reportError(error);
                 throw new UserError('Your changes were saved, but the notifications could not be sent.');
               }
-              logger.info({ event: 'step_submitted', stepId: step.id }, 'Step submitted.');
+              logger.info({ event: 'step_submitted', workflowStepId: step.id }, 'Step submitted.');
               return step;
             }
             ```
 
             - `reportError(error)` logs the error with the request's config location and ids, and sends it to error tracking, the same way as a thrown error. It returns a promise that resolves when the error is logged, and it never throws.
             - Reporting the same error twice, or reporting it and then throwing it, logs it once.
+            - An error the request's `signal` caused, because the user left or the request timed out, is not a fault: it is logged at debug level, the same as when it is thrown.
             - A reported `UserError` is logged as a warning and not sent to error tracking.
             - A connection's own error is logged with its message cut to a summary, as a thrown error is, so the data a database or API error can carry stays out of the logs.
-            - Log lines written with `logger` carry the request's id and the step's ids. Production logs should not hold the values a request reads or writes, so log ids and counts rather than documents or payloads.
+            - Log lines written with `logger` carry the request's id and the step's `endpointId`, `stepId` and `connectionId`. Use other names for the plugin's own fields, since a field logged again under one of these names replaces Lowdefy's value in most log stores. Production logs should not hold the values a request reads or writes, so log ids and counts rather than documents or payloads.
 
             #### Journey data sets
 

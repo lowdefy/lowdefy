@@ -21,6 +21,11 @@ import wrapResolverError from './wrapResolverError.js';
 // or reported it with reportError: located at the step's config, named by its ids, and with the
 // connection's own error summarised.
 function toResolverError(error, { fields, requestConfig }) {
+  // Reported with reportError and then thrown: it leaves as the error that was logged, which is
+  // marked handled and carries the config location handleError resolved.
+  if (error?.reportedAs) {
+    return error.reportedAs;
+  }
   // A thrown string or null takes no property, and the TypeError assigning one raises would
   // quote the string.
   if (error instanceof Object && !error.configKey) {
@@ -42,7 +47,7 @@ function toResolverError(error, { fields, requestConfig }) {
     service: requestConfig.connectionId,
     typeName: requestConfig.type,
   });
-  // A resolver that reported its error and then threw it has already had it logged.
+  // Logged already where it was raised, such as in a routine a nested callApi ran.
   if (error?.handled === true) {
     wrapped.handled = true;
   }

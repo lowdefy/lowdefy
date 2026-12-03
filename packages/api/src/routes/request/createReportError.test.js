@@ -98,3 +98,51 @@ test('reportError reports a thrown value that is not an error', async () => {
   expect(handleError).toHaveBeenCalledTimes(1);
   expect(handleError.mock.calls[0][0]).toBeInstanceOf(RequestError);
 });
+
+test('reportError marks the error before handleError finishes, so an unawaited report still dedupes', async () => {
+  let finish;
+  const handleError = vi.fn(
+    (error) =>
+      new Promise((resolve) => {
+        finish = () => {
+          error.handled = true;
+          resolve();
+        };
+      })
+  );
+  const reportError = createReportError({
+    fields,
+    handleError,
+    logger: { warn: vi.fn() },
+    requestConfig,
+  });
+  const error = new Error('Send failed.');
+  const pending = reportError(error);
+  expect(error.handled).toBe(true);
+  await reportError(error);
+  finish();
+  await pending;
+  expect(handleError).toHaveBeenCalledTimes(1);
+});
+
+test('reportError logs an error the request signal caused as a cancellation, not a fault', async () => {
+  const { handleError } = setup();
+  const logger = { debug: vi.fn(), warn: vi.fn() };
+  const controller = new AbortController();
+  controller.abort(new DOMException('The client closed the request.', 'AbortError'));
+  const reportError = createReportError({
+    fields,
+    handleError,
+    logger,
+    requestConfig,
+    signal: controller.signal,
+  });
+  const error = Object.assign(new Error('aborted'), { name: 'AbortError' });
+  await reportError(error);
+  expect(handleError).not.toHaveBeenCalled();
+  expect(logger.debug).toHaveBeenCalledWith(
+    expect.objectContaining({ event: 'debug_request_cancelled' }),
+    'The client closed the request.'
+  );
+  expect(error.handled).toBe(true);
+});

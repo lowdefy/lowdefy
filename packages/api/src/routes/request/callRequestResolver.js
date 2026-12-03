@@ -86,6 +86,7 @@ async function callRequestResolver(
     handleError: context.handleError,
     logger: stepLogger,
     requestConfig,
+    signal,
   });
 
   try {

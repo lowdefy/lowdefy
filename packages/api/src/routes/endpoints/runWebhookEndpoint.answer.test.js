@@ -21,6 +21,9 @@ import runWebhookEndpoint from './runWebhookEndpoint.js';
 import testContext from '../../test/testContext.js';
 
 const logger = {
+  child() {
+    return this;
+  },
   debug: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),

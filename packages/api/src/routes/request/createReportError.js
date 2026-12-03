@@ -16,6 +16,8 @@
 
 import { isExpectedError } from '@lowdefy/errors';
 
+import createCancellationError from '../../context/createCancellationError.js';
+import isCancelledBySignal from '../../context/isCancelledBySignal.js';
 import toResolverError from './toResolverError.js';
 
 // Lets a request resolver report a fault it has handled - logged with its cause and config
@@ -23,26 +25,35 @@ import toResolverError from './toResolverError.js';
 // audience: a fault reaches the team and the person sees "Something went wrong", while a
 // UserError reaches the person and is never reported. A resolver that saved work and then had a
 // follow-up fail needs both, so it reports the fault and throws the message for the person.
-function createReportError({ fields, handleError, logger, requestConfig }) {
+function createReportError({ fields, handleError, logger, requestConfig, signal }) {
   return async function reportError(error) {
     // Reported already, or logged where it was raised.
     if (error?.handled === true) {
       return;
     }
+    // A follow-up the closed request's signal stopped is the caller's doing, as on the throw
+    // path: logged at debug, never as a fault.
+    if (!error?.isLowdefyError && isCancelledBySignal({ error, signal })) {
+      createCancellationError({ cause: error, fields, logger, signal });
+      error.handled = true;
+      return;
+    }
     const reported = toResolverError(error, { fields, requestConfig });
+    if (reported !== error && error instanceof Object) {
+      // Marked before handleError is awaited, so a resolver that does not await reportError and
+      // then throws the same error still finds it reported. A throw of it leaves as the error
+      // logged here (toResolverError), which carries the config location handleError resolved.
+      error.handled = true;
+      Object.defineProperty(error, 'reportedAs', { value: reported, configurable: true });
+    }
     // The same rule every route applies: an expected outcome is not a fault, so it is logged as
     // a warning and kept out of error tracking.
     if (isExpectedError(reported)) {
-      logger.warn({ event: 'warn_request_reported_user_error', err: reported }, reported.message);
       reported.handled = true;
-    } else {
-      await handleError(reported);
+      logger.warn({ event: 'warn_request_reported_user_error', err: reported }, reported.message);
+      return;
     }
-    // The wrapper is what was logged; marking the resolver's own error too lets a second report,
-    // or a throw of the same error, find it handled.
-    if (error instanceof Object) {
-      error.handled = true;
-    }
+    await handleError(reported);
   };
 }
 
