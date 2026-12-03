@@ -27,7 +27,6 @@ function recordServerBuild({ lowdefy, serverBuildId }) {
   if (type.isNone(serverBuildId)) {
     return;
   }
-  lowdefy._internal = lowdefy._internal ?? {};
   lowdefy._internal.serverBuildId = serverBuildId;
 }
 

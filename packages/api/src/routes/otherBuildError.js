@@ -26,7 +26,7 @@ const otherBuildMessage =
 // 409, and the client reloads once onto the current build rather than showing
 // an error.
 function otherBuildError({ appMeta }, { callerBuildId }) {
-  const buildId = appMeta?.buildId;
+  const buildId = appMeta.buildId;
   if (type.isNone(callerBuildId) || type.isNone(buildId) || callerBuildId === buildId) {
     return null;
   }

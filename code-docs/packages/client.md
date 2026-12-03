@@ -36,7 +36,7 @@ import Client from '@lowdefy/client';
 The platform-free half of the client lives in `@lowdefy/client-core` (`packages/client-core`):
 the request layer (`request.js`, `createCallRequest.js`, `createCallAPI.js`,
 `createHandleError.js`), the build and caller stamp checks (`shouldReloadForBuild.js`,
-`recordServerBuild.js`, `isBehindServerBuild.js`,
+`shouldReloadForSignedOutBuild.js`, `recordServerBuild.js`, `isBehindServerBuild.js`,
 `shouldReloadForCaller.js`, `shouldReloadForAuthError.js`, `claimCallerReload.js`,
 `recordCallerStamp.js`), the websocket client, the auth methods, `storage/`, the page lifecycle
 manager, `getActiveLocale.js` and `getContextKey.js`. A native renderer shares it with the web one.
@@ -67,7 +67,8 @@ holding its Better Auth session token. Then:
 - endpoint calls send no `x-lowdefy-build`, so a server build change never refuses them; page
   requests still send it, and the server refuses one only when the current build no longer has
   that request. The shell reads the build each response names and syncs onto a newer one when
-  the user next moves to another screen (`createShellFetch`, the session's `setCurrentPath`).
+  the user next moves to another screen, keeping the pages mounted screens show
+  (`createShellFetch`, the session's `setCurrentPath` and `mountPage`).
 
 On the web, `initLowdefyContext.js` builds the browser host (`host/createWebHost.js`): the
 window's `fetch`, `localStorage` and `sessionStorage`, the page origin for the websocket URL, and

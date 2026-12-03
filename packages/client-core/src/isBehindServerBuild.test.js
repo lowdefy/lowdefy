@@ -34,9 +34,9 @@ test('isBehindServerBuild is false before _internal exists', () => {
 });
 
 test('recordServerBuild keeps the build a response names and ignores a response naming none', () => {
-  const lowdefy = {};
+  const lowdefy = { _internal: {} };
   recordServerBuild({ lowdefy, serverBuildId: null });
-  expect(lowdefy._internal).toBeUndefined();
+  expect(lowdefy._internal).toEqual({});
   recordServerBuild({ lowdefy, serverBuildId: 'build-2' });
   expect(lowdefy._internal.serverBuildId).toBe('build-2');
   recordServerBuild({ lowdefy, serverBuildId: undefined });

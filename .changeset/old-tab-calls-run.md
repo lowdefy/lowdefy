@@ -20,10 +20,12 @@ whenever a release went out during working hours.
   it with a full page load at its next navigation to another page, not in the
   middle of an action.
 - In the mobile shell, a newer build named by a response is synced (the root
-  and changed pages) when the user next moves to another screen, never under
-  the screen they are on.
+  and changed pages) when the user next moves to another screen. A page that a
+  mounted screen shows keeps its version until that screen is closed, so a
+  form under another screen keeps what was entered.
 - A call to a request or endpoint the new build no longer has is still refused
-  (409), and the tab reloads once onto the new build.
+  (409, or 401 when signed out on an app with auth), and the tab reloads once
+  onto the new build.
 - Payload checks belong to the request or endpoint. An endpoint should validate
   the payload fields it relies on, with a `payloadSchema` or a `ValidateSchema`
   step, as it already must for webhooks and other callers that send no build.

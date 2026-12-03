@@ -178,6 +178,22 @@ test('a request from an earlier build runs, and the shell syncs at the next scre
   expect(session.getState().pages.today.pageConfig.v).toBe(2);
 });
 
+test('a removed request of a page kept at its older version is refused for its build, not retried', async () => {
+  const { server, session, shellFetch } = await setup();
+  session.setCurrentPath('/today', 'route-today');
+  session.mountPage('today');
+  deploy({ server, todayHash: 'h-today-2', removed: ['today/get_jobs'] });
+  server.state.pages.today = { pageConfig: { pageId: 'today', v: 2 }, etag: '"p-today-2"' };
+  session.noteServerBuild('build-2');
+  await session.setCurrentPath('/jobs', 'route-jobs');
+  expect(session.getState().buildId).toBe('build-2');
+  server.fetch.mockClear();
+  const res = await shellFetch(`${apiBase}/api/request/today/get_jobs`, requestInit);
+  expect(res.status).toBe(409);
+  expect(header(server.fetch.mock.calls[0][1], 'x-lowdefy-build')).toBe('build-1');
+  expect(callsTo(server, '/api/request/today/get_jobs')).toHaveLength(1);
+});
+
 test('a call without a build stamp (an endpoint call) is never retried', async () => {
   const { server, shellFetch } = await setup();
   deploy({ server, todayHash: 'h-today-1' });

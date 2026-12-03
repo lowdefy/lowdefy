@@ -280,6 +280,53 @@ describe('build check', () => {
     expect(host.onBuildChanged).not.toHaveBeenCalled();
   });
 
+  describe('a 401 with no user rendered', () => {
+    const body = { name: 'AuthenticationError', message: 'Authentication required.' };
+    const call = ({ buildId = 'build-1' } = {}) =>
+      request({
+        lowdefy: createLowdefy(null),
+        buildId,
+        url: '/api/test',
+        method: 'POST',
+        body: {},
+      });
+
+    test('from another build reloads once and never settles, then throws', async () => {
+      const response = { ok: false, status: 401, body, headers: { 'x-lowdefy-build': 'build-2' } };
+      mockFetchResponse(response);
+      const settled = vi.fn();
+      call().then(settled, settled);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(host.onBuildChanged.mock.calls).toEqual([[{ serverBuildId: 'build-2' }]]);
+      expect(settled).not.toHaveBeenCalled();
+      mockFetchResponse(response);
+      await expect(call()).rejects.toBeInstanceOf(AuthenticationError);
+      expect(host.onBuildChanged).toHaveBeenCalledTimes(1);
+    });
+
+    test('from the same build is thrown', async () => {
+      mockFetchResponse({
+        ok: false,
+        status: 401,
+        body,
+        headers: { 'x-lowdefy-build': 'build-1' },
+      });
+      await expect(call()).rejects.toBeInstanceOf(AuthenticationError);
+      expect(host.onBuildChanged).not.toHaveBeenCalled();
+    });
+
+    test('to a call that named no build is thrown', async () => {
+      mockFetchResponse({
+        ok: false,
+        status: 401,
+        body,
+        headers: { 'x-lowdefy-build': 'build-2' },
+      });
+      await expect(call({ buildId: null })).rejects.toBeInstanceOf(AuthenticationError);
+      expect(host.onBuildChanged).not.toHaveBeenCalled();
+    });
+  });
+
   test('request does not reload for an error response other than a build refusal', async () => {
     mockFetchResponse({ ok: false, status: 403, body: { ...refusal, name: 'AuthorizationError' } });
     await expect(

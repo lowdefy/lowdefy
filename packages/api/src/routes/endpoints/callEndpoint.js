@@ -41,7 +41,7 @@ async function callEndpoint(
   logger.debug({ event: 'debug_endpoint', blockId, endpointId, pageId });
   // The build a page call names: a call from another build to an id this build
   // does not answer is refused as from another build (missingConfigError).
-  const callerBuildId = context.headers?.['x-lowdefy-build'];
+  const callerBuildId = context.headers['x-lowdefy-build'];
   const endpointConfig = await getEndpointConfig(context, { callerBuildId, endpointId });
 
   // Block HTTP access to InternalApi endpoints - same error as a missing

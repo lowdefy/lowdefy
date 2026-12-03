@@ -35,9 +35,10 @@ const QUEUED_MESSAGE = 'Queued until the phone is back online.';
  *   RetryRequestQueue. A 2xx removes the item. A network failure stops the replay and keeps it
  *   pending. A 401 stops too: the session ended, and sign-out clears the queue. Any other answer
  *   (a validation error, a 409 conflict, a 403) marks it failed with the server's message, kept
- *   until RetryRequestQueue or DiscardQueuedRequest; the replay moves on. A request refused for
- *   another build goes through the shell's fetch, which syncs and retries it when its page did not
- *   change (createShellFetch).
+ *   until RetryRequestQueue or DiscardQueuedRequest; the replay moves on.
+ * - A request queued under an older build runs, even when its page has changed since: the request
+ *   must accept, or validate, the payloads of earlier builds. Only one the current build no longer
+ *   has is refused for its build (409), which goes through the shell's fetch (createShellFetch).
  * - Every change fires the app's onRequestQueue event with { pending, failed, sent, items }.
  *
  * @param {Object} params
@@ -91,7 +92,7 @@ function createRequestQueue({
     }
     let res;
     try {
-      // keepBuild: the item's build is checked, not replaced by the build the shell holds now.
+      // keepBuild: the item names the build it was queued under, not the one the shell holds now.
       res = await fetch(item.url, {
         method: 'POST',
         headers,

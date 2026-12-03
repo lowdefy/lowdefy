@@ -367,6 +367,33 @@ describe('a newer build named by a response', () => {
     expect(callsTo(server, '/api/mobile/root')).toHaveLength(1);
   });
 
+  test('keeps the page of a mounted screen until its last screen is unmounted', async () => {
+    const { server, session } = await startBehind();
+    server.state.buildId = 'build-2';
+    server.state.root = createRoot({
+      buildId: 'build-2',
+      pageIndex: [
+        { path: 'today', pageId: 'today', hash: 'h-today-2', typesKey: 'carried' },
+        { path: 'jobs', pageId: 'jobs', hash: 'h-jobs-2', typesKey: 'carried' },
+      ],
+    });
+    server.state.pages.today = { pageConfig: { pageId: 'today', v: 2 }, etag: '"p-today-2"' };
+    server.state.pages.jobs = { pageConfig: { pageId: 'jobs', v: 2 }, etag: '"p-jobs-2"' };
+    const held = session.getState().pages.today;
+    const unmountFirst = session.mountPage('today');
+    const unmountLast = session.mountPage('today');
+    await session.setCurrentPath('/jobs', 'route-jobs');
+    expect(session.getState().buildId).toBe('build-2');
+    expect(session.getState().pages.today).toBe(held);
+    expect(session.getState().pages.jobs.pageConfig.v).toBe(2);
+    expect(session.getRequestPage(`${apiBase}/api/request/today/save`).keptBuildId).toBe('build-1');
+    expect(session.getRequestPage(`${apiBase}/api/request/jobs/save`).keptBuildId).toBeNull();
+    expect(unmountFirst()).toBeNull();
+    expect(session.getState().pages.today).toBe(held);
+    await unmountLast();
+    expect(session.getState().pages.today.pageConfig.v).toBe(2);
+  });
+
   test('a response naming no build keeps the newer one', async () => {
     const { server, session } = await startBehind();
     session.noteServerBuild(null);

@@ -44,7 +44,7 @@ async function callRequest(context, { blockId, pageId, payload, requestId }) {
   logger.debug({ event: 'debug_request', blockId, pageId, payload, requestId });
   const requestConfig = await getRequestConfig(context, {
     // The build a page call names (missingConfigError).
-    callerBuildId: context.headers?.['x-lowdefy-build'],
+    callerBuildId: context.headers['x-lowdefy-build'],
     pageId,
     requestId,
   });
