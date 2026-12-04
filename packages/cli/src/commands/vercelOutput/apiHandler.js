@@ -63,6 +63,13 @@ process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 // sets logger.sentry.serverTracing: tracing's start-up cost would land on every cold start.
 const { default: initServer } = await import('../src/initServer.js');
 const { createApp, sentry } = await initServer({ serverless: true });
+// Work that must finish after the response (a sign-in email send) is handed to Vercel's waitUntil,
+// which keeps the function alive for it. It is read in the request's own async context, so this is
+// called while a request is being handled. Outside one (nothing to read) the work just runs on.
+function runInBackground(promise) {
+  const vercelContext = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+  vercelContext?.waitUntil?.(promise);
+}
 // The last-chance catch below writes to stderr past pino and its line scrub, so it writes the
 // error the way the server's error sink falls back: the log projection (no library fields such
 // as an axios error's config.auth), scrubbed of every secret the server holds.
@@ -78,6 +85,7 @@ const app = createApp({
   serveStaticAssets: false,
   clientAddressHeader: 'x-real-ip',
   closeWebSocketsBeforeMaxDuration: true,
+  runInBackground,
 });
 
 export const config = { runtime: 'nodejs' };
