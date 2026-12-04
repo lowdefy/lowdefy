@@ -384,6 +384,29 @@ test('a literal $search step pipeline on a walled connection without tenant auth
   );
 });
 
+test('a step pipeline starting with a $text match on a walled connection builds without tenant authored', () => {
+  const context = testContext({ logger });
+  context.tenantConnectionIds.add('walled');
+  const components = {
+    api: [
+      {
+        id: 'test_step_text_match',
+        type: 'Api',
+        routine: [
+          {
+            id: 'step_id',
+            type: 'MongoDBAggregation',
+            connectionId: 'walled',
+            properties: { pipeline: [{ $match: { $text: { $search: 'q' } } }] },
+          },
+        ],
+      },
+    ],
+  };
+  const res = buildApi({ components, context });
+  expect(res.api[0].routine[0].tenant).toBeUndefined();
+});
+
 test('a literal $merge from a shared connection into a walled collection in a nested routine throws at build', () => {
   const context = testContext({ logger });
   const tenantTarget = { database: ['databaseUri'], collection: 'collection' };
