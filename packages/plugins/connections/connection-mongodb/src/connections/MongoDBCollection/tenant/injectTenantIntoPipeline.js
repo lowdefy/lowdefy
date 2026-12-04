@@ -22,17 +22,18 @@ import getCollectionWriteStage from './getCollectionWriteStage.js';
 import { auditSearchCompound, auditMqlEquality } from './auditAuthoredClause.js';
 
 // Recursive tenant injection over the whole pipeline tree - not a pass over
-// the top-level stage array. The wall has exactly ONE pipeline move:
-// prepending { $match: { <field>: <value> } } at a pipeline entry - the root
-// pipeline and every $lookup/$unionWith sub-pipeline entry, recursing through
-// $facet branches to any depth. It never rewrites the inside of a stage:
-// injected behavior must be obvious from that one documented rule.
+// the top-level stage array. The wall has one pipeline move, with one
+// documented exception: prepending { $match: { <field>: <value> } } at a
+// pipeline entry - the root pipeline and every $lookup/$unionWith
+// sub-pipeline entry, recursing through $facet branches to any depth. Apart
+// from the exception below it never rewrites the inside of a stage: injected
+// behavior must be obvious from the documented rule.
 //
-// The one documented exception is an entry $match that holds $text. MongoDB
-// runs a $text match only as a pipeline's first stage, so nothing can be
-// prepended before it. The wall instead ANDs the tenant equality into that
-// stage - { $match: { $and: [<authored match>, { <field>: <value> }] } } -
-// and prepends nothing. That is the filter the prepend would have given (two
+// The exception is an entry $match that holds $text. MongoDB runs a $text
+// match only as a pipeline's first stage, so nothing can be prepended before
+// it. The wall instead ANDs the tenant equality into that stage -
+// { $match: { $and: [<authored match>, { <field>: <value> }] } } - and
+// prepends nothing. That is the filter the prepend would have given (two
 // $match stages in a row are the $and of their filters) and the shape
 // applyTenantToFilter gives a find, so the author still never writes the
 // tenant and the request needs no `tenant: authored`.

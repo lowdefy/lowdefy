@@ -179,6 +179,99 @@ test('an authored $graphLookup after a leading $text match is audited and the ma
   ).toEqual([{ $match: { $and: [textMatch, { organization_id: 'org_a' }] } }, graphLookup]);
 });
 
+test('a leading $text match does not lift the refusals on later stages', () => {
+  expect(() =>
+    injectTenantIntoPipeline({ pipeline: [{ $match: textMatch }, { $out: 'copy' }], tenant })
+  ).toThrow('can not contain "$out" or "$merge"');
+  expect(() =>
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: textMatch }, { $merge: { into: 'copy' } }],
+      tenant,
+    })
+  ).toThrow('can not contain "$out" or "$merge"');
+  expect(() =>
+    injectTenantIntoPipeline({ pipeline: [{ $match: textMatch }, { $collStats: {} }], tenant })
+  ).toThrow('can not contain "$collStats" or "$indexStats"');
+  expect(() =>
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: textMatch }, { $graphLookup: { from: 'other' } }],
+      tenant,
+    })
+  ).toThrow('can not contain "$graphLookup" unless the request declares "tenant: authored"');
+});
+
+test('a first stage holding both a $text match and an authored entry stage is refused', () => {
+  expect(() =>
+    injectTenantIntoPipeline({
+      pipeline: [
+        {
+          $match: textMatch,
+          $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: 'd' },
+        },
+      ],
+      tenant,
+    })
+  ).toThrow('can not contain "$geoNear" unless the request declares "tenant: authored"');
+});
+
+test('nested entries starting with a $text match are merged inside $facet and inside a $lookup', () => {
+  const merged = { $match: { $and: [textMatch, { organization_id: 'org_a' }] } };
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [
+        {
+          $facet: {
+            found: [
+              {
+                $lookup: {
+                  from: 'other',
+                  as: 'j',
+                  pipeline: [
+                    { $match: textMatch },
+                    { $lookup: { from: 'third', as: 'k', pipeline: [{ $match: textMatch }] } },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+      tenant,
+    })
+  ).toEqual([
+    tenantMatch,
+    {
+      $facet: {
+        found: [
+          {
+            $lookup: {
+              from: 'other',
+              as: 'j',
+              pipeline: [merged, { $lookup: { from: 'third', as: 'k', pipeline: [merged] } }],
+            },
+          },
+        ],
+      },
+    },
+  ]);
+});
+
+test('a leading $match that only looks like a text search is walled either way', () => {
+  // A $text key that is a value, not an operator: merged, which filters as the prepend does.
+  const lookAlike = { tags: { $in: [{ $text: 1 }] } };
+  expect(injectTenantIntoPipeline({ pipeline: [{ $match: lookAlike }], tenant })).toEqual([
+    { $match: { $and: [lookAlike, { organization_id: 'org_a' }] } },
+  ]);
+  // A malformed $match body: merged, for the driver to reject.
+  expect(injectTenantIntoPipeline({ pipeline: [{ $match: [textMatch] }], tenant })).toEqual([
+    { $match: { $and: [[textMatch], { organization_id: 'org_a' }] } },
+  ]);
+  expect(injectTenantIntoPipeline({ pipeline: [{ $match: null }], tenant })).toEqual([
+    tenantMatch,
+    { $match: null },
+  ]);
+});
+
 test('throws when the tenant field is authored in a $match', () => {
   expect(() =>
     injectTenantIntoPipeline({ pipeline: [{ $match: { organization_id: 'org_b' } }], tenant })

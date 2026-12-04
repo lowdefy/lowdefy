@@ -43,7 +43,8 @@ async function MongodbAggregation({ request, connection, signal, tenant, tenantG
   checkOutAndMerge({ pipeline, connection });
   if (tenant) {
     // Recursive $match prepend over the whole pipeline tree - $lookup,
-    // $unionWith, and $facet branches. First-stage-only entry stages and
+    // $unionWith, and $facet branches. An entry $match holding $text gets
+    // the tenant equality merged in instead. First-stage-only entry stages and
     // $graphLookup are refused unless the verdict carries authored: true
     // (tenant: authored on the request), in which case the developer-authored
     // tenant clause is audited against the verdict instead. Also rejects

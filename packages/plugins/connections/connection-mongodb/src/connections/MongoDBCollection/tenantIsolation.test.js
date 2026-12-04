@@ -191,7 +191,7 @@ test('aggregation with $out throws on a tenant connection even when write is all
   );
 });
 
-async function populateTextCollection(collection) {
+async function populateTextCollection(collection, index = { organization_id: 1, body: 'text' }) {
   await populateTestMongoDb({
     collection,
     documents: [
@@ -201,9 +201,10 @@ async function populateTextCollection(collection) {
     ],
   });
   const { collection: testCollection, client } = await getTestCollection({ collection });
-  // Tenant-prefixed text index: MongoDB serves it only when the query carries
-  // an equality on organization_id, which the wall's merged clause supplies.
-  await testCollection.createIndex({ organization_id: 1, body: 'text' });
+  // The default is a tenant-prefixed text index: MongoDB serves it only when
+  // the query carries an equality on organization_id, which the wall's merged
+  // clause supplies.
+  await testCollection.createIndex(index);
   await client.close();
 }
 
@@ -243,6 +244,40 @@ test('a $text match can not be widened across the wall by its own $or', async ()
     tenant,
   });
   expect(res).toEqual([{ _id: 'a2', organization_id: 'org_a' }]);
+});
+
+test('a $text aggregation on a text index without the tenant field only returns tenant docs', async () => {
+  // On a plain text index MongoDB would serve the search for every
+  // organization: the merged tenant clause is the only separation.
+  const collection = 'tenantIsolationTextPlainIndex';
+  await populateTextCollection(collection, { body: 'text' });
+  const connection = makeConnection(collection, { read: true });
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [{ $match: { $text: { $search: 'apple pear' } } }, { $sort: { _id: 1 } }],
+    },
+    connection,
+    tenant,
+  });
+  expect(res).toEqual([
+    { _id: 'a1', organization_id: 'org_a', body: 'red apple' },
+    { _id: 'a2', organization_id: 'org_a', body: 'green pear' },
+  ]);
+});
+
+test('table query: a base pipeline starting with a $text match only returns tenant rows', async () => {
+  const collection = 'tenantIsolationTableQueryText';
+  await populateTextCollection(collection, { body: 'text' });
+  const res = await MongoDBTableQuery({
+    request: {
+      fields: { body: { type: 'text' } },
+      pipeline: [{ $match: { $text: { $search: 'apple' } } }],
+    },
+    connection: makeConnection(collection, { read: true }),
+    tenant,
+  });
+  expect(res.total).toBe(1);
+  expect(res.rows.map((row) => row._id)).toEqual(['a1']);
 });
 
 test('aggregation with an authored organization_id in a $text match throws', async () => {

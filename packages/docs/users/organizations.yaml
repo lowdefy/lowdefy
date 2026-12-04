@@ -241,7 +241,7 @@ _ref:
                             path: title
             ```
 
-            **A text index search needs no declaration.** An aggregation that searches a text index starts with a `$match` holding `$text`, and MongoDB runs that stage only as the first of its pipeline. The wall adds the organization clause to that `$match` — `$and` of your match and the `organization_id` equality — and puts nothing before it. This holds for the request's pipeline and for a `$lookup` or `$unionWith` pipeline that starts with a `$text` match. Write the pipeline as you would without the wall, and do not name `organization_id` in it.
+            **A text index search needs no declaration.** An aggregation that searches a text index starts with a `$match` holding `$text`, and MongoDB runs that stage only as the first of its pipeline. The wall adds the organization clause to that `$match` — `$and` of your match and the `organization_id` equality — and puts nothing before it. This holds for the request's pipeline and for a `$lookup` or `$unionWith` pipeline that starts with a `$text` match. Write the pipeline as you would without the wall, and do not name `organization_id` in it. `tenant: authored` on such a request is refused at runtime when nothing else in the pipeline needs an authored clause.
 
             ```yaml
             # A text index search on a scoped connection: no tenant declaration.
@@ -260,7 +260,7 @@ _ref:
                 - $limit: 20
             ```
 
-            Put `organization_id` first in the text index, `{ organization_id: 1, title: 'text' }`, so a search reads only the caller's organization's index entries. MongoDB then needs the organization equality in every text query on that index, which the wall supplies.
+            Put `organization_id` first in the text index, `{ organization_id: 1, title: 'text' }`, so a search reads only the caller's organization's index entries. MongoDB then needs the organization equality in every text query on that index, which the wall supplies. A text search that carries no organization equality, from a `tenant: none` request or a `tenant: shared` connection, fails on that index, and a collection has only one text index.
 
             ### `tenant: none` only reads
 
