@@ -26,8 +26,9 @@ import providers from '../../../build/plugins/auth/providers.js';
 
 // Returns the BetterAuth instance (memoized in @lowdefy/api), or null when
 // auth is not configured - it handles /api/auth/* and resolves the session
-// for every request.
-function getAuth({ logger }) {
+// for every request. runInBackground is read only by the call that constructs
+// it (createApp's startup call); later calls get the memoized instance.
+function getAuth({ logger, runInBackground }) {
   if (authJson.configured !== true) {
     return null;
   }
@@ -38,6 +39,7 @@ function getAuth({ logger }) {
     createSystemContext,
     logger,
     plugins: { adapters, providers },
+    runInBackground,
     secrets: getSecretsFromEnv(),
   });
 }

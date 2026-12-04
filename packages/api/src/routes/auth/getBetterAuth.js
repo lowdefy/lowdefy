@@ -40,6 +40,7 @@ function getBetterAuth({
   dev,
   logger,
   plugins,
+  runInBackground,
   secrets,
 }) {
   if (instance) return instance;
@@ -53,6 +54,7 @@ function getBetterAuth({
       getAuth: () => instance,
       logger,
       plugins,
+      runInBackground,
       secrets,
     })
   );

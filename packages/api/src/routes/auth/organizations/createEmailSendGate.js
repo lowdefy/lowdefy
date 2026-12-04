@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import { createHash } from 'node:crypto';
+
 import { LowdefyInternalError } from '@lowdefy/errors';
 import { type } from '@lowdefy/helpers';
 
@@ -74,6 +76,20 @@ function createEmailSendGate({ getAuth, logger, organizations, successBody }) {
       internalAdapter,
     });
     if (!admitted) {
+      // The response is the same whether or not anything is sent, so this line is
+      // the only trace of a refused address: without it a mistyped or
+      // wrong-domain address looks like an email that was lost. The address is
+      // logged as a hash that support can recompute from what the person typed,
+      // plus its domain, never in the clear.
+      const normalised = email.toLowerCase();
+      logger.info(
+        {
+          event: 'auth_email_send_refused',
+          emailHash: createHash('sha256').update(normalised).digest('hex').slice(0, 16),
+          emailDomain: normalised.split('@').pop().slice(0, 100),
+        },
+        'Sign-in email not sent: the address is not a member or invited.'
+      );
       return successBody;
     }
     if (!type.isNone(user) && isUserBanned({ user })) {
