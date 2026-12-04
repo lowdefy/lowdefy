@@ -241,6 +241,27 @@ _ref:
                             path: title
             ```
 
+            **A text index search needs no declaration.** An aggregation that searches a text index starts with a `$match` holding `$text`, and MongoDB runs that stage only as the first of its pipeline. The wall adds the organization clause to that `$match` — `$and` of your match and the `organization_id` equality — and puts nothing before it. This holds for the request's pipeline and for a `$lookup` or `$unionWith` pipeline that starts with a `$text` match. Write the pipeline as you would without the wall, and do not name `organization_id` in it.
+
+            ```yaml
+            # A text index search on a scoped connection: no tenant declaration.
+            id: search_notes
+            type: MongoDBAggregation
+            connectionId: app_data
+            properties:
+              pipeline:
+                - $match:
+                    $text:
+                      $search:
+                        _payload: q
+                - $sort:
+                    score:
+                      $meta: textScore
+                - $limit: 20
+            ```
+
+            Put `organization_id` first in the text index, `{ organization_id: 1, title: 'text' }`, so a search reads only the caller's organization's index entries. MongoDB then needs the organization equality in every text query on that index, which the wall supplies.
+
             ### `tenant: none` only reads
 
             `tenant: none` lifts the filter, so a request can read rows of every organization: enumerate the organizations to fan out over, or count across tenants. It never writes. A request or step with `tenant: none` whose type writes (`MongoDBInsertOne`, `MongoDBUpdateMany`, `MongoDBBulkWrite`, the table and enrichment writes, and the rest) fails the build on a scoped connection, and the same write is refused at runtime. An aggregation under `tenant: none` may not contain `$out` or `$merge`, since they write its output into a collection.
