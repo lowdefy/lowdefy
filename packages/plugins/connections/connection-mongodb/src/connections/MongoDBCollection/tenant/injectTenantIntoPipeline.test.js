@@ -44,6 +44,141 @@ test('does not mutate the authored pipeline', () => {
   ]);
 });
 
+const textMatch = { $text: { $search: 'apple' } };
+
+test('a leading $text match gets the tenant equality merged in and nothing prepended', () => {
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: textMatch }, { $sort: { score: { $meta: 'textScore' } } }],
+      tenant,
+    })
+  ).toEqual([
+    { $match: { $and: [textMatch, { organization_id: 'org_a' }] } },
+    { $sort: { score: { $meta: 'textScore' } } },
+  ]);
+});
+
+test('a leading $text match keeps its other clauses inside the authored half of the $and', () => {
+  const authored = { $and: [textMatch, { $or: [{ status: 'open' }, { status: 'draft' }] }] };
+  expect(injectTenantIntoPipeline({ pipeline: [{ $match: authored }], tenant })).toEqual([
+    { $match: { $and: [authored, { organization_id: 'org_a' }] } },
+  ]);
+});
+
+test('a $lookup sub-pipeline starting with a $text match gets the merge at its entry', () => {
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [
+        { $lookup: { from: 'other', as: 'j', pipeline: [{ $match: textMatch }, { $limit: 5 }] } },
+      ],
+      tenant,
+    })
+  ).toEqual([
+    tenantMatch,
+    {
+      $lookup: {
+        from: 'other',
+        as: 'j',
+        pipeline: [{ $match: { $and: [textMatch, { organization_id: 'org_a' }] } }, { $limit: 5 }],
+      },
+    },
+  ]);
+});
+
+test('a $unionWith sub-pipeline starting with a $text match gets the merge at its entry', () => {
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [{ $unionWith: { coll: 'other', pipeline: [{ $match: textMatch }] } }],
+      tenant,
+    })
+  ).toEqual([
+    tenantMatch,
+    {
+      $unionWith: {
+        coll: 'other',
+        pipeline: [{ $match: { $and: [textMatch, { organization_id: 'org_a' }] } }],
+      },
+    },
+  ]);
+});
+
+test('the $text merge uses the custom tenant field name', () => {
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: textMatch }],
+      tenant: { field: 'workspace', value: 'w1' },
+    })
+  ).toEqual([{ $match: { $and: [textMatch, { workspace: 'w1' }] } }]);
+});
+
+test('the $text merge does not mutate the authored pipeline', () => {
+  const pipeline = [{ $match: { $text: { $search: 'apple' }, status: 'open' } }];
+  injectTenantIntoPipeline({ pipeline, tenant });
+  expect(pipeline).toEqual([{ $match: { $text: { $search: 'apple' }, status: 'open' } }]);
+});
+
+test('throws when the tenant field is authored in a leading $text match', () => {
+  expect(() =>
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: { ...textMatch, organization_id: 'org_b' } }],
+      tenant,
+    })
+  ).toThrow('Tenant field "organization_id" can not be set in a $match stage');
+  expect(() =>
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: { $and: [textMatch, { organization_id: 'org_b' }] } }],
+      tenant,
+    })
+  ).toThrow('Tenant field "organization_id" can not be set in a $match stage');
+});
+
+test('a $text match that is not the first authored stage still gets the prepend', () => {
+  // MongoDB refuses this pipeline with or without the wall: the wall only
+  // merges into a $match that is already first.
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [{ $sort: { _id: 1 } }, { $match: textMatch }],
+      tenant,
+    })
+  ).toEqual([tenantMatch, { $sort: { _id: 1 } }, { $match: textMatch }]);
+});
+
+test('a leading $match without $text still gets the prepend', () => {
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: { text: 'apple' } }],
+      tenant,
+    })
+  ).toEqual([tenantMatch, { $match: { text: 'apple' } }]);
+});
+
+test('authored with only a leading $text match is refused: the wall scopes it mechanically', () => {
+  expect(() =>
+    injectTenantIntoPipeline({ pipeline: [{ $match: textMatch }], tenant: authoredTenant })
+  ).toThrow(
+    'Request declares "tenant: authored" but its pipeline contains no stage that requires an authored tenant clause'
+  );
+});
+
+test('an authored $graphLookup after a leading $text match is audited and the match is merged', () => {
+  const graphLookup = {
+    $graphLookup: {
+      from: 'other',
+      startWith: '$parent',
+      connectFromField: 'parent',
+      connectToField: '_id',
+      as: 'chain',
+      restrictSearchWithMatch: { organization_id: 'org_a' },
+    },
+  };
+  expect(
+    injectTenantIntoPipeline({
+      pipeline: [{ $match: textMatch }, graphLookup],
+      tenant: authoredTenant,
+    })
+  ).toEqual([{ $match: { $and: [textMatch, { organization_id: 'org_a' }] } }, graphLookup]);
+});
+
 test('throws when the tenant field is authored in a $match', () => {
   expect(() =>
     injectTenantIntoPipeline({ pipeline: [{ $match: { organization_id: 'org_b' } }], tenant })
