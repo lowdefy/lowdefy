@@ -118,7 +118,7 @@
     "@typescript-eslint/parser": "8.59.1",
     "@vscode/test-electron": "2.2.0",
     "esbuild": "0.28.1",
-    "glob": "10.5.0",
+    "glob": "14.0.6",
     "js-yaml": "4.3.2",
     "mocha": "10.1.0",
     "nodemon": "3.1.0",
