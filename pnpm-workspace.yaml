@@ -61,7 +61,7 @@ overrides:
   mermaid@>=11 <11.16.1: ^11.16.1
   minimatch@>=3 <3.1.3: ^3.1.3
   minimatch@>=5 <5.1.8: ^5.1.8
-  minimatch@>=9 <9.0.7: ^9.0.7
+  minimatch@>=9 <9.0.7: ^11.0.0
   nodemailer@>=10 <10.1.4: ^10.1.7
   nanoid@>=3 <3.3.18: ^3.3.18
   node-forge@>=1 <1.4.3: ^1.4.3
