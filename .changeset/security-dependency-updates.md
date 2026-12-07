@@ -19,4 +19,4 @@ Updates dependencies to releases that carry security improvements:
 - `glob` 14.0.5 to 14.0.6 in `@lowdefy/ai-utils`.
 - `next` 15.5.28 to 15.5.29 for the website.
 - `dompurify` 3.4.17 to 3.5.0 in `@lowdefy/block-utils`, `@lowdefy/blocks-basic` and `@lowdefy/blocks-markdown`, and for the website.
-- Transitive `cross-spawn`, `fast-xml-parser`, `minimatch` 11 and `terser` are lifted to their patched releases through workspace overrides.
+- Transitive `cross-spawn`, `fast-xml-parser`, `minimatch` 11, `tar` 7 and `terser` are lifted to their patched releases through workspace overrides.
