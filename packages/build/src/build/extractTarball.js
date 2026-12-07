@@ -15,24 +15,20 @@
 */
 
 import fs from 'node:fs';
-import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
 
-import { Unpack } from 'tar';
+import { extract } from 'tar';
 
 async function extractTarball({ body, destDir }) {
   fs.mkdirSync(destDir, { recursive: true });
 
   // GitHub tarballs have a top-level directory like {owner}-{repo}-{sha}/
-  // We strip it so contents extract directly into destDir
-  await pipeline(
-    body,
-    createGunzip(),
-    new Unpack({
-      cwd: destDir,
-      strip: 1,
-    })
-  );
+  // We strip it so contents extract directly into destDir. tar reads the gzip
+  // format from the data itself.
+  await extract({
+    input: body,
+    cwd: destDir,
+    strip: 1,
+  });
 }
 
 export default extractTarball;
