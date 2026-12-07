@@ -16,18 +16,21 @@
 
 import hashInstallSettings from './hashInstallSettings.js';
 import readInstallFiles from './readInstallFiles.js';
+import readLockfileHash from './readLockfileHash.js';
 import writeFileAtomic from './writeFileAtomic.js';
 
-// Records what an install put in place: the dependency lists it installed and
-// a hash of its settings. pnpm can rewrite pnpm-workspace.yaml while it
-// installs (minimumReleaseAgeExclude), and the next run keeps that, so the
-// workspace files are read after the install, as the next run will see them.
+// Records what an install put in place: the dependency lists it installed, a
+// hash of its settings and a hash of the lockfile it wrote. pnpm can rewrite
+// pnpm-workspace.yaml while it installs (minimumReleaseAgeExclude), and the
+// next run keeps that, so the workspace files are read after the install, as
+// the next run will see them.
 async function writeInstallState({ directory, packageJson, statePath }) {
   const { workspaceYamlContent, npmrcContent } = await readInstallFiles({ directory });
   const installState = {
     dependencies: packageJson.dependencies ?? {},
     devDependencies: packageJson.devDependencies ?? {},
     settingsHash: hashInstallSettings({ packageJson, workspaceYamlContent, npmrcContent }),
+    lockfileHash: await readLockfileHash({ directory }),
   };
   await writeFileAtomic(statePath, JSON.stringify(installState, null, 2).concat('\n'));
 }

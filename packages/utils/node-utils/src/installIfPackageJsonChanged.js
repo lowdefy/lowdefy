@@ -22,6 +22,7 @@ import hashInstallSettings from './hashInstallSettings.js';
 import isInstallSatisfied from './isInstallSatisfied.js';
 import readFile from './readFile.js';
 import readInstallFiles from './readInstallFiles.js';
+import readLockfileHash from './readLockfileHash.js';
 import writeFile from './writeFile.js';
 import writeInstallState from './writeInstallState.js';
 
@@ -66,9 +67,22 @@ async function installIfPackageJsonChanged({ directory, install, skipIfInstalled
   // clears them, forcing the next run to install.
   const hashPath = path.join(directory, 'node_modules', '.lowdefy-install-hash');
   const statePath = path.join(directory, 'node_modules', '.lowdefy-install-state.json');
-  if (skipIfInstalled) {
-    const installState = await readInstallState(statePath);
-    if (installState !== null) {
+  const hash = crypto
+    .createHash('sha1')
+    .update(packageJsonContent)
+    .update(workspaceYamlContent ?? '')
+    .update(npmrcContent ?? '')
+    .digest('base64');
+  const installState = await readInstallState(statePath);
+  // node_modules is what the last install left only while the lockfile it
+  // wrote is still in place. pnpm installs on its own before `pnpm run` when
+  // the lockfile is out of date, and a CI or Vercel build restores
+  // node_modules from its cache into a fresh checkout with no lockfile; both
+  // leave a lockfile the state does not record, so the install runs.
+  const lockfileUnchanged =
+    installState !== null && installState.lockfileHash === (await readLockfileHash({ directory }));
+  if (lockfileUnchanged) {
+    if (skipIfInstalled) {
       const packageJson = JSON.parse(packageJsonContent);
       const satisfied = isInstallSatisfied({
         installState,
@@ -79,16 +93,10 @@ async function installIfPackageJsonChanged({ directory, install, skipIfInstalled
         return false;
       }
     }
-  }
-  const hash = crypto
-    .createHash('sha1')
-    .update(packageJsonContent)
-    .update(workspaceYamlContent ?? '')
-    .update(npmrcContent ?? '')
-    .digest('base64');
-  const previousHash = await readFile(hashPath);
-  if (previousHash === hash) {
-    return false;
+    const previousHash = await readFile(hashPath);
+    if (previousHash === hash) {
+      return false;
+    }
   }
   await install();
   await writeFile(hashPath, hash);
