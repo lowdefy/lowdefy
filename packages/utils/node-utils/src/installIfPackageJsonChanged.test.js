@@ -398,3 +398,107 @@ test.each([['yes'], [1], [null], [{}]])(
     expect(install).not.toHaveBeenCalled();
   }
 );
+
+const lockfilePath = () => path.join(baseDir, 'pnpm-lock.yaml');
+
+// Like pnpm install, writes a lockfile that lists the dependencies installed.
+function createLockfileInstall() {
+  return vi.fn(() => {
+    const { dependencies } = JSON.parse(
+      fs.readFileSync(path.join(baseDir, 'package.json'), 'utf8')
+    );
+    fs.writeFileSync(lockfilePath(), `importers:\n  .:\n    ${JSON.stringify(dependencies)}\n`);
+  });
+}
+
+async function installFirstWithLockfile() {
+  writePackageJson(installedPackageJson);
+  const install = createLockfileInstall();
+  await installIfPackageJsonChanged({ directory: baseDir, install });
+  expect(install).toHaveBeenCalledTimes(1);
+  return install;
+}
+
+test('installIfPackageJsonChanged records the hash of the lockfile the install wrote', async () => {
+  await installFirstWithLockfile();
+  const state = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
+  expect(typeof state.lockfileHash).toBe('string');
+});
+
+test('installIfPackageJsonChanged records a null lockfile hash when the install wrote no lockfile', async () => {
+  await installFirst();
+  expect(JSON.parse(fs.readFileSync(statePath(), 'utf8')).lockfileHash).toBe(null);
+});
+
+test('installIfPackageJsonChanged with skipIfInstalled skips a subset while the lockfile is unchanged', async () => {
+  const install = await installFirstWithLockfile();
+  writePackageJson({ name: 'server', dependencies: { a: '^1.0.0' } });
+  const installed = await installIfPackageJsonChanged({
+    directory: baseDir,
+    install,
+    skipIfInstalled: true,
+  });
+  expect(installed).toBe(false);
+  expect(install).toHaveBeenCalledTimes(1);
+});
+
+// A Vercel or CI build restores node_modules from its cache into a fresh
+// checkout: the server folder has no lockfile. pnpm then installs on its own
+// before `pnpm run` with the reset package.json, writing a lockfile without the
+// app's plugins and removing them from node_modules. Neither install may be
+// skipped, or the lockfile no longer matches package.json and a frozen install
+// fails with ERR_PNPM_OUTDATED_LOCKFILE.
+test('installIfPackageJsonChanged with skipIfInstalled installs into a restored node_modules with no lockfile', async () => {
+  const install = await installFirstWithLockfile();
+  fs.rmSync(lockfilePath());
+  writePackageJson({ name: 'server', dependencies: { a: '^1.0.0' } });
+  const installed = await installIfPackageJsonChanged({
+    directory: baseDir,
+    install,
+    skipIfInstalled: true,
+  });
+  expect(installed).toBe(true);
+  expect(install).toHaveBeenCalledTimes(2);
+});
+
+test('installIfPackageJsonChanged with skipIfInstalled installs the plugins again after pnpm rewrote the lockfile without them', async () => {
+  const install = await installFirstWithLockfile();
+  // pnpm's own install before `pnpm run`, with the reset package.json.
+  fs.writeFileSync(lockfilePath(), 'importers:\n  .:\n    {"a":"^1.0.0"}\n');
+  writePackageJson(installedPackageJson);
+  const installed = await installIfPackageJsonChanged({
+    directory: baseDir,
+    install,
+    skipIfInstalled: true,
+  });
+  expect(installed).toBe(true);
+  expect(install).toHaveBeenCalledTimes(2);
+  // The install brought the lockfile in step, so the next run skips.
+  expect(
+    await installIfPackageJsonChanged({ directory: baseDir, install, skipIfInstalled: true })
+  ).toBe(false);
+  expect(install).toHaveBeenCalledTimes(2);
+});
+
+test('installIfPackageJsonChanged without skipIfInstalled installs an unchanged package.json when the lockfile is gone', async () => {
+  const install = await installFirstWithLockfile();
+  fs.rmSync(lockfilePath());
+  const installed = await installIfPackageJsonChanged({ directory: baseDir, install });
+  expect(installed).toBe(true);
+  expect(install).toHaveBeenCalledTimes(2);
+});
+
+test('installIfPackageJsonChanged installs once on a server an older version installed with no lockfile hash', async () => {
+  const install = await installFirstWithLockfile();
+  const state = JSON.parse(fs.readFileSync(statePath(), 'utf8'));
+  delete state.lockfileHash;
+  fs.writeFileSync(statePath(), JSON.stringify(state));
+  writePackageJson({ name: 'server', dependencies: { a: '^1.0.0' } });
+  expect(
+    await installIfPackageJsonChanged({ directory: baseDir, install, skipIfInstalled: true })
+  ).toBe(true);
+  expect(
+    await installIfPackageJsonChanged({ directory: baseDir, install, skipIfInstalled: true })
+  ).toBe(false);
+  expect(install).toHaveBeenCalledTimes(2);
+});

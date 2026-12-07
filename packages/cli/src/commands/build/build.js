@@ -47,7 +47,11 @@ async function build({ context }) {
   // This build holds its warnings for plugins it could not check: the install
   // below adds them, and the build after it warns for any still missing.
   await runLowdefyBuild({ context, directory, pluginInstallFollows: true });
-  await installServer({ context, directory, skipIfInstalled: true });
+  // Skips only on an exact match, so the lockfile always matches the final
+  // package.json, as pnpm's check before a later `pnpm run build:client`
+  // (vercel.build.sh) requires. With unchanged plugins it still matches the
+  // last build's install.
+  await installServer({ context, directory, skipIfInstalled: false });
   // The build lists the plugins it used but could not check, since they were
   // not installed. The install above added them, so build once more when that
   // checks something new, unless no checks run this time anyway.
