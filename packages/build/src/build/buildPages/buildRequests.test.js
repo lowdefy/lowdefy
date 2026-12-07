@@ -737,6 +737,37 @@ test('a literal $graphLookup on a walled connection without tenant authored thro
   );
 });
 
+test('a pipeline starting with a $text match on a walled connection builds without tenant authored', () => {
+  const contextWithTenant = testContext({ logger });
+  contextWithTenant.connectionIds.add('walled');
+  contextWithTenant.tenantConnectionIds.add('walled');
+  const components = {
+    pages: [
+      {
+        id: 'page_1',
+        auth,
+        type: 'Container',
+        requests: [
+          {
+            id: 'my_request',
+            type: 'Request',
+            connectionId: 'walled',
+            properties: {
+              pipeline: [
+                { $match: { $text: { $search: 'q' } } },
+                { $sort: { score: { $meta: 'textScore' } } },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const res = buildPages({ components, context: contextWithTenant });
+  expect(res.pages[0].requests[0].id).toBe('request:page_1:my_request');
+  expect(res.pages[0].requests[0].tenant).toBeUndefined();
+});
+
 test('a $search pipeline with tenant authored passes the build check', () => {
   const contextWithTenant = testContext({ logger });
   contextWithTenant.connectionIds.add('walled');
