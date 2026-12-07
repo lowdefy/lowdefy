@@ -1,0 +1,60 @@
+/*
+  Copyright 2020-2026 Lowdefy, Inc
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+import { expect, test } from 'vitest';
+
+import createLocation from './createLocation.js';
+import runTestJourney from './tests/runTestJourney.js';
+
+test('createLocation writes a nested urlQuery value as its JSON, as the browser writes it', () => {
+  const location = createLocation({
+    path: 'reports',
+    urlQuery: { filter: { validation_month: '2099-12' }, page: 2, tab: 'open' },
+  });
+  expect(location.pathname).toBe('/reports');
+  expect(new URLSearchParams(location.search).get('filter')).toBe('{"validation_month":"2099-12"}');
+  expect(new URLSearchParams(location.search).get('page')).toBe('2');
+  expect(new URLSearchParams(location.search).get('tab')).toBe('open');
+});
+
+test('A journey with a nested urlQuery opens a page whose _url_query reads it', async () => {
+  const { result } = await runTestJourney({
+    pages: [
+      {
+        id: 'reports',
+        events: {
+          onMount: [
+            {
+              id: 'read_filter',
+              type: 'SetState',
+              params: {
+                month: { _url_query: 'filter.validation_month' },
+                filter: { _url_query: 'filter' },
+              },
+            },
+          ],
+        },
+      },
+    ],
+    steps: [
+      { expect: { state: { path: 'month', equals: '2099-12' } } },
+      { expect: { state: { path: 'filter', equals: { validation_month: '2099-12' } } } },
+    ],
+    urlQuery: { filter: { validation_month: '2099-12' } },
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+});

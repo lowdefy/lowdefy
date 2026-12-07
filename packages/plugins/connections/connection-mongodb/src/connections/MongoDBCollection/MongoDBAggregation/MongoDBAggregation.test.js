@@ -16,6 +16,7 @@
 
 import { validate } from '@lowdefy/ajv';
 import MongoDBAggregation from './MongoDBAggregation.js';
+import getTestCollection from '../../../../test/getTestCollection.js';
 import populateTestMongoDb from '../../../../test/populateTestMongoDb.js';
 import { beforeAll, expect, test } from 'vitest';
 
@@ -214,18 +215,111 @@ test('$merge is not allowed with write false', async () => {
   );
 });
 
-// TODO:
-// MongoDB version cannot be configured to a version that supports $merge due to
-// https://github.com/shelfio/jest-mongodb/issues/311
+test('$merge is allowed with write true', async () => {
+  const request = { pipeline: [{ $merge: { into: 'mergeCollection' } }] };
+  const connection = {
+    databaseUri,
+    databaseName,
+    collection,
+    write: true,
+  };
+  const res = await MongoDBAggregation({ request, connection });
+  expect(res).toEqual([]);
+});
 
-// test('$merge is allowed with write true', async () => {
-//   const request = { pipeline: [{ $merge: { into: 'mergeCollection' } }] };
-//   const connection = {
-//     databaseUri,
-//     databaseName,
-//     collection,
-//     write: true,
-//   };
-//   const res = await mongoDBAggregation({ request, connection });
-//   expect(res).toEqual([]);
-// });
+const logCollection = 'aggregateLog';
+const changeLogConnection = {
+  databaseUri,
+  databaseName,
+  collection,
+  write: true,
+  changeLog: { collection: logCollection, meta: { meta: true } },
+};
+
+async function readLog(requestId) {
+  const { collection: testCollection, client } = await getTestCollection({
+    collection: logCollection,
+  });
+  const records = await testCollection.find({ requestId }).toArray();
+  await client.close();
+  return records;
+}
+
+function runLogged({ pipeline: requestPipeline, requestId }) {
+  return MongoDBAggregation({
+    request: { pipeline: requestPipeline, options: { allowDiskUse: true } },
+    connection: changeLogConnection,
+    blockId: 'blockId',
+    connectionId: 'connectionId',
+    pageId: 'pageId',
+    payload: { payload: true },
+    requestId,
+  });
+}
+
+test('an aggregation ending in $merge on a changeLog connection logs one record with the pipeline', async () => {
+  const mergePipeline = [
+    { $match: { _id: { $lte: 2 } } },
+    { $set: { copied: true } },
+    { $merge: { into: 'aggregateMergeLogged' } },
+  ];
+  const res = await runLogged({ pipeline: mergePipeline, requestId: 'aggregateMergeLogged' });
+  expect(res).toEqual([]);
+  const records = await readLog('aggregateMergeLogged');
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({
+    args: { pipeline: mergePipeline, options: { allowDiskUse: true } },
+    blockId: 'blockId',
+    connectionId: 'connectionId',
+    pageId: 'pageId',
+    payload: { payload: true },
+    requestId: 'aggregateMergeLogged',
+    type: 'MongoDBAggregation',
+    meta: { meta: true },
+  });
+  expect(records[0].timestamp).toBeInstanceOf(Date);
+  expect(records[0]).not.toHaveProperty('response');
+  const { collection: merged, client } = await getTestCollection({
+    collection: 'aggregateMergeLogged',
+  });
+  expect(await merged.countDocuments({ copied: true })).toBe(2);
+  await client.close();
+});
+
+test('an aggregation ending in $out on a changeLog connection logs one record with the pipeline', async () => {
+  const outPipeline = [{ $match: { _id: 3 } }, { $out: 'aggregateOutLogged' }];
+  const res = await runLogged({ pipeline: outPipeline, requestId: 'aggregateOutLogged' });
+  expect(res).toEqual([]);
+  const records = await readLog('aggregateOutLogged');
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({
+    args: { pipeline: outPipeline },
+    requestId: 'aggregateOutLogged',
+    type: 'MongoDBAggregation',
+  });
+});
+
+test('an explained aggregation with $merge on a changeLog connection writes and logs nothing', async () => {
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [{ $set: { copied: true } }, { $merge: { into: 'aggregateExplainNotLogged' } }],
+      options: { explain: true },
+    },
+    connection: changeLogConnection,
+    connectionId: 'connectionId',
+    requestId: 'aggregateExplainNotLogged',
+  });
+  expect(res).toHaveLength(1);
+  expect(await readLog('aggregateExplainNotLogged')).toEqual([]);
+  const { collection: merged, client } = await getTestCollection({
+    collection: 'aggregateExplainNotLogged',
+  });
+  expect(await merged.countDocuments({})).toBe(0);
+  await client.close();
+});
+
+test('a read-only aggregation on a changeLog connection logs no record', async () => {
+  const res = await runLogged({ pipeline, requestId: 'aggregateReadLogged' });
+  expect(res).toEqual([{ _id: 1, c: 3 }]);
+  expect(await readLog('aggregateReadLogged')).toEqual([]);
+});
