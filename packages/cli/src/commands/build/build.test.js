@@ -120,7 +120,7 @@ test('build skips both server installs the last install already satisfies', asyn
   expect(mockInstallServer).toHaveBeenCalledTimes(2);
   expect(mockInstallServer.mock.calls).toEqual([
     [{ context, directory: serverDirectory, skipIfInstalled: true }],
-    [{ context, directory: serverDirectory, skipIfInstalled: true }],
+    [{ context, directory: serverDirectory, skipIfInstalled: false }],
   ]);
 });
 

@@ -33,9 +33,7 @@ async function runClientBuild({ context, directory }) {
   try {
     await spawnProcess({
       command: context.pnpmCmd,
-      // As in runLowdefyBuild: a skipped install can leave package.json a
-      // subset of what is installed, which pnpm's check reads as outdated.
-      args: ['--config.verify-deps-before-run=false', 'run', 'build:client'],
+      args: ['run', 'build:client'],
       stdOutLineHandler: createStdOutLineHandler({ context }),
       processOptions: {
         // https://nodejs.org/en/blog/vulnerability/april-2024-security-releases-2#command-injection-via-args-parameter-of-child_processspawn-without-shell-option-enabled-on-windows-cve-2024-27980---high
