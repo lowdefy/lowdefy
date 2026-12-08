@@ -39,9 +39,10 @@ async function emails({ context }) {
   await resetServerPackageJson({ context, directory });
   await addCustomPluginsAsDeps({ context, directory });
   await ensurePnpmWorkspaceYaml({ context, directory });
-  await installServer({ context, directory });
+  await installServer({ context, directory, skipIfInstalled: true });
   await runLowdefyBuild({ context, directory });
-  await installServer({ context, directory });
+  // As in lowdefy build: an exact match only, so the lockfile matches package.json.
+  await installServer({ context, directory, skipIfInstalled: false });
 
   const { notifications, appEmail, notificationTypes, paths } = await readNotificationArtifacts({
     context,

@@ -24,7 +24,6 @@ import resolveClassNames from './resolveClassNames.js';
 const InputContainer = ({ block, Blocks, Component, context, loading, lowdefy }) => {
   const classNames = resolveClassNames(block.eval.class);
   const content = {};
-  // eslint-disable-next-line prefer-destructuring
   const slots = Blocks.subSlots[block.id][0].slots;
   Object.keys(slots).forEach((slotKey, i) => {
     if (slots[slotKey].blocks.length === 0) return;
@@ -63,6 +62,7 @@ const InputContainer = ({ block, Blocks, Component, context, loading, lowdefy })
     >
       <Component
         methods={Object.assign(block.methods, {
+          fetchApi: lowdefy._internal.fetchApi,
           getAppStorageKey: lowdefy._internal.storage.appKey,
           getLocale: () => lowdefy.i18n?.active ?? lowdefy.i18n?.defaultLocale,
           getUserStorageKey: lowdefy._internal.storage.userKey,
@@ -77,6 +77,7 @@ const InputContainer = ({ block, Blocks, Component, context, loading, lowdefy })
           removeItem: block.removeItem,
           unshiftItem: block.unshiftItem,
         })}
+        apiBase={lowdefy.apiBase}
         basePath={lowdefy.basePath}
         blockId={block.blockId}
         classNames={classNames}

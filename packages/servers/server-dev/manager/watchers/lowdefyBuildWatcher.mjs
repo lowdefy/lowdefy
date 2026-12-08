@@ -38,7 +38,9 @@ function findLocalModuleRoots(context) {
 // A change to a file that shapes the skeleton (lowdefy.yaml, a
 // module.lowdefy.yaml, or a file in skeletonSourceFiles.json) rebuilds the
 // config, as does a page file edit that changes the page's path, and any
-// change after a failed config build. After every batch,
+// change after a failed config build. A skeleton file only endpoints read
+// rebuilds just those endpoints (lowdefyEndpointBuild), unless the edit could
+// reach past them, which rebuilds the config. After every batch,
 // the dev server is told files changed (build/invalidatePages), and checks the
 // JIT-built pages against what they read.
 async function lowdefyBuildWatcher(context) {
@@ -84,25 +86,42 @@ async function lowdefyBuildWatcher(context) {
       const moduleYamlModified = changedFiles.some(
         (filePath) => path.basename(filePath) === 'module.lowdefy.yaml'
       );
-      const skeletonFileModified = changedFiles.some(
-        (filePath, index) =>
-          skeletonSourceFiles.has(filePath) || skeletonSourceFiles.has(relativeChangedFiles[index])
-      );
+      // Each skeleton file as the build names it: relative for the app's
+      // files, absolute for a module's.
+      const skeletonFiles = [];
+      const otherFiles = [];
+      changedFiles.forEach((filePath, index) => {
+        if (skeletonSourceFiles.has(filePath)) {
+          skeletonFiles.push(filePath);
+        } else if (skeletonSourceFiles.has(relativeChangedFiles[index])) {
+          skeletonFiles.push(relativeChangedFiles[index]);
+        } else {
+          otherFiles.push(relativeChangedFiles[index]);
+        }
+      });
 
       // skeletonSourceFiles.json comes from the last build that succeeded, so it
       // cannot list a file only the failed build read, such as a new endpoint
       // file whose error is being fixed. While the last build failed, any
       // change rebuilds the config.
-      if (
+      const configChanged =
         context.lastBuildFailed ||
         lowdefyYamlModified ||
         moduleYamlModified ||
-        skeletonFileModified ||
         (await pagePathChanged({
           changedFiles: [...changedFiles, ...relativeChangedFiles],
           context,
-        }))
+        }));
+
+      if (
+        !configChanged &&
+        skeletonFiles.length > 0 &&
+        (await context.lowdefyEndpointBuild({ files: skeletonFiles }))
       ) {
+        // Only endpoints read the skeleton files, and they are rebuilt; the
+        // other files are page files.
+        await updatePageTailwindCss({ changedFiles: otherFiles, context });
+      } else if (configChanged || skeletonFiles.length > 0) {
         await context.lowdefyBuild();
         // In this batch, so a build-status wait also waits for the restart
         // the build needs (a new connection type, a new plugin package).
@@ -126,6 +145,14 @@ async function lowdefyBuildWatcher(context) {
     ...context.options.watch.map(fixRelativePathConfigDir),
     ...findLocalModuleRoots(context),
   ];
+  const buildDirectory = context.directories.build;
+  const refMapFile = path.join(buildDirectory, 'refMap.json');
+  // The files the last config build read outside the watched directories are
+  // watched from the start, so the watcher is ready only once it watches them.
+  // Adding them after ready left work running that no caller could wait for:
+  // on macOS a file is watched through its directory, Node restarts its one
+  // FSEvents stream when a directory is first watched, and an edit to any
+  // watched file made during the restart is never reported.
   const configWatcher = await setupWatcher({
     callback,
     context,
@@ -135,20 +162,23 @@ async function lowdefyBuildWatcher(context) {
       ...context.options.watchIgnore.map(fixRelativePathConfigDir),
     ],
     watchPaths: watchRoots,
+    watchFiles: findBuildFilesOutsideWatch({
+      mapsFiles: [refMapFile],
+      configDirectory,
+      watchRoots,
+    }),
   });
 
-  // The config build writes refMap.json and each JIT page build writes a new
-  // file to jitMaps/, so the files they read outside the watched directories
-  // are added as they appear. Only the changed maps files are read.
-  const buildDirectory = context.directories.build;
+  // Each later config build rewrites refMap.json and each JIT page build
+  // writes a new file to jitMaps/, so the files they read outside the watched
+  // directories are added as they appear. Only the changed maps files are read.
   const jitMapsDirectory = path.join(buildDirectory, 'jitMaps');
   const watchBuildFilesOutsideWatch = (mapsFiles) => {
     configWatcher.add(findBuildFilesOutsideWatch({ mapsFiles, configDirectory, watchRoots }));
   };
-  watchBuildFilesOutsideWatch([path.join(buildDirectory, 'refMap.json')]);
   const isMapsFile = (filePath) =>
     filePath === buildDirectory ||
-    filePath === path.join(buildDirectory, 'refMap.json') ||
+    filePath === refMapFile ||
     filePath === jitMapsDirectory ||
     (path.dirname(filePath) === jitMapsDirectory && filePath.endsWith('.json'));
   const mapsWatcher = await setupWatcher({

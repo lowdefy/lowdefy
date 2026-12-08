@@ -24,6 +24,12 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { vi, afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import * as mongodb from 'mongodb';
 
+// mcp.json as the build writes it for an app with no MCP views.
+const mcpJsonWithoutViews = {
+  configured: false,
+  views: { configured: false, pages: {}, sources: [] },
+};
+
 // The adapter keeps its client for the process lifetime, so the test records
 // every client it creates and closes them afterwards.
 const clients = [];
@@ -55,12 +61,10 @@ const { MongoDBAuthAdapter } = await import('@lowdefy/connection-mongodb/auth/ad
 const { default: getBetterAuthConfig } = await import('../getBetterAuthConfig.js');
 const { default: ensureAuthIndexes } = await import('../organizations/ensureAuthIndexes.js');
 const { registerOrganizationBinding } = await import('../organizations/getOrganizationBinding.js');
-const { default: resolveAuthentication } = await import(
-  '../../../context/resolveAuthentication.js'
-);
-const { default: createWebSocketConnection } = await import(
-  '../../websocket/createWebSocketConnection.js'
-);
+const { default: resolveAuthentication } =
+  await import('../../../context/resolveAuthentication.js');
+const { default: createWebSocketConnection } =
+  await import('../../websocket/createWebSocketConnection.js');
 const { default: handleMobileSignIn } = await import('./handleMobileSignIn.js');
 
 const ORIGIN = 'http://localhost:3264';
@@ -141,14 +145,15 @@ async function setup({ cookieCache = false, mobile, twoFactor } = {}) {
     mobile:
       mobile === false
         ? undefined
-        : mobile ?? {
+        : (mobile ?? {
             shells: [{ id: 'field', scheme: 'com.example.field' }],
             sessionExpiresIn: null,
-          },
+          }),
   };
   let auth;
   auth = betterAuth(
     getBetterAuthConfig({
+      mcpJson: mcpJsonWithoutViews,
       appMeta: { name: 'Test App', slug: 'test-app' },
       authJson,
       createSystemContext: () => ({}),
@@ -556,7 +561,9 @@ test('a stranger can neither replace nor use up the code a known phone asked for
   // A stranger who has the right code is refused all the same: the code is never checked for
   // anyone but the phone holding it, so no try, right or wrong, tells a guesser anything.
   expect((await signIn({ otp: code, key: undefined })).status).toBe(400);
-  expect((await signIn({ otp: code, key: randomBytes(32).toString('base64url') })).status).toBe(400);
+  expect((await signIn({ otp: code, key: randomBytes(32).toString('base64url') })).status).toBe(
+    400
+  );
 
   // The phone still signs in with the code.
   const response = await signIn({ otp: code, key: deviceKey });

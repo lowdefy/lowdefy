@@ -375,6 +375,10 @@ accepts any existing equivalent unique non-partial index, and otherwise creates
 
 MongoDB connections are pooled automatically. The connection string is used as the pool key.
 
+The clients stay open for the life of the process. A process that has to end them itself, such as a test run whose worker must exit, calls `closeClients` from `@lowdefy/connection-mongodb/clients`. It is not exported from `./connections`, where the build reads every export as a connection type.
+
+The cache is kept on `globalThis` (`Symbol.for('@lowdefy/connection-mongodb/clients.v1')`), not in the module, because one process can load several copies of the package: the server's own, and the copy an app plugin resolves when it imports the request functions itself. `closeClients` from any copy closes the clients of every copy of this release or later; a copy from an earlier release keeps its own module-level cache, which `lowdefy test` leaves to its exit once it has reported. Clients are reused per `mongodb` module: copies on the same driver share one client per URI and options, while copies on different driver installs keep their own, since the package checks driver values with `instanceof` against its own classes (`ObjectId` in `serialize`, `MongoError` in the change stream's resume check).
+
 ### ObjectId Handling
 
 String IDs are automatically converted to ObjectIds when:
@@ -385,3 +389,14 @@ String IDs are automatically converted to ObjectIds when:
 ### Date Serialization
 
 JavaScript Date objects are preserved through serialization.
+
+### Decimal128 Serialization
+
+`serialize.js` carries a Decimal128 as `{ '~dec': '<string>' }`, beside `{ _oid }` for ObjectIds: `serialize` turns a Decimal128 in a driver response into the marker (its `toString()`), and `deserialize` turns the marker in request properties into `Decimal128.fromString`. Every stock request and the walled client pass through these two functions, so documents, filters, updates and pipelines all take the marker, and the change log (which logs the deserialized arguments and the driver's before/after documents) stores real decimals.
+
+- Config writes a decimal with the `_decimal` operator (`operators-js`), which returns the marker. It checks that its input is a decimal string of at most 34 significant digits, so a mistake fails at the config location. It has no BSON dependency: the connection is where the marker becomes a Decimal128.
+- The marker holds a string and nothing else. A number is refused, as is a string `Decimal128.fromString` cannot hold exactly (more than 34 significant digits), so no value passes through a JavaScript double. The connection checks again because a marker can arrive from state or a payload without going through `_decimal`.
+- A Decimal128 is recognised by `_bsontype`, the driver's own check, so one built by a plugin's copy of `bson` serializes too.
+- `serialize` copies an object before replacing a value in it. A plugin's document handed to the walled client keeps its own ObjectIds and Decimal128s.
+- The marker is connection level, like `_oid`, and has a `~` key like `~d`: `getOperatorType` already ignores `~` keys, so the build, the operator parsers, `@lowdefy/helpers`' serializer and the client pass `{ '~dec' }` through as plain JSON. The browser holds a wrapped string (`_state: amount.~dec`) and does no decimal arithmetic.
+- Data set fixtures use the same marker (`deserializeFixture` in server-dev, `validateGenerateField` in node-utils).

@@ -470,46 +470,28 @@
       "path": "content/testing/journey-data-sets.md"
     },
     {
+      "slug": "testing/endpoint-tests",
+      "title": "Endpoint Tests",
+      "section": "Testing",
+      "path": "content/testing/endpoint-tests.md"
+    },
+    {
+      "slug": "testing/access-table",
+      "title": "Access Table",
+      "section": "Testing",
+      "path": "content/testing/access-table.md"
+    },
+    {
       "slug": "testing/explore-pull-request",
       "title": "Exploring a Pull Request",
       "section": "Testing",
       "path": "content/testing/explore-pull-request.md"
     },
     {
-      "slug": "testing/e2e-introduction",
-      "title": "E2E Testing",
+      "slug": "testing/e2e-utils-migration",
+      "title": "Moving from e2e-utils",
       "section": "Testing",
-      "path": "content/testing/e2e-introduction.md"
-    },
-    {
-      "slug": "testing/e2e-getting-started",
-      "title": "Getting Started",
-      "section": "Testing",
-      "path": "content/testing/e2e-getting-started.md"
-    },
-    {
-      "slug": "testing/e2e-writing-tests",
-      "title": "Writing Tests",
-      "section": "Testing",
-      "path": "content/testing/e2e-writing-tests.md"
-    },
-    {
-      "slug": "testing/e2e-mocking",
-      "title": "Mocking Requests",
-      "section": "Testing",
-      "path": "content/testing/e2e-mocking.md"
-    },
-    {
-      "slug": "testing/e2e-auth",
-      "title": "Testing Authentication",
-      "section": "Testing",
-      "path": "content/testing/e2e-auth.md"
-    },
-    {
-      "slug": "testing/e2e-configuration",
-      "title": "Configuration",
-      "section": "Testing",
-      "path": "content/testing/e2e-configuration.md"
+      "path": "content/testing/e2e-utils-migration.md"
     },
     {
       "slug": "input-blocks/inputgallery",
@@ -1832,6 +1814,30 @@
       "typeName": "MagicLinkVerify"
     },
     {
+      "slug": "actions/mcpopenlink",
+      "title": "McpOpenLink",
+      "section": "Actions",
+      "path": "content/actions/mcpopenlink.md",
+      "kind": "action",
+      "typeName": "McpOpenLink"
+    },
+    {
+      "slug": "actions/mcpsendmessage",
+      "title": "McpSendMessage",
+      "section": "Actions",
+      "path": "content/actions/mcpsendmessage.md",
+      "kind": "action",
+      "typeName": "McpSendMessage"
+    },
+    {
+      "slug": "actions/mcpupdatemodelcontext",
+      "title": "McpUpdateModelContext",
+      "section": "Actions",
+      "path": "content/actions/mcpupdatemodelcontext.md",
+      "kind": "action",
+      "typeName": "McpUpdateModelContext"
+    },
+    {
       "slug": "actions/pdfmake",
       "title": "PdfMake",
       "section": "Actions",
@@ -2176,6 +2182,14 @@
       "typeName": "_date"
     },
     {
+      "slug": "operators/_decimal",
+      "title": "_decimal",
+      "section": "Operators",
+      "path": "content/operators/_decimal.md",
+      "kind": "operator",
+      "typeName": "_decimal"
+    },
+    {
       "slug": "operators/_diff",
       "title": "_diff",
       "section": "Operators",
@@ -2336,14 +2350,6 @@
       "typeName": "_json"
     },
     {
-      "slug": "operators/_jsonata",
-      "title": "_jsonata",
-      "section": "Operators",
-      "path": "content/operators/_jsonata.md",
-      "kind": "operator",
-      "typeName": "_jsonata"
-    },
-    {
       "slug": "operators/_locale",
       "title": "_locale",
       "section": "Operators",
@@ -2390,6 +2396,14 @@
       "path": "content/operators/_math.md",
       "kind": "operator",
       "typeName": "_math"
+    },
+    {
+      "slug": "operators/_mcp",
+      "title": "_mcp",
+      "section": "Operators",
+      "path": "content/operators/_mcp.md",
+      "kind": "operator",
+      "typeName": "_mcp"
     },
     {
       "slug": "operators/_media",
@@ -2542,6 +2556,14 @@
       "path": "content/operators/_request_details.md",
       "kind": "operator",
       "typeName": "_request_details"
+    },
+    {
+      "slug": "operators/_response",
+      "title": "_response",
+      "section": "Operators",
+      "path": "content/operators/_response.md",
+      "kind": "operator",
+      "typeName": "_response"
     },
     {
       "slug": "operators/_secret",
@@ -3012,7 +3034,7 @@
       "files": [
         "concepts/advanced/keyboard-shortcuts.yaml"
       ],
-      "hash": "71780e6761aa4223613b35910e04857556eda23b8731f832a5037c6297e2c93e"
+      "hash": "f554879d25831a57a11dfa1a8f3f7fdc01dfda04033c2360827532c1f81af09c"
     },
     "concepts/i18n": {
       "files": [
@@ -3069,19 +3091,19 @@
         "concepts/core/theming.yaml",
         "version.yaml"
       ],
-      "hash": "9bdac93c918ba1bd25ed5a1a6d6aeb01fb90ecf8c6e46cbdb074b6fbb5763116"
+      "hash": "4a283268532cade20992e47e013c32244432b827f60c873734f004d2b753bfeb"
     },
     "concepts/html-attributes": {
       "files": [
         "concepts/advanced/html-attributes.yaml"
       ],
-      "hash": "7fd7d4a119aaf0817056eff4be677ae75273ab2716046528f1be7302c4f791ee"
+      "hash": "802bfe42fb40919056780a4861e53c79825beb3948145ed00fe8a5f78ac9d38c"
     },
     "reference/cli": {
       "files": [
         "concepts/advanced/cli.yaml"
       ],
-      "hash": "2d8a2b03ae7b1a4d640223f23bebea31ef5d3c052652f566aa0b68adff4933da"
+      "hash": "503b78b913fcd83d96e7d8dc1e9177256c13676ebd5a8753729082ec05d62986"
     },
     "concepts/lowdefy-api": {
       "files": [
@@ -3089,7 +3111,7 @@
         "concepts/advanced/api.yaml",
         "version.yaml"
       ],
-      "hash": "b6d9e25cd623967ac367321f5cc59bb398edb7475fc3ef0d30640b62a8e27218"
+      "hash": "1695b34579a27bff72663b2d52d469e9046a1b7ef7d64eaa081de05c7b0fd617"
     },
     "concepts/mobile-apps": {
       "files": [
@@ -3113,14 +3135,14 @@
         "concepts/advanced/dynamic-page-content.yaml",
         "version.yaml"
       ],
-      "hash": "80eac384292186530102446d68826d1c0be59dc66241c8dfc44e6e19b27035c3"
+      "hash": "156fadf639dfafded3b6fc19821116e34508a24de12c6a6fe87a4668e7900e6c"
     },
     "concepts/ai-agent-docs": {
       "files": [
         "concepts/advanced/ai-agent-docs.md",
         "concepts/advanced/ai-agent-docs.yaml"
       ],
-      "hash": "67982e5e01dfa11e4591ba3569a8bf5df6f97f7c0f6557dff3e3bca209600e69"
+      "hash": "224836808d2233706e6a32eb65d79e647f840a0f72ee02f65b88405d440e0be1"
     },
     "agents/agents-introduction": {
       "files": [
@@ -3196,7 +3218,7 @@
       "files": [
         "deployment/docker.yaml"
       ],
-      "hash": "74ea138e9fd6fe09eb35e1d7373a1c24c4af140eaa4060aa7134d7b858fc3e00"
+      "hash": "9b3f02eb94012b5f149126452166e2835677eb2857e0f09804df38fada9e479b"
     },
     "deployment/node-server": {
       "files": [
@@ -3208,7 +3230,7 @@
       "files": [
         "deployment/vercel.yaml"
       ],
-      "hash": "a3d55236b70520fe05204231204e92c0e192e2d0588f9fc8a40c1711c5fc776c"
+      "hash": "db6987565bccdb49ae437463548feb61bb048489c2e5cb851bd67b6399a730b9"
     },
     "deployment/deployment-environments": {
       "files": [
@@ -3226,13 +3248,13 @@
       "files": [
         "plugins/plugins-dev.yaml"
       ],
-      "hash": "633757556205f088a1a969a1d1dd687b86cb50a3c8b9314c183e43c91aa7a466"
+      "hash": "6f149518427ba7ec65e164a968332b92b840e3d00228c9e612aa3a774c10fa57"
     },
     "plugins/plugins-actions": {
       "files": [
         "plugins/plugins-actions.yaml"
       ],
-      "hash": "439d52b09b29109750574822920287f6172bc2f603c9823ddb89b94737260f59"
+      "hash": "608d6ed6fceefc6d56658c749dc571db60ff298213379bdfa2ea8dbe19b2e6a4"
     },
     "plugins/plugins-connections": {
       "files": [
@@ -3251,13 +3273,13 @@
         "plugins/plugins-icon-sets.md",
         "plugins/plugins-icon-sets.yaml"
       ],
-      "hash": "2f7e06782d53f97578f02a6c69f843e13b75080da87ce86d75387cfc91633497"
+      "hash": "503f4cfb65a1efdd7f0d4b224d4c83d84d8cc0faa329d0cac535768903ff169f"
     },
     "plugins/posthog": {
       "files": [
         "plugins/PostHog.yaml"
       ],
-      "hash": "54ef91d2b8cb0d977dda85e0f73fabdd399b489df3fbfbd4681d14dfce0f9d96"
+      "hash": "e5a1ddf5e10e59a440c3fe1098ab1690f084d94001976cca42e2096e1e134d45"
     },
     "user-authentication/users-introduction": {
       "files": [
@@ -3313,7 +3335,7 @@
       "files": [
         "users/mcp-oauth.yaml"
       ],
-      "hash": "1e947ccf9392df54707941bad19634ce9ddfae4ced981c3a15b12515ae1a4edb"
+      "hash": "601301ae746c268472d7e30a487ec3356ed462a9a286d428ddd778f0fac98534"
     },
     "user-authentication/user-object": {
       "files": [
@@ -3361,57 +3383,42 @@
         "testing/config-tests.md",
         "testing/config-tests.yaml"
       ],
-      "hash": "954e1aaacaf6abe246a4574fad5dee7e54b947b48652133da667e592e678f122"
+      "hash": "539af74a65ca329b00159149a5ffd289bdcb16e8ace859611996a67eedc3f5fd"
     },
     "testing/journey-data-sets": {
       "files": [
         "testing/journey-data-sets.md",
         "testing/journey-data-sets.yaml"
       ],
-      "hash": "b88281aa53a6a388dff04045c3be230aec6e959d2455f13dd8338cf040963c75"
+      "hash": "7dfa47d65e6d8de2440e27bda5358828f2ce325d54a89a565b23e1bbbca989e7"
+    },
+    "testing/endpoint-tests": {
+      "files": [
+        "testing/endpoint-tests.md",
+        "testing/endpoint-tests.yaml"
+      ],
+      "hash": "243be845be4576ed35415a2d7bf309415c96341ec1979bb829ecc089f41b620c"
+    },
+    "testing/access-table": {
+      "files": [
+        "testing/access-table.md",
+        "testing/access-table.yaml"
+      ],
+      "hash": "613b085f5d7fd4fdbed00dbda6530dc597108687bbfe37b8fc3d93a424f2ff81"
     },
     "testing/explore-pull-request": {
       "files": [
         "testing/explore-pull-request.md",
         "testing/explore-pull-request.yaml"
       ],
-      "hash": "1a36582512bc2878bc3240bafe50405d42d79defc567015892a3452dc9bb02b8"
+      "hash": "c97ee14faeeafe1ef3bdf5cbffabccb15dc5a3b0040ed60feb48ccaf1c569502"
     },
-    "testing/e2e-introduction": {
+    "testing/e2e-utils-migration": {
       "files": [
-        "testing/e2e-introduction.yaml"
+        "testing/e2e-utils-migration.md",
+        "testing/e2e-utils-migration.yaml"
       ],
-      "hash": "14cc649fd717fb7ee20fbcf4394ee6253cec24960042ab3ce27165ba938a1864"
-    },
-    "testing/e2e-getting-started": {
-      "files": [
-        "testing/e2e-getting-started.yaml"
-      ],
-      "hash": "e8edb96355d7cceb727a2720833273f1909b71958a7a86c4386219ab20f03248"
-    },
-    "testing/e2e-writing-tests": {
-      "files": [
-        "testing/e2e-writing-tests.yaml"
-      ],
-      "hash": "beb914d1029677e1c1124c1127f362a4defe3e10160668c9ac864d010da5cbc5"
-    },
-    "testing/e2e-mocking": {
-      "files": [
-        "testing/e2e-mocking.yaml"
-      ],
-      "hash": "0ec5cfa5672c4f704ef5cecc27c969205274e9af3944c0f806b53ebffe7540ad"
-    },
-    "testing/e2e-auth": {
-      "files": [
-        "testing/e2e-auth.yaml"
-      ],
-      "hash": "7e21e6e51df915d906d23cdb8abd0272359092eed5b2eeaf6dbf0f6223a6f884"
-    },
-    "testing/e2e-configuration": {
-      "files": [
-        "testing/e2e-configuration.yaml"
-      ],
-      "hash": "cf462dd44839dba1d6f856407b6bf10deff9ace9e1eea27fba6c32d565c94ec7"
+      "hash": "720fec52987efb81ddda383ba2db18796cdb254a64e0647275a088560b3315b8"
     },
     "input-blocks/inputgallery": {
       "files": [
@@ -3434,7 +3441,7 @@
         "blocks/input/AutoComplete.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "f964cd4cc8fd7c027c8ebaf25776515f673752f57951e5c2ea2122f5634054ab"
+      "hash": "8813ec9648a61e4d9af74890969b164fad7d6445d1e2447a1bf160398404a069"
     },
     "input-blocks/buttonselector": {
       "files": [
@@ -3450,7 +3457,7 @@
         "blocks/input/ButtonSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "4cba50cdc7b586735ae7a06d4af0d531938929df080b9711970f1ea4bac12b2f"
+      "hash": "387ffb4a4d5eaddf9a064d08cb363dd79cbc23dc7f50fd7148eed5beb417c24a"
     },
     "input-blocks/captcha": {
       "files": [
@@ -3475,7 +3482,7 @@
         "blocks/input/CheckboxSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "a678b0f54da6d150a0367940d65fd7a24c4ce1378d19f5e735922826587fe065"
+      "hash": "4dd31cbdd58ae5feffdfbccde0fd13aba492226e58373f424acf71f4cc7a77ba"
     },
     "input-blocks/checkboxswitch": {
       "files": [
@@ -3501,7 +3508,7 @@
         "blocks/input/ColorSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "fc0989d231880e002388a5c667003f40e8b779875e6e295e92828b1ea2449fb9"
+      "hash": "6dc376e0a4c4ac1afab1550c8700b30d32a9ceaf030dd40741c67438bac75d7e"
     },
     "input-blocks/daterangeselector": {
       "files": [
@@ -3520,7 +3527,7 @@
         "blocks/input/DateRangeSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "5a4fb7c0050be5ae9917c1c42462e2f2d626c40556cf8f06b96d400f5568956d"
+      "hash": "45d51b36211591a951b363c3374a66e2c4c0bb261d462778f0ce5b4094f6502f"
     },
     "input-blocks/dateselector": {
       "files": [
@@ -3539,7 +3546,7 @@
         "blocks/input/DateSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "2b7ccc9788c3f24bbb6b57f95c26d90d261496a5f410cd49a13fda70de52f763"
+      "hash": "2d702e0f57354fe34474aca12cd20c237f7cbdbc4a469ba68438087158d4533e"
     },
     "input-blocks/datetimeselector": {
       "files": [
@@ -3558,7 +3565,7 @@
         "blocks/input/DateTimeSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "646923f6a4a07a0c39eddcb996979cc4c5ceff36193aa963f7d2e5cfc532cc34"
+      "hash": "6bc245d8229fae4d86e88d0d361690504a454ab18ec8a707aa5cece0a97271c5"
     },
     "input-blocks/intentinput": {
       "files": [
@@ -3587,7 +3594,7 @@
         "blocks/input/MonthSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "722994a7538b75ae562b3b904f7ccd3127dd27db96d1abba208730c037480298"
+      "hash": "6d83a405d2c9235d27f423bd129dccccba37daef97e9d531935f647d34d22247"
     },
     "input-blocks/multipleselector": {
       "files": [
@@ -3604,7 +3611,7 @@
         "blocks/input/MultipleSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "eacf4eed58ad5de7f5f00b1db7b757074d522356d21ffdeb548fc438785a4bbe"
+      "hash": "1e43761c595735c1b9a1f7382a8ff45fdf585512aef8c0e830d9a6418c93f901"
     },
     "input-blocks/numberinput": {
       "files": [
@@ -3619,7 +3626,7 @@
         "blocks/input/NumberInput.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "a29ca6cbc4406547fae58a5d16fb9ea1260e7934f39eb87b3b68195121c8e057"
+      "hash": "a8d858e449ec47cd13b52e821167d9a18255e01c16840bebee76ed7a5c155cc7"
     },
     "input-blocks/pagination": {
       "files": [
@@ -3654,7 +3661,7 @@
         "blocks/input/PasswordInput.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "c95b9118f619c4cd0081b0d811475e172ff65fba09e2c14222da55fcce81d30f"
+      "hash": "62d67fadc73772e3904b1b11f50d6305c09f3854a22b355c27ddb06f66165f68"
     },
     "input-blocks/phonenumberinput": {
       "files": [
@@ -3669,7 +3676,7 @@
         "blocks/input/PhoneNumberInput.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "23b12ce1ca8d6a237e79276d519f7295e5f1ad31ff39ddf947deb77751350b75"
+      "hash": "16371e4bc47b397738b5762afd78201fbe4285d8783c60e509e960e2acca56ec"
     },
     "input-blocks/placesautocomplete": {
       "files": [
@@ -3694,7 +3701,7 @@
         "blocks/input/RadioSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "d5941c2c6430d03365b1c82cf863165b4fa4adf65c88917c4c175ce365e94995"
+      "hash": "43db8fe3624d7cf1177fa7f3c9cf0b044ba083f3007ce9108680ddba6896bcf8"
     },
     "input-blocks/ratingslider": {
       "files": [
@@ -3709,7 +3716,7 @@
         "blocks/input/RatingSlider.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "f52c19b663d984b6d0c2d517603d3a8b21fd925563a9eba96790f6687b012dc5"
+      "hash": "3c1d74160c1a4e928946fc6ccea5e17bb74e436a64bec8a686126e8ad1086942"
     },
     "input-blocks/segmentedselector": {
       "files": [
@@ -3725,7 +3732,7 @@
         "blocks/input/SegmentedSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "b1403207dc83dc9369d3c6249d2eeb14e8c955b13db66eafc536d1f4c220f353"
+      "hash": "8543263dd2a12a59a33c3ca584f2f8763d7fa498183e2502d657fe0bf82878c7"
     },
     "input-blocks/s3uploadbutton": {
       "files": [
@@ -3805,7 +3812,7 @@
         "blocks/input/Selector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "b2e6df0f9f7be0c2a2239f973cc09fafd511dcfd0f14d21464db2c8dae7bb703"
+      "hash": "dc84773e063484a3e0f0f0b7f9de00b8d6a7c70e8e604d00606ca93b69eab568"
     },
     "input-blocks/switch": {
       "files": [
@@ -3820,7 +3827,7 @@
         "blocks/input/Switch.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "5a33d5810960d2cd34626ac2d08c98cab7118fde649325aec58089d95ff31a55"
+      "hash": "9379a5e50e5adda6b6df28acd76d89f3e72db6f17e7431c8993c2df42dbee17b"
     },
     "input-blocks/tableinput": {
       "files": [
@@ -3831,7 +3838,7 @@
         "blocks/input/TableInputGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "f01bf21c6e8ad0d7d57856ae3c7629fbfd14e46b6d499027b3060d536b454c4a"
+      "hash": "c79b401fdda8ccd108976f117c19e20eba19a2e85e2f1e37d18b19e5c79c39ec"
     },
     "input-blocks/tagmultipleselector": {
       "files": [
@@ -3845,7 +3852,7 @@
         "blocks/input/TagMultipleSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "44e390034948f31dc5f799420bf355cc54ec1af2b7241cc3e0000a7686d668b9"
+      "hash": "02beb86eb0f4291a0248d7ac2f14a3e774282d8c8675380d3e3336d1ec606267"
     },
     "input-blocks/tagselector": {
       "files": [
@@ -3859,7 +3866,7 @@
         "blocks/input/TagSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "d87fe83c184973e0abcc5c6e8f16fcb4e84e466dbde87a137421ac8ae360e3a8"
+      "hash": "eee42823c178d2555b94dd10c945d0687678af65c4991cfaac98cc57f516f0be"
     },
     "input-blocks/textarea": {
       "files": [
@@ -3873,7 +3880,7 @@
         "blocks/input/TextArea.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "bc03a21064f16a6096bfa2724cb74c9456a3477b2517f5564c4c2f14fb987240"
+      "hash": "6d440571c6dabc7e697d615869ab2406c73e78589d3474bb2ff540b07d060e62"
     },
     "input-blocks/textinput": {
       "files": [
@@ -3888,7 +3895,7 @@
         "blocks/input/TextInput.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "398b92e552a6c57235a6f80644d82ba1e294b38fb36b8af76079cba2bd32769e"
+      "hash": "c5624cbf70bbe784f4f8f15efe99f141f6e0e16711f8ba2f318d9eed5a1d91cf"
     },
     "input-blocks/tiptapinput": {
       "files": [
@@ -3930,7 +3937,7 @@
         "blocks/input/TreeInput.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "3de7437ad30adb484e4f6d2f872d1b7b2143973c759c0346dd05c991cd319e47"
+      "hash": "f54ed6ef04d85b94b0ebe4f7e0589d82269889bdb166b5b6fb692e24e6cc1816"
     },
     "input-blocks/treemultipleselector": {
       "files": [
@@ -3950,7 +3957,7 @@
         "blocks/input/TreeMultipleSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "c221f8838ea7d54f5b938b685500b573df1ca371c2b87fa593c4d10113abbb85"
+      "hash": "b624c0d92db47c93126d8fdf949d2eeaaf28c2bd16f1b0b81f07bc5d25b5a4cd"
     },
     "input-blocks/treeselector": {
       "files": [
@@ -3970,7 +3977,7 @@
         "blocks/input/TreeSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "c41617d01d25a5d50d5e43c934142aa3954dc61c8e9311bbf1991e8fcf6a0f47"
+      "hash": "337817f57d41c5b792d6483407f3c040a980876a7c02ae8930410b28df754aa9"
     },
     "input-blocks/weekselector": {
       "files": [
@@ -3989,7 +3996,7 @@
         "blocks/input/WeekSelector.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "1505d60941f45a52e8b2504bb6457cdbd515cbe952ca9aa54a2ca5b24aea1012"
+      "hash": "0b8cc78d82a609739de380574140ff15c94b7362c59ca6c6c508429a3f0837b1"
     },
     "display-blocks/aggrid": {
       "files": [
@@ -4000,7 +4007,7 @@
         "blocks/display/AgGridGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "71a3893e068c81688cadb65fd10f7abd5e7608301a7a1d5950308cb360cb65b5"
+      "hash": "4a187f0070d42bdbf3058a6f3e07f789d3bdfe7f70bf4a77763f0f98a98a1184"
     },
     "display-blocks/anchor": {
       "files": [
@@ -4059,7 +4066,7 @@
         "blocks/display/ClickableHtml.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "79c704011c4f5fbce7331c706d9fa0277856d188484f6efa9ebba6402e1c5fbf"
+      "hash": "541873f429cdf816930ef43ade1cffb7e9e92d0d23849301cb6a943b2665ae59"
     },
     "display-blocks/dangeroushtml": {
       "files": [
@@ -4245,7 +4252,7 @@
         "blocks/display/Paragraph.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "7ec210290540b08cc11b16663dd2841be4936f2cfd2b63d5f8b324db65c6fa02"
+      "hash": "bda6f57adc036f61076ed63f0cef50f2d3e9beffd178c1ad516bfc711dd6605e"
     },
     "display-blocks/pollingtimer": {
       "files": [
@@ -4378,7 +4385,7 @@
         "blocks/display/TableGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "527b3d8015993dca32fe3acea720436e1f70369ce7101c8990f5beec29c761b7"
+      "hash": "ba2725bd9fc62e2266f7f4b47b0a940371e52a6b815ced75cc5a709d598fd3b2"
     },
     "display-blocks/tablelight": {
       "files": [
@@ -4612,7 +4619,7 @@
         "blocks/container/Label.yaml",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "6462dcd1e088f79476551e4da47fdeca856b5fba465af19e5316fb680d371d6e"
+      "hash": "1f94ba97a6d2438e7272688c4740afe30eb16a3fcb4cd0fda2ee23880339ce5e"
     },
     "container-blocks/layout": {
       "files": [
@@ -4880,7 +4887,7 @@
       "files": [
         "connections/Elasticsearch.yaml"
       ],
-      "hash": "0878003c3d56c920ffecc279eae556574f263de62ce54789ab8cdc4cf9f01fe0"
+      "hash": "c8e15ebc6e8ad0f2d828173deec5dab350c019bdad0520d50194ab794821b5df"
     },
     "connections/googlesheet": {
       "files": [
@@ -4906,14 +4913,14 @@
       "files": [
         "connections/MongoDB.yaml"
       ],
-      "hash": "9c59a4cc32c479431602ec3ea4d3f4fe1650d001c69cea48c7d859d1b374d2ca"
+      "hash": "2dce3383a7429675d842a75fb3210948cee26ec76a9bc1177b7bcdf40044f119"
     },
     "connections/mssql": {
       "files": [
         "connections/KnexRequests.md",
         "connections/MSSQL.yaml"
       ],
-      "hash": "6f5d435000d9cd4131905ae83ea8cecee7b1316af22df950f7b73dc4f70a1926"
+      "hash": "8311cee05351c3ccb4031d7902eca348828e05ce897b31bf57c5b96870ba4132"
     },
     "connections/mysql": {
       "files": [
@@ -4933,7 +4940,7 @@
       "files": [
         "connections/Redis.yaml"
       ],
-      "hash": "0f47932e7b3293029b234063a6547acb1920fccfe214cab56804a6bb052c85cb"
+      "hash": "7006e4cb5e7adfda545ab2f3fde59e4996cf3947367afadc6671d243e80225ee"
     },
     "connections/sendgridmail": {
       "files": [
@@ -4952,13 +4959,13 @@
         "connections/KnexRequests.md",
         "connections/SQLite.yaml"
       ],
-      "hash": "54458b280163b0a29bdcf22facce0fc4844c155cc17294a32e5a17ed2b1035a7"
+      "hash": "e60d16cd883ad4ae61f42cd8f4f4707919c42a29832e3e4ce47381fc54883fcd"
     },
     "connections/stripe": {
       "files": [
         "connections/Stripe.yaml"
       ],
-      "hash": "0188a47db3e6caa3e6286bf7916c88ac3fb985166066c467aa33e1138475d44f"
+      "hash": "e4037688c2fa8d02a73c965cacabee422b8c3e98cae12c79a5d35de01d0410b5"
     },
     "connections/treg": {
       "files": [
@@ -5048,7 +5055,7 @@
         "actions/Login.yaml",
         "templates/actions.yaml.njk"
       ],
-      "hash": "bcae9bda90900fadbc151a6f51aa515cb7d56240bdcadcb60a5f7a9df8576ebf"
+      "hash": "a911caaee4ab0a79f4e4b5f3f2a2e7d8b8a1bdb8cc47da16469e3ede2e2033f1"
     },
     "actions/logout": {
       "files": [
@@ -5064,12 +5071,33 @@
       ],
       "hash": "ecf3316cbba51d8a218eb785a96e5d64ba0e1a819fafa57720e055ce07b91f9d"
     },
+    "actions/mcpopenlink": {
+      "files": [
+        "actions/McpOpenLink.yaml",
+        "templates/actions.yaml.njk"
+      ],
+      "hash": "2b6376608d3568020a6560a71a037ce3eb8cd0b47496ebfd63871526eb709617"
+    },
+    "actions/mcpsendmessage": {
+      "files": [
+        "actions/McpSendMessage.yaml",
+        "templates/actions.yaml.njk"
+      ],
+      "hash": "fed1c41afb6d481c0ef92ec233789565c16ea68764eafcabca377447a6c08a96"
+    },
+    "actions/mcpupdatemodelcontext": {
+      "files": [
+        "actions/McpUpdateModelContext.yaml",
+        "templates/actions.yaml.njk"
+      ],
+      "hash": "90074590ca4af03af13bf45a4c1439ecc5d4b49381f66799acb5c30d0e081530"
+    },
     "actions/pdfmake": {
       "files": [
         "actions/PdfMake.yaml",
         "templates/actions.yaml.njk"
       ],
-      "hash": "4545b651ba9cc31941fe84484f0be40004ba5170c0b3f225238c8c34018e0920"
+      "hash": "bcf47075742985e943af1e23e1d5e5b42818ffb0e854db2efbd098a93fba9bdf"
     },
     "actions/posthogalias": {
       "files": [
@@ -5118,7 +5146,7 @@
         "actions/PostHogInit.yaml",
         "templates/actions.yaml.njk"
       ],
-      "hash": "37c86efeee835191f973bef8a9a198034bb9d2605e1bdaae1b98ee26dfb77d80"
+      "hash": "c699ed52e64af1f3460bd41166cbeba802b6e2e9eaa67f44935c33fa04cae3be"
     },
     "actions/posthogoptin": {
       "files": [
@@ -5365,6 +5393,13 @@
       ],
       "hash": "be0c1763f3c9dc2512d53e9e57652bf6c4640d3eb54b31c74dfba99c1b80b9c9"
     },
+    "operators/_decimal": {
+      "files": [
+        "operators/_decimal.yaml",
+        "templates/operators.yaml.njk"
+      ],
+      "hash": "ee3510d56b687fb0441cd7f9afb2db795e2b0d7bbf96992b7aa60328b5aa5271"
+    },
     "operators/_diff": {
       "files": [
         "operators/_diff.yaml",
@@ -5505,13 +5540,6 @@
       ],
       "hash": "55409c9ec4ea439ce0e179b8c383f2c627a507ca4178c2931babb9bdb4b227ed"
     },
-    "operators/_jsonata": {
-      "files": [
-        "operators/_jsonata.yaml",
-        "templates/operators.yaml.njk"
-      ],
-      "hash": "b17903c39dd5d709a91004adc9f6a34f35dc04af4824798e43138659b19c927b"
-    },
     "operators/_locale": {
       "files": [
         "operators/_locale.yaml",
@@ -5553,6 +5581,13 @@
         "templates/operators.yaml.njk"
       ],
       "hash": "e89b41418e2ff8f6348f9b2d932be48e6b5f6c54bbe20f1d41576a23fdaffa91"
+    },
+    "operators/_mcp": {
+      "files": [
+        "operators/_mcp.yaml",
+        "templates/operators.yaml.njk"
+      ],
+      "hash": "003b1ac926b3d5c220208eae4d9bbbd7e77b26ba0bd129de80b1a28ed1666910"
     },
     "operators/_media": {
       "files": [
@@ -5688,6 +5723,13 @@
       ],
       "hash": "a02456570a6b333523b6f916d6942e567f429e18c35c6a9092a6472beb4ab093"
     },
+    "operators/_response": {
+      "files": [
+        "operators/_response.yaml",
+        "templates/operators.yaml.njk"
+      ],
+      "hash": "c4fe7e800def4ff3fc5018b3c0b9116bd88ffc8ff86943b18e2be33f00983805"
+    },
     "operators/_secret": {
       "files": [
         "operators/_secret.yaml",
@@ -5812,7 +5854,7 @@
         "controls/if.yaml",
         "templates/controls.yaml.njk"
       ],
-      "hash": "fa49dc8d81e9a7cc9ce1b880b693db7e8ccd5335939fb38d299249b5cfbf41f1"
+      "hash": "d46b8123b53961968c7ecc01eb8861e210adeb026a63d2455bab711a4fa4038b"
     },
     "controls/log": {
       "files": [
@@ -5938,13 +5980,13 @@
       "files": [
         "operators/index.yaml"
       ],
-      "hash": "79587292b1162aaa9bb57163c5bad282ee61b37e590916cb7af127642b1f7a8c"
+      "hash": "1b25d0a43827d87da53465e85b34f9a3e3664719f193dd10e9db543e268eaf3a"
     },
     "reference/actions-reference": {
       "files": [
         "actions/index.yaml"
       ],
-      "hash": "af95f653c4419bb2a1ef82fffb937ea7a4e92569e2b3780914dfc8c74b599f69"
+      "hash": "94b3837a66611be31de76bc669f55d9b3b71b349cacebb3ce689e972d2dddba7"
     },
     "reference/connections-reference": {
       "files": [
