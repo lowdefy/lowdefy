@@ -239,7 +239,7 @@ The two `fields` allowlists are different key spaces: `MongoDBTableQuery.fields`
 - Day comparisons (`eq` / `ne` on dates, `before`, `after`, `between` on `date`, `within`) use the days of `timezone` (`getTimeZone`, IANA, default UTC; `getZonedMidnight`, `getZonedParts`, `getDayRange`, `getWithinRange`). The browser filters by the user's local days, so apps pass the user's zone.
 - `compileTableQuery` compiles one aggregation: base `pipeline` (write stages `$out` / `$merge` refused) -> `$match` filter -> `$match` search (`compileSearch`: each word, regex-escaped, must match one `search: true` field) -> `$match` group path -> `$sort` (view sort, then `_id`) before `$facet`, so an index on the match and sort fields serves it -> `$facet { rows: [$skip, $limit, $project] | groups: [$group, $sort, $skip, $limit], total, aggregates?, distinct_<n>? }`. Each `countDistinct` over the whole result counts groups in its own facet branch.
 - `compileProjection`: with `project: true` (default) rows return only `_id`, the `fields` paths and `returnFields`; `project: false` keeps the base pipeline's output.
-- On a tenant connection `injectTenantIntoPipeline` puts the tenant `$match` first; `assertUnscopedPipeline` guards unscoped pipelines.
+- On a tenant connection `injectTenantIntoPipeline` puts the tenant `$match` first (see [Tenant Wall](#tenant-wall) for the `$text` case); `assertUnscopedPipeline` guards unscoped pipelines.
 - `readTableResult` shapes `{ rows, total, groups?, aggregates? }`.
 
 ### MongoDBTableChanges
@@ -316,6 +316,20 @@ Under `auth.organizations.policy: tenant`, `MongoDBCollection` implements the sc
 `tenant` (the verdict: filter every read and stamp every write with `{ field, value }`) and
 `tenantGuard` (`resolveTenancy`), and passes both to the resolver. Helpers live in
 `src/connections/MongoDBCollection/tenant/`.
+
+**Aggregation pipelines** (`injectTenantIntoPipeline.js`). The wall prepends
+`{ $match: { <field>: <value> } }` at every pipeline entry: the root pipeline and each `$lookup` /
+`$unionWith` sub-pipeline, recursing through `$facet` branches. Stages the prepend can not scope
+(`$search`, `$searchMeta`, `$vectorSearch`, `$geoNear` as an entry stage, `$graphLookup` anywhere)
+are refused unless the request declares `tenant: authored`, and are then audited
+(`auditAuthoredClause.js`). The one exception to the prepend is an entry `$match` that holds
+`$text`: MongoDB runs it only as the first stage, so the wall replaces it with
+`{ $match: { $and: [<authored match>, { <field>: <value> }] } }` and prepends nothing. Two `$match`
+stages in a row filter as the `$and` of their filters, so the scope is the same, and the shape is
+the one `applyTenantToFilter` gives a find. `$text` is found by key at any depth of the match
+(`holdsText`); the authored half still passes `assertTenantFieldNotAuthored`. The build check
+(`validateTenantPipelineEntry`, `@lowdefy/build`) does not refuse it and the request needs no
+`tenant: authored`.
 
 **`tenant: none` is read-only** (`assertTenantWritable.js`). A `tenant: none` request on a scoped
 connection gets no verdict and the guard `{ field, readOnly: true }`: it reads rows of every

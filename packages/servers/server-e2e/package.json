@@ -50,7 +50,7 @@
   "dependencies": {
     "@ant-design/cssinjs": "2.1.2",
     "@ant-design/x": "2.10.0",
-    "@hono/node-server": "2.1.7",
+    "@hono/node-server": "2.1.11",
     "@lowdefy/actions-core": "7.4.0",
     "@lowdefy/api": "7.4.0",
     "@lowdefy/block-utils": "7.4.0",
@@ -80,7 +80,7 @@
     "@vitejs/plugin-react": "6.3.0",
     "antd": "6.7.0",
     "dayjs": "1.11.23",
-    "hono": "4.13.18",
+    "hono": "4.13.23",
     "lightningcss": "1.33.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

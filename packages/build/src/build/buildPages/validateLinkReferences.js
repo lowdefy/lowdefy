@@ -27,9 +27,11 @@ function warnHtmlLink({ context, pageIdSet, ref }) {
   if (suggestion) {
     message += ` Did you mean "${suggestion}"?`;
   }
-  context.handleWarning(
-    new ConfigWarning(message, { configKey: ref.configKey, checkSlug: 'link-refs' })
-  );
+  const warning = new ConfigWarning(message, { configKey: ref.configKey, checkSlug: 'link-refs' });
+  // One warning per link per node: a node's links share its file and line,
+  // which warnings are otherwise deduplicated by.
+  warning.dedupKey = `${ref.configKey}\nlink-refs\n${ref.pageId}`;
+  context.handleWarning(warning);
 }
 
 function validateLinkReferences({ linkActionRefs, pageIds, context }) {

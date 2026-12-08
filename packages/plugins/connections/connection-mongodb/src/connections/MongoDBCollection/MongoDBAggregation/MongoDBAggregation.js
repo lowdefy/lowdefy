@@ -48,6 +48,7 @@ async function MongodbAggregation({
   payload,
   request,
   requestId,
+  signal,
   tenant,
   tenantGuard,
 }) {
@@ -57,7 +58,8 @@ async function MongodbAggregation({
   checkOutAndMerge({ pipeline, connection });
   if (tenant) {
     // Recursive $match prepend over the whole pipeline tree - $lookup,
-    // $unionWith, and $facet branches. First-stage-only entry stages and
+    // $unionWith, and $facet branches. An entry $match holding $text gets
+    // the tenant equality merged in instead. First-stage-only entry stages and
     // $graphLookup are refused unless the verdict carries authored: true
     // (tenant: authored on the request), in which case the developer-authored
     // tenant clause is audited against the verdict instead. Also rejects
@@ -71,7 +73,8 @@ async function MongodbAggregation({
   const { collection, logCollection } = await getCollection({ connection });
   let res;
   try {
-    const cursor = await collection.aggregate(pipeline, options);
+    // The request's signal stops the aggregation when nobody waits for it any more.
+    const cursor = await collection.aggregate(pipeline, { ...options, signal });
     res = await cursor.toArray();
     // A read-only pipeline changes nothing, so only a pipeline that writes is logged. Its
     // $merge or $out stage is the last one and returns no documents, so the record holds the
@@ -103,7 +106,7 @@ async function MongodbAggregation({
       );
     }
   } catch (error) {
-    throw mapMongoError(error, { connection, requestType: 'MongoDBAggregation' });
+    throw mapMongoError(error, { connection, requestType: 'MongoDBAggregation', signal });
   }
   return serialize(res);
 }
