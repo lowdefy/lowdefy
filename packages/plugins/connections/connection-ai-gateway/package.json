@@ -45,7 +45,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/gateway": "4.0.142",
+    "@ai-sdk/gateway": "4.0.163",
     "@lowdefy/ai-utils": "7.4.0"
   },
   "devDependencies": {
