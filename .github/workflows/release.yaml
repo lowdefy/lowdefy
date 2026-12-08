@@ -1,8 +1,22 @@
-name: Release
+# The 5.x maintenance line. It publishes under the npm dist-tag `latest-5`, so `latest` stays on 7.x.
+# npm rejects a tag that reads as a version range, such as `v5` or `5.x`. Keep the file name:
+# npm's trusted publisher for every package names release.yaml.
+name: Release 5.x
+# Says what the push was. Whether it publishes is decided by the mode job below, and the report
+# job comments the outcome on the release pull request.
+run-name: >-
+  ${{
+  (github.event_name == 'workflow_dispatch' && 'Release 5.x: run by hand') ||
+  ((contains(github.event.head_commit.message, 'from lowdefy/changeset-release/v5') ||
+  startsWith(github.event.head_commit.message, 'Publish new 5.x release')) &&
+  'Publish 5.x (release pull request merged)') ||
+  'Release 5.x: push to v5'
+  }}
 on:
   push:
     branches:
-      - main
+      - v5
+  workflow_dispatch: {}
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -12,11 +26,89 @@ permissions:
   id-token: write
 
 jobs:
-  release:
-    name: Release
+  # Pending changesets (a fix merged into v5) mean this push opens or updates the "Publish new
+  # 5.x release" PR. No pending changesets mean this push publishes: normally the merge of that
+  # PR. Decided here, on the pushed commit: the changesets action checks out the version branch,
+  # where the changesets are already consumed and the versions bumped, so a check after it would
+  # publish the version branch before its pull request is merged.
+  mode:
+    name: Detect publish mode
+    runs-on: ubuntu-latest
+    if: github.repository == 'lowdefy/lowdefy'
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .changeset
+      # Count only changesets that release a package: the changesets action ignores empty
+      # ones (`changeset --empty`) and opens no PR for them.
+      - id: mode
+        run: |
+          count=0
+          for file in .changeset/*.md; do
+            [ -e "$file" ] || continue
+            [ "$(basename "$file")" = 'README.md' ] && continue
+            if awk '/^---/ { fences++; next } fences == 1 && NF { found = 1 } END { exit !found }' "$file"; then
+              count=$((count + 1))
+            fi
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Versioning only: opens or updates the "Publish new 5.x release" PR. Publishing runs in the
+  # publish job on the merge of that PR.
+  version:
+    name: Open release pull request
+    needs: mode
+    if: needs.mode.outputs.publish == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm i --frozen-lockfile
+
+      - name: Create Release Pull Request
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          version: pnpm release:version
+          createGithubReleases: false
+          commit: 'chore: Publish new 5.x release'
+          title: 'Publish new 5.x release'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        if: steps.changesets.outputs.pullRequestNumber
+        run: |
+          echo "Nothing was published. This push opened or updated the release pull request:" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ github.server_url }}/${{ github.repository }}/pull/${{ steps.changesets.outputs.pullRequestNumber }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # The pull request tests (test-pulls.yml: build and every package's tests on Node 22 and 24),
+  # run again on the commit that publishes. Runs only on a publish push.
+  test:
+    name: Tests
+    needs: mode
+    if: needs.mode.outputs.publish == 'true'
+    uses: ./.github/workflows/test-pulls.yml
+
+  # Needs test, and has no status check in its `if`, so it runs only when test passed. Each step
+  # is idempotent so a re-run recovers cleanly from a config or network error part-way through.
+  publish:
+    name: Publish
+    needs: [mode, test]
+    if: needs.mode.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment: publish
-    if: github.repository == 'lowdefy/lowdefy'
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -31,48 +123,80 @@ jobs:
       - name: Upgrade npm for OIDC trusted publishing
         run: npm install -g npm@latest
 
-      - name: Create Release Pull Request or Publish to npm
-        id: changesets
-        uses: changesets/action@v1
-        with:
-          version: pnpm release:version
-          publish: pnpm release:publish
-          createGithubReleases: false
-          commit: 'chore: Publish new release'
-          title: 'Publish new release'
+      # Attempt the publish, but do not trust its exit code: `changeset publish` fails on
+      # versions that already exist, which is a success condition on a re-run. The verify
+      # step below is the real gate.
+      - name: Publish to npm
+        run: pnpm release:publish || true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
 
+      # Source of truth: every publishable package must be live on npm at its release
+      # version. Missing anything fails the job (a real failure — re-run after fixing).
+      - name: Verify all packages published
+        run: node scripts/verify-published.mjs
+
+      - name: Resolve release version
+        id: version
+        run: echo "version=v$(node -p "require('./packages/cli/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Generate release notes
-        if: steps.changesets.outputs.published == 'true'
-        id: release-notes
         run: |
           npm install -g @anthropic-ai/claude-code
           node scripts/release-notes.mjs --output-file=/tmp/release-notes.md
-
-          # Extract version from script output
-          VERSION=$(node -e "
-            const fs = require('fs');
-            const pkg = JSON.parse(fs.readFileSync('packages/cli/package.json', 'utf-8'));
-            console.log('v' + pkg.version);
-          ")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
+      # Idempotent: query origin so a re-run on a fresh checkout still sees an existing tag.
       - name: Tag release commit
-        if: steps.changesets.outputs.published == 'true'
         run: |
-          git tag ${{ steps.release-notes.outputs.version }} ${{ github.sha }}
-          git push origin ${{ steps.release-notes.outputs.version }}
+          VERSION="${{ steps.version.outputs.version }}"
+          if git ls-remote --tags origin "refs/tags/$VERSION" | grep -q .; then
+            echo "Tag $VERSION already exists, skipping."
+          else
+            git tag "$VERSION" ${{ github.sha }}
+            git push origin "$VERSION"
+          fi
 
+      # Idempotent: only create the release if one does not already exist for this version.
       - name: Create Github Release
-        uses: softprops/action-gh-release@v2
-        if: steps.changesets.outputs.published == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists, skipping."
+          else
+            gh release create "$VERSION" \
+              --draft \
+              --latest=false \
+              --title "$VERSION" \
+              --target ${{ github.sha }} \
+              --notes-file /tmp/release-notes.md
+          fi
+
+  # Whatever happened to the tests and the publish, say so on the merged release pull request
+  # and in the run summary, so nobody has to read the jobs to know whether the release went out.
+  report:
+    name: Report
+    needs: [mode, test, publish]
+    if: always() && needs.mode.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      # GitHub lists draft releases only to a token that can write them.
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
         with:
-          tag_name: ${{ steps.release-notes.outputs.version }}
-          name: ${{ steps.release-notes.outputs.version }}
-          draft: true
-          body_path: /tmp/release-notes.md
-          target_commitish: ${{ github.sha }}
+          sparse-checkout: |
+            scripts
+            packages/cli
+      - run: node scripts/report-release.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIST_TAG: latest-5
+          RELEASE_BRANCH: changeset-release/v5
+          TEST_RESULT: ${{ needs.test.result }}
+          PUBLISH_RESULT: ${{ needs.publish.result }}

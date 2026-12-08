@@ -5,7 +5,7 @@
   "fixed": [["@lowdefy/*", "lowdefy"]],
   "linked": [],
   "access": "restricted",
-  "baseBranch": "main",
+  "baseBranch": "v5",
   "updateInternalDependencies": "patch",
   "ignore": []
 }
