@@ -152,19 +152,74 @@ test('handleAuthRequest accepts a magic-link post from the pinned base URL behin
   expect(result.method).toBe('GET');
 });
 
-test('handleAuthRequest accepts a magic-link post from a configured trusted origin', async () => {
-  const auth = {
-    ...echoAuth,
-    options: { ...echoAuth.options, trustedOrigins: ['https://other.example.com'] },
-  };
-  const result = await handleAuthRequest({
+// The landing page is always on the app's own origin, so a trusted origin
+// BetterAuth would accept for a callbackURL is no reason to accept the post.
+test('handleAuthRequest refuses a magic-link post from another origin listed in trustedOrigins', async () => {
+  const auth = createCountingAuth();
+  auth.options = { ...echoAuth.options, trustedOrigins: ['https://other.example.com'] };
+  const response = await handleAuthRequest({
     auth,
     clientAddress: null,
     request: createVerifyPost({
-      headers: { origin: 'https://other.example.com', host: 'internal:3000' },
+      headers: {
+        origin: 'https://other.example.com',
+        host: 'internal:3000',
+        'sec-fetch-site': 'cross-site',
+      },
     }),
   });
-  expect(result.method).toBe('GET');
+  expect(response.status).toBe(403);
+  expect(auth.calls).toHaveLength(0);
+});
+
+test('handleAuthRequest sends a refused magic-link post to the app error page', async () => {
+  const auth = createCountingAuth();
+  auth.options = {
+    ...echoAuth.options,
+    onAPIError: { errorURL: 'https://app.example.com/auth/error' },
+  };
+  const response = await handleAuthRequest({
+    auth,
+    clientAddress: null,
+    request: createVerifyPost({ headers: { origin: 'https://evil.example.com' } }),
+  });
+  expect(response.status).toBe(303);
+  expect(response.headers.get('location')).toBe(
+    'https://app.example.com/auth/error?error=INVALID_ORIGIN'
+  );
+  expect(auth.calls).toHaveLength(0);
+});
+
+// Unpinned, the error page is an app-relative path; it stays on the host the
+// post came to.
+test('handleAuthRequest resolves an app-relative error page for a refused magic-link post', async () => {
+  const auth = {
+    ...echoAuth,
+    options: { basePath: '/api/auth', onAPIError: { errorURL: '/auth/error' } },
+  };
+  const response = await handleAuthRequest({
+    auth,
+    clientAddress: null,
+    request: createVerifyPost({ headers: {} }),
+  });
+  expect(response.status).toBe(303);
+  expect(response.headers.get('location')).toBe(
+    'https://app.example.com/auth/error?error=INVALID_ORIGIN'
+  );
+});
+
+test('handleAuthRequest drops the query on the magic-link post URL itself', async () => {
+  const result = await handleAuthRequest({
+    auth: echoAuth,
+    clientAddress: null,
+    request: createStandIn({
+      method: 'POST',
+      url: `${VERIFY_URL}?token=fromquery&foo=1`,
+      headers: { origin: 'https://app.example.com', host: 'app.example.com' },
+      body: 'callbackURL=%2Fdashboard',
+    }),
+  });
+  expect(result.url).toBe(`${VERIFY_URL}?callbackURL=%2Fdashboard`);
 });
 
 test.each([

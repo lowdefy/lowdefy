@@ -581,12 +581,33 @@ test('a ?callbackUrl= query hiding another host behind a tab falls back to the h
 
 // The magic-link landing page: the engine put the verify query in this page's
 // URL fragment, so the defaults come from there and the action posts them to the
-// verify route on a real click. A fake document records the form it submits.
+// verify route on a real click. A fake document records the form it submits,
+// and replaceState rewrites the fake location as a browser's would.
 function setupVerify({ hash = '', search = '' } = {}) {
   const context = setup();
   const { window: win } = context.lowdefy._internal.globals;
   Object.assign(win.location, { hash, search, pathname: '/magic-link' });
-  win.history = { state: { key: 'k1' }, replaceState: vi.fn() };
+  win.history = {
+    state: { key: 'k1' },
+    replaceState: vi.fn((state, title, path) => {
+      const replaced = new URL(path, 'https://app.lowdefy.test');
+      Object.assign(win.location, {
+        hash: replaced.hash,
+        search: replaced.search,
+        pathname: replaced.pathname,
+      });
+    }),
+  };
+  const pageshowListeners = [];
+  win.addEventListener = vi.fn((name, listener) => {
+    if (name === 'pageshow') {
+      pageshowListeners.push(listener);
+    }
+  });
+  // The page coming back from the browser's back-forward cache.
+  const restoreFromCache = () => {
+    pageshowListeners.splice(0).forEach((listener) => listener({ persisted: true }));
+  };
   const submitted = [];
   const createElement = (tag) => {
     const element = { tag, children: [], appendChild: (child) => element.children.push(child) };
@@ -606,8 +627,67 @@ function setupVerify({ hash = '', search = '' } = {}) {
     body: { appendChild: vi.fn() },
     createElement: vi.fn(createElement),
   };
-  return { ...context, submitted, history: win.history };
+  return { ...context, submitted, history: win.history, restoreFromCache };
 }
+
+test('magicLinkVerify posts once when the button is clicked twice', () => {
+  const { auth, lowdefy, submitted } = setupVerify({ hash: '#token=abc123' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  const second = magicLinkVerify();
+  expect(submitted).toHaveLength(1);
+  expect(second.response).toEqual({ url: '/api/auth/magic-link/verify' });
+});
+
+// The first click cleared the token from the URL; the page the browser brings
+// back on Back still posts it, so the server says what became of the token.
+test('magicLinkVerify posts the kept token again on a page restored from the back-forward cache', () => {
+  const { auth, lowdefy, submitted, restoreFromCache } = setupVerify({
+    hash: '#token=abc123&callbackURL=%2Freports',
+  });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(lowdefy._internal.globals.window.location.hash).toBe('');
+  restoreFromCache();
+  magicLinkVerify();
+  expect(submitted.map(({ fields }) => fields)).toEqual([
+    { token: 'abc123', callbackURL: '/reports' },
+    { token: 'abc123', callbackURL: '/reports' },
+  ]);
+});
+
+test('magicLinkVerify keeps a token from the old ?token= form for a restored page', () => {
+  const { auth, lowdefy, submitted, restoreFromCache } = setupVerify({ search: '?token=abc123' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(lowdefy._internal.globals.window.location.search).toBe('');
+  restoreFromCache();
+  magicLinkVerify();
+  expect(submitted.map(({ fields }) => fields)).toEqual([{ token: 'abc123' }, { token: 'abc123' }]);
+});
+
+test('magicLinkVerify reads a new link in place of the one an earlier run kept', () => {
+  const { auth, lowdefy, submitted, restoreFromCache } = setupVerify({ hash: '#token=first' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  restoreFromCache();
+  lowdefy._internal.globals.window.location.hash = '#token=second';
+  magicLinkVerify();
+  expect(submitted.map(({ fields }) => fields.token)).toEqual(['first', 'second']);
+});
+
+// The mobile shell's own screens: a location that can open a URL, a document
+// with no forms, and no history.
+test('magicLinkVerify throws a clear error on a host without a browser history or forms', () => {
+  const { auth, lowdefy, assign } = setup();
+  lowdefy._internal.globals.window.location.hash = '#token=abc123';
+  lowdefy._internal.globals.document = { visibilityState: 'visible' };
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  expect(() => magicLinkVerify()).toThrow(
+    'MagicLinkVerify runs only in a web browser. In the mobile app, sign-in goes through the sign-in sheet.'
+  );
+  expect(assign).not.toHaveBeenCalled();
+});
 
 test('magicLinkVerify posts the token from the URL fragment to the verify route', () => {
   const { auth, lowdefy, assign, submitted } = setupVerify({ hash: '#token=abc123' });

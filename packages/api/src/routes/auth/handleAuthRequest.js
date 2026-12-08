@@ -28,7 +28,7 @@ const CLIENT_ADDRESS_HEADER = 'x-lowdefy-client-address';
 
 // The fields MagicLinkVerify posts: the token and the destinations BetterAuth
 // put on the verify URL it minted. Nothing else is carried onto the verify
-// query.
+// query, including any query on the post's own URL.
 const MAGIC_LINK_VERIFY_FIELDS = ['token', 'callbackURL', 'newUserCallbackURL', 'errorCallbackURL'];
 
 // A form of four short fields. Anything larger is not MagicLinkVerify.
@@ -46,31 +46,48 @@ function isMagicLinkVerifyPost({ auth, request }) {
 // its host's request logs or a Referer header receive. The post becomes the
 // GET BetterAuth serves, built inside the server and handed to auth.handler as
 // a real Request, so BetterAuth's checks and Lowdefy's request hooks run as
-// on the GET path. BetterAuth checks no Origin on a GET, so the post's Origin
-// is checked here: a post from another site would sign the visitor in to the
-// account whose token that site holds. The origins accepted are the request's
-// own host, the pinned base URL and any trusted origins configured as strings
-// (the origins BetterAuth trusts), as for the mobile sign-in confirmation.
-// The first X-Forwarded-Host is accepted too, for a proxy that rewrites Host:
-// a form post from another site cannot set that header.
+// on the GET path.
+//
+// The post comes only from the landing page, which MagicLinkVerify runs on and
+// which the email links to on the app's own origin, so only a same-origin post
+// is accepted: the request's own host, the pinned base URL (behind a proxy
+// that rewrites Host), or the first X-Forwarded-Host, which a form post from
+// another site cannot set. This keeps the post route from becoming a second
+// cross-site way in. It does not on its own stop a site from signing a visitor
+// in to an account whose token it holds: BetterAuth's GET verify route still
+// answers a plain link, as it must for apps with no landing page.
 //
 // Under Referrer-Policy: no-referrer a browser sends Origin: null on a
 // same-origin form post. BetterAuth accepts that when Sec-Fetch-Site, which
 // page script cannot set, says same-origin, and so does this check; without
 // Sec-Fetch-Site a null Origin is refused.
 function isMagicLinkPostAllowed({ auth, request }) {
-  const getHeader = (name) => request.headers.get(name);
+  function getHeader(name) {
+    return request.headers.get(name);
+  }
   if (getHeader('origin') === 'null') {
     return getHeader('sec-fetch-site') === 'same-origin';
   }
   return isSameOriginRequest({
     getHeader,
     acceptForwardedHost: true,
-    publicOrigins: [
-      auth.options.baseURL,
-      ...(type.isArray(auth.options.trustedOrigins) ? auth.options.trustedOrigins : []),
-    ].filter((origin) => type.isString(origin)),
+    publicOrigins: type.isString(auth.options.baseURL) ? [auth.options.baseURL] : [],
   });
+}
+
+// A refused post was a person's click on the landing page (a proxy or browser
+// setting that drops the Origin header, say), so it goes to the app's error
+// page with BetterAuth's own code, as a failed verify does, rather than to a
+// bare text page. The error page comes from the app's config, never from the
+// refused post. 303 turns the post into a GET.
+function refuseMagicLinkPost({ auth, request }) {
+  const errorURL = auth.options.onAPIError?.errorURL;
+  if (!type.isString(errorURL)) {
+    return new Response('Forbidden.', { status: 403 });
+  }
+  const location = new URL(errorURL, request.url);
+  location.searchParams.set('error', 'INVALID_ORIGIN');
+  return new Response(null, { status: 303, headers: { location: location.href } });
 }
 
 // Reads the body a chunk at a time and stops past the limit, so an oversized
@@ -102,7 +119,7 @@ async function readLimitedBody({ request, limit }) {
 async function getMagicLinkVerifyRequest({ auth, request, headers }) {
   const sameOrigin = isMagicLinkPostAllowed({ auth, request });
   if (!sameOrigin) {
-    return { response: new Response('Forbidden.', { status: 403 }) };
+    return { response: refuseMagicLinkPost({ auth, request }) };
   }
   const body = await readLimitedBody({ request, limit: MAX_MAGIC_LINK_FORM_LENGTH });
   if (body === null) {
@@ -110,6 +127,7 @@ async function getMagicLinkVerifyRequest({ auth, request, headers }) {
   }
   const form = new URLSearchParams(body);
   const verifyUrl = new URL(request.url);
+  verifyUrl.search = '';
   MAGIC_LINK_VERIFY_FIELDS.forEach((field) => {
     if (form.has(field)) {
       verifyUrl.searchParams.set(field, form.get(field));

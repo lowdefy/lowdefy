@@ -861,13 +861,50 @@ function createAuthMethods(lowdefy, auth) {
   // fragment, and the server turns the post into BetterAuth's verify request
   // (handleAuthRequest), so no request log or Referer header holds the token.
   // The token is cleared from the URL first, so it stays out of browser history.
+  //
+  // Clearing it means a second run cannot read it from the URL again, so the
+  // first run keeps what the link carried (magicLinkParams). A second click
+  // while the post is in flight sends nothing (magicLinkPosted): a second post
+  // would abort the first navigation after the server may already have spent
+  // the token, and the person would land on INVALID_TOKEN although signed in.
+  // A page the browser restores from its back-forward cache can post again,
+  // and the server answers that post as it answers any spent token.
+  let magicLinkParams = null;
+  let magicLinkPosted = false;
+
+  // A URL that carries a token is a new link, so it replaces what an earlier
+  // run kept; a URL without one is this page after a run cleared it.
+  function readMagicLinkParams(win) {
+    const fragment = new URLSearchParams(win.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(win.location.search);
+    if (magicLinkParams === null || fragment.has('token') || query.has('token')) {
+      magicLinkParams = { fragment, query };
+    }
+    return magicLinkParams;
+  }
+
   function magicLinkVerify({ callbackUrl, errorCallbackUrl, newUserCallbackUrl, token } = {}) {
     const { globals } = lowdefy._internal;
     const win = globals.window;
     const doc = globals.document;
-    const linkFragment = new URLSearchParams(win.location.hash.replace(/^#/, ''));
-    const linkQuery = new URLSearchParams(win.location.search);
-    const readLinkParam = (key) => linkFragment.get(key) ?? linkQuery.get(key);
+    // The mobile shell signs in through the web sign-in page in a system sheet,
+    // where this runs in a browser. Its own screens have no history to clear
+    // and no form to post.
+    if (type.isNone(win.history) || type.isNone(doc?.createElement)) {
+      throw new Error(
+        'MagicLinkVerify runs only in a web browser. In the mobile app, sign-in goes through the sign-in sheet.'
+      );
+    }
+    // BetterAuth's mount, which AuthConfigured gives the client as
+    // `${basePath}/api/auth`.
+    const url = `${lowdefy.basePath ?? ''}/api/auth/magic-link/verify`;
+    if (magicLinkPosted) {
+      return stopChain({ url });
+    }
+    const { fragment: linkFragment, query: linkQuery } = readMagicLinkParams(win);
+    function readLinkParam(key) {
+      return linkFragment.get(key) ?? linkQuery.get(key);
+    }
     const verifyToken = type.isString(token) ? token : readLinkParam('token');
     if (!type.isString(verifyToken) || verifyToken === '') {
       throw new Error(
@@ -904,18 +941,17 @@ function createAuthMethods(lowdefy, auth) {
     }
 
     // A link in the older ?token= form carries the token in the query, so it
-    // is dropped there too, which also keeps it out of the post's Referer.
-    linkQuery.delete('token');
-    const search = linkQuery.toString();
+    // is dropped there too, which also keeps it out of the post's Referer. A
+    // copy is edited, so a later run still finds the token in what was kept.
+    const keptQuery = new URLSearchParams(linkQuery);
+    keptQuery.delete('token');
+    const search = keptQuery.toString();
     win.history.replaceState(
       win.history.state,
       '',
       `${win.location.pathname}${search === '' ? '' : `?${search}`}`
     );
 
-    // BetterAuth's mount, which AuthConfigured gives the client as
-    // `${basePath}/api/auth`.
-    const url = `${lowdefy.basePath ?? ''}/api/auth/magic-link/verify`;
     const form = doc.createElement('form');
     form.method = 'POST';
     form.action = url;
@@ -927,6 +963,18 @@ function createAuthMethods(lowdefy, auth) {
       form.appendChild(input);
     });
     doc.body.appendChild(form);
+    magicLinkPosted = true;
+    // A page restored from the back-forward cache keeps this closure, so the
+    // button works again there instead of doing nothing.
+    win.addEventListener(
+      'pageshow',
+      (event) => {
+        if (event.persisted) {
+          magicLinkPosted = false;
+        }
+      },
+      { once: true }
+    );
     form.submit();
     return stopChain({ url });
   }
