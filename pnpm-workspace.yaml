@@ -90,9 +90,6 @@ overrides:
   twrnc>react-native: '-'
 
 packageExtensions:
-  echarts-for-react:
-    dependencies:
-      tslib: '*'
   # The preset maps every `react-native` import to require.resolve('react-native') from its own
   # folder but does not declare it, so pnpm resolved it through the hidden hoist to whichever
   # react-native instance won, sometimes one bound to the web packages' React. As a peer it gets

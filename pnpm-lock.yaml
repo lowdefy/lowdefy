@@ -52,7 +52,7 @@ overrides:
   zod@>=4 <4.6.6: ^4.6.6
   twrnc>react-native: '-'
 
-packageExtensionsChecksum: sha256-dptMdhtPOmVHhdOUJVy5UqQfNtv3MSGgLoPTzU77aAE=
+packageExtensionsChecksum: sha256-MAz1kyuO3px3+fcbXoxIe/8bB41Q9QpElHhNNAWOov8=
 
 patchedDependencies:
   buffer-equal-constant-time@1.0.1:
@@ -1090,8 +1090,8 @@ importers:
         specifier: 6.1.0
         version: 6.1.0
       echarts-for-react:
-        specifier: 3.0.6
-        version: 3.0.6(echarts@6.1.0)(react@19.3.1)
+        specifier: 3.1.0
+        version: 3.1.0(echarts@6.1.0)(react@19.3.1)
     devDependencies:
       '@lowdefy/block-dev-e2e':
         specifier: 7.4.0
@@ -8706,8 +8706,8 @@ packages:
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
 
-  echarts-for-react@3.0.6:
-    resolution: {integrity: sha512-4zqLgTGWS3JvkQDXjzkR1k1CHRdpd6by0988TWMJgnvDytegWLbeP/VNZmMa+0VJx2eD7Y632bi2JquXDgiGJg==}
+  echarts-for-react@3.1.0:
+    resolution: {integrity: sha512-P/NqSdIDF7oFktmqKLP2Ga9+e5h1g2yjF8k/lLAmJjjeXEFn7UGA1ynZSrqFdMR6RzKDXt+vEeTaWnotK7evag==}
     peerDependencies:
       echarts: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0
       react: ^15.0.0 || >=16.0.0
@@ -18841,7 +18841,7 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  echarts-for-react@3.0.6(echarts@6.1.0)(react@19.3.1):
+  echarts-for-react@3.1.0(echarts@6.1.0)(react@19.3.1):
     dependencies:
       echarts: 6.1.0
       fast-deep-equal: 3.1.3

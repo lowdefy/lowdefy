@@ -48,7 +48,8 @@ function createInertWebSocketClient({ onBrowserOnly }) {
         const timer = setTimeout(() => {
           pending.delete(websocketId);
           resolve();
-          handlers.onConnected();
+          // A headless subscribe always answers a subscribe() call, never a reconnect.
+          handlers.onConnected({ resubscribed: false });
         }, 0);
         pending.set(websocketId, { resolve, timer });
       });
