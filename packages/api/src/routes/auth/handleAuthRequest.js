@@ -80,14 +80,21 @@ function isMagicLinkPostAllowed({ auth, request }) {
 // page with BetterAuth's own code, as a failed verify does, rather than to a
 // bare text page. The error page comes from the app's config, never from the
 // refused post. 303 turns the post into a GET.
-function refuseMagicLinkPost({ auth, request }) {
+//
+// Unpinned, the error page is an app-relative path, and it stays relative in
+// the Location header, as BetterAuth sends it: the browser resolves it against
+// the address it posted to. request.url holds the internal host behind a proxy
+// that rewrites Host, so resolving it here would send the person there.
+function refuseMagicLinkPost({ auth }) {
   const errorURL = auth.options.onAPIError?.errorURL;
   if (!type.isString(errorURL)) {
     return new Response('Forbidden.', { status: 403 });
   }
-  const location = new URL(errorURL, request.url);
+  const isAbsolute = URL.canParse(errorURL);
+  const location = new URL(errorURL, 'http://relative.invalid');
   location.searchParams.set('error', 'INVALID_ORIGIN');
-  return new Response(null, { status: 303, headers: { location: location.href } });
+  const href = isAbsolute ? location.href : `${location.pathname}${location.search}`;
+  return new Response(null, { status: 303, headers: { location: href } });
 }
 
 // Reads the body a chunk at a time and stops past the limit, so an oversized
@@ -119,7 +126,7 @@ async function readLimitedBody({ request, limit }) {
 async function getMagicLinkVerifyRequest({ auth, request, headers }) {
   const sameOrigin = isMagicLinkPostAllowed({ auth, request });
   if (!sameOrigin) {
-    return { response: refuseMagicLinkPost({ auth, request }) };
+    return { response: refuseMagicLinkPost({ auth }) };
   }
   const body = await readLimitedBody({ request, limit: MAX_MAGIC_LINK_FORM_LENGTH });
   if (body === null) {

@@ -190,9 +190,10 @@ test('handleAuthRequest sends a refused magic-link post to the app error page', 
   expect(auth.calls).toHaveLength(0);
 });
 
-// Unpinned, the error page is an app-relative path; it stays on the host the
-// post came to.
-test('handleAuthRequest resolves an app-relative error page for a refused magic-link post', async () => {
+// Unpinned, the error page is an app-relative path. It stays relative, so the
+// browser resolves it against the address it posted to, not the host a proxy
+// rewrote request.url to.
+test('handleAuthRequest keeps an app-relative error page relative for a refused magic-link post', async () => {
   const auth = {
     ...echoAuth,
     options: { basePath: '/api/auth', onAPIError: { errorURL: '/auth/error' } },
@@ -203,9 +204,7 @@ test('handleAuthRequest resolves an app-relative error page for a refused magic-
     request: createVerifyPost({ headers: {} }),
   });
   expect(response.status).toBe(303);
-  expect(response.headers.get('location')).toBe(
-    'https://app.example.com/auth/error?error=INVALID_ORIGIN'
-  );
+  expect(response.headers.get('location')).toBe('/auth/error?error=INVALID_ORIGIN');
 });
 
 test('handleAuthRequest drops the query on the magic-link post URL itself', async () => {
