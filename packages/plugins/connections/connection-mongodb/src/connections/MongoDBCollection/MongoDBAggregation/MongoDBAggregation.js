@@ -15,10 +15,14 @@
 */
 
 import { ConfigError } from '@lowdefy/errors';
+import { type } from '@lowdefy/helpers';
 
+import excludeLogFields from '../excludeLogFields.js';
 import getCollection from '../getCollection.js';
 import mapMongoError from '../mapMongoError.js';
+import getCollectionWriteStage from '../tenant/getCollectionWriteStage.js';
 import injectTenantIntoPipeline from '../tenant/injectTenantIntoPipeline.js';
+import stampTenantOnLogRecord from '../tenant/stampTenantOnLogRecord.js';
 import { assertUnscopedPipeline } from '../tenant/guardUnscopedWrite.js';
 import { serialize, deserialize } from '../serialize.js';
 import requestMetas from '../requestMetas.js';
@@ -27,7 +31,7 @@ import schema from './schema.js';
 function checkOutAndMerge({ pipeline, connection }) {
   if (connection.write !== true) {
     pipeline.forEach((stage) => {
-      if (stage.$out != null || stage.$merge != null) {
+      if (getCollectionWriteStage({ stage })) {
         throw new ConfigError(
           'Connection does not allow writes and aggregation pipeline contains a "$merge" or "$out" stage.'
         );
@@ -36,14 +40,26 @@ function checkOutAndMerge({ pipeline, connection }) {
   }
 }
 
-async function MongodbAggregation({ request, connection, signal, tenant, tenantGuard }) {
+async function MongodbAggregation({
+  blockId,
+  connection,
+  connectionId,
+  pageId,
+  payload,
+  request,
+  requestId,
+  signal,
+  tenant,
+  tenantGuard,
+}) {
   const deserializedRequest = deserialize(request);
   const { options } = deserializedRequest;
   let { pipeline } = deserializedRequest;
   checkOutAndMerge({ pipeline, connection });
   if (tenant) {
     // Recursive $match prepend over the whole pipeline tree - $lookup,
-    // $unionWith, and $facet branches. First-stage-only entry stages and
+    // $unionWith, and $facet branches. An entry $match holding $text gets
+    // the tenant equality merged in instead. First-stage-only entry stages and
     // $graphLookup are refused unless the verdict carries authored: true
     // (tenant: authored on the request), in which case the developer-authored
     // tenant clause is audited against the verdict instead. Also rejects
@@ -54,12 +70,41 @@ async function MongodbAggregation({ request, connection, signal, tenant, tenantG
   if (tenantGuard) {
     assertUnscopedPipeline({ pipeline, field: tenantGuard.field, readOnly: tenantGuard.readOnly });
   }
-  const { collection } = await getCollection({ connection });
+  const { collection, logCollection } = await getCollection({ connection });
   let res;
   try {
     // The request's signal stops the aggregation when nobody waits for it any more.
     const cursor = await collection.aggregate(pipeline, { ...options, signal });
     res = await cursor.toArray();
+    // A read-only pipeline changes nothing, so only a pipeline that writes is logged. Its
+    // $merge or $out stage is the last one and returns no documents, so the record holds the
+    // pipeline and no response. With `explain` set, even to false, the driver only asks the
+    // server to plan the pipeline, so nothing is written and nothing is logged.
+    if (
+      logCollection &&
+      type.isNone(options?.explain) &&
+      pipeline.some((stage) => getCollectionWriteStage({ stage }))
+    ) {
+      await logCollection.insertOne(
+        stampTenantOnLogRecord({
+          record: excludeLogFields({
+            connection,
+            record: {
+              args: { pipeline, options },
+              blockId,
+              connectionId,
+              pageId,
+              payload,
+              requestId,
+              timestamp: new Date(),
+              type: 'MongoDBAggregation',
+              meta: connection.changeLog?.meta,
+            },
+          }),
+          tenant,
+        })
+      );
+    }
   } catch (error) {
     throw mapMongoError(error, { connection, requestType: 'MongoDBAggregation', signal });
   }

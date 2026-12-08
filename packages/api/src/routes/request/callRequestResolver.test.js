@@ -871,3 +871,21 @@ test('a reported error that the resolver then throws leaves as the error that wa
   expect(caught).toBe(context.handleError.mock.calls[0][0]);
   expect(caught.source).toBe('pages/home.yaml:12');
 });
+
+test('a request in a nested endpoint reaches its resolver keyed by its own endpoint', async () => {
+  const context = createTestContext();
+  let received;
+  const requestResolver = vi.fn((args) => {
+    received = args;
+    return 'ok';
+  });
+  await callRequestResolver(context, {
+    connectionProperties: {},
+    endpointDepth: 1,
+    requestConfig: { ...requestConfig, stepId: 'inner_step', endpointId: 'inner_endpoint' },
+    requestProperties: {},
+    requestResolver,
+  });
+  expect(received.endpointId).toBe('inner_endpoint');
+  expect(received.requestId).toBe('inner_step');
+});

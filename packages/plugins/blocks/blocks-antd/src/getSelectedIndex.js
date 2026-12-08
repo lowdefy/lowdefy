@@ -14,9 +14,7 @@
   limitations under the License.
 */
 
-import { get, type } from '@lowdefy/helpers';
-
-import serializeSelectorValue from './serializeSelectorValue.js';
+import { serializeSelectorValue, type } from '@lowdefy/helpers';
 
 // Maps the current block value to the index (or indices) of the matching entry built by
 // getSelectorOptions. Matching is by identity: when `primaryKey` names a field, that field is
@@ -25,19 +23,15 @@ import serializeSelectorValue from './serializeSelectorValue.js';
 // object-valued options). `valueKey` is only a build-time extraction key in getSelectorOptions —
 // by match time the stored value is already the unwrapped entry value, so it must not drive
 // identity here (reusing it projected a missing `.value` off the bare value and broke matching).
-const serialize = serializeSelectorValue;
-
-const getSelectedIndex = (value, entries, { properties = {}, multiple } = {}) => {
+function getSelectedIndex(value, entries, { properties = {}, multiple } = {}) {
   const { primaryKey } = properties;
-  const project = (val) =>
-    type.isString(primaryKey) && type.isObject(val) ? get(val, primaryKey) : val;
-  const idOfValue = (v) => project(v);
-  const idOfEntry = (entry) => project(type.isPrimitive(entry) ? entry : entry.value);
+  const idOfEntry = (entry) =>
+    serializeSelectorValue({ primaryKey, value: type.isPrimitive(entry) ? entry : entry.value });
 
   const findIndex = (v) => {
-    const target = serialize(idOfValue(v));
+    const target = serializeSelectorValue({ primaryKey, value: v });
     for (let i = 0; i < entries.length; i += 1) {
-      if (serialize(idOfEntry(entries[i])) === target) return `${i}`;
+      if (idOfEntry(entries[i]) === target) return `${i}`;
     }
     return undefined;
   };
@@ -46,6 +40,6 @@ const getSelectedIndex = (value, entries, { properties = {}, multiple } = {}) =>
     return (type.isArray(value) ? value : []).map((v) => findIndex(v));
   }
   return findIndex(value);
-};
+}
 
 export default getSelectedIndex;

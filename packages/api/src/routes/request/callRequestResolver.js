@@ -20,6 +20,7 @@ import createReportError from './createReportError.js';
 import createWalledResolver from './createWalledResolver.js';
 import invokeEndpoint from '../endpoints/invokeEndpoint.js';
 import isCancelledBySignal from '../../context/isCancelledBySignal.js';
+import readRequestEndpointId from './readRequestEndpointId.js';
 import toResolverError from './toResolverError.js';
 
 async function callRequestResolver(
@@ -36,13 +37,14 @@ async function callRequestResolver(
     tenantGuard,
   }
 ) {
-  const { blockId, endpointId, logger, pageId, payload, signal } = context;
+  const { blockId, logger, pageId, payload, signal } = context;
+  const endpointId = readRequestEndpointId(context, { requestConfig });
   // stepId for endpoint steps (after build), requestId for page requests
   const stepOrRequestId = requestConfig.stepId ?? requestConfig.requestId;
   // stepId, not requestId: on a log line or an error requestId is the HTTP request's id
   // (context.rid) everywhere else.
   const fields = {
-    endpointId: requestConfig.endpointId ?? endpointId,
+    endpointId,
     stepId: stepOrRequestId,
     connectionId: requestConfig.connectionId,
   };
