@@ -24,6 +24,12 @@ import createUserBeforeHook from './hooks/createUserBeforeHook.js';
 import getBetterAuthConfig from './getBetterAuthConfig.js';
 import buildRequestHooks from './requestHooks/buildRequestHooks.js';
 
+// mcp.json as the build writes it for an app with no MCP views.
+const mcpJsonWithoutViews = {
+  configured: false,
+  views: { configured: false, pages: {}, sources: [] },
+};
+
 // Contract test against the installed BetterAuth release for the
 // refused-sign-in redirect on /magic-link/verify (createSignInRefusedRedirectHook).
 // The first test pins the upstream gap: without the hook, the endpoint answers
@@ -150,8 +156,8 @@ test.each([
   ['an empty errorCallbackURL', { callbackURL: '/home', errorCallbackURL: '' }],
   ['no callbackURL', {}],
   [
-    'an encoded errorCallbackURL',
-    { callbackURL: '/home', errorCallbackURL: '%2Fa%2Flogin%3Fx%3D1' },
+    'an encoded value in the errorCallbackURL query',
+    { callbackURL: '/home', errorCallbackURL: '/login?next=%2Fa%3Fx%3D1%26y%3D2' },
   ],
   ['an absolute errorCallbackURL', { callbackURL: '/home', errorCallbackURL: `${ORIGIN}/e?x=1` }],
 ])('a refusal lands where an expired link does, with %s', async (_, query) => {
@@ -236,6 +242,7 @@ async function createInviteOnlyAuth() {
   const links = [];
   let auth;
   const options = getBetterAuthConfig({
+    mcpJson: mcpJsonWithoutViews,
     appMeta: { name: 'Test App', slug: 'test-app' },
     authJson: {
       configured: true,
