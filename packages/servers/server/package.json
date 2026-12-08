@@ -48,8 +48,8 @@
   "dependencies": {
     "@ant-design/cssinjs": "2.1.2",
     "@ant-design/x": "2.10.0",
-    "@better-auth/oauth-provider": "1.7.20",
-    "@better-auth/passkey": "1.7.20",
+    "@better-auth/oauth-provider": "1.7.30",
+    "@better-auth/passkey": "1.7.30",
     "@hono/mcp": "0.3.5",
     "@hono/node-server": "2.1.11",
     "@lowdefy/actions-core": "7.4.0",
@@ -85,7 +85,7 @@
     "@tailwindcss/postcss": "4.3.5",
     "@vitejs/plugin-react": "6.3.0",
     "antd": "6.7.0",
-    "better-auth": "1.7.20",
+    "better-auth": "1.7.30",
     "dayjs": "1.11.23",
     "hono": "4.13.23",
     "lightningcss": "1.33.0",
@@ -93,7 +93,7 @@
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.5",
     "vite": "8.3.8",
-    "ws": "8.22.2"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@lowdefy/build": "7.4.0",

@@ -45,7 +45,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.102",
+    "@ai-sdk/anthropic": "4.0.115",
     "@lowdefy/ai-utils": "7.4.0"
   },
   "devDependencies": {
