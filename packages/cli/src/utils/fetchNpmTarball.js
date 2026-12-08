@@ -59,8 +59,14 @@ async function fetchNpmTarball({ packageName, version, directory }) {
     );
   }
   await fs.promises.mkdir(directory, { recursive: true });
-  // strip removes the leading package/ directory from each path.
-  await extract({ input: tarball.data, cwd: directory, strip: 1 });
+  // strict turns tar's warnings into errors, so an entry that would land
+  // outside the directory stops the extraction instead of being skipped.
+  await extract({
+    input: tarball.data,
+    cwd: directory,
+    strict: true,
+    strip: 1, // Removes the leading package/ directory from each path
+  });
 }
 
 export default fetchNpmTarball;
