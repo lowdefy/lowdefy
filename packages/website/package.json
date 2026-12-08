@@ -64,12 +64,5 @@
     "globals": "17.14.0",
     "postcss": "^8.4.0",
     "tailwindcss": "^4.3.5"
-  },
-  "overrides": {
-    "postcss": "$postcss",
-    "prismjs": "^1.30.0",
-    "source-map-js": "^1.2.2",
-    "dompurify": "^3.5.0",
-    "cross-spawn": "^7.1.1"
   }
 }
