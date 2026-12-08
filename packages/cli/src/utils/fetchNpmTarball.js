@@ -14,9 +14,10 @@
   limitations under the License.
 */
 
+import fs from 'node:fs';
+
 import axios from 'axios';
-import decompress from 'decompress';
-import decompressTargz from 'decompress-targz';
+import { extract } from 'tar';
 
 async function fetchNpmTarball({ packageName, version, directory }) {
   const registryUrl = `https://registry.npmjs.org/${packageName}`;
@@ -57,10 +58,9 @@ async function fetchNpmTarball({ packageName, version, directory }) {
       `Package "${packageName}" tarball could not be found at ${packageInfo.data.versions[version].dist.tarball}.`
     );
   }
-  await decompress(tarball.data, directory, {
-    plugins: [decompressTargz()],
-    strip: 1, // Removes leading /package dir from the file path
-  });
+  await fs.promises.mkdir(directory, { recursive: true });
+  // strip removes the leading package/ directory from each path.
+  await extract({ input: tarball.data, cwd: directory, strip: 1 });
 }
 
 export default fetchNpmTarball;

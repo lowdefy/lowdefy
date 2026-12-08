@@ -17,11 +17,9 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { createGunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
-import { Unpack } from 'tar';
+import { extract } from 'tar';
 import { ConfigError } from '@lowdefy/errors';
 
 const execFileAsync = promisify(execFile);
@@ -49,14 +47,7 @@ async function extractTarball(body, destDir) {
 
   // GitHub tarballs have a top-level directory like {owner}-{repo}-{sha}/
   // We strip it so contents extract directly into destDir
-  await pipeline(
-    body,
-    createGunzip(),
-    new Unpack({
-      cwd: destDir,
-      strip: 1,
-    })
-  );
+  await extract({ input: body, cwd: destDir, strip: 1 });
 }
 
 async function fetchGitHubModule(source, context) {

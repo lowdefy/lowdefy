@@ -39,7 +39,7 @@
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "pdfmake": "0.2.7"
+    "pdfmake": "0.2.23"
   },
   "devDependencies": {
     "@jest/globals": "28.1.3",

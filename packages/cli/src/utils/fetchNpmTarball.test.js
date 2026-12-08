@@ -18,18 +18,29 @@
 
 import { jest } from '@jest/globals';
 
-// TODO: not testing decompress
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-jest.mock('decompress');
-jest.mock('decompress-targz');
+import { create } from 'tar';
 
-const directory = 'directory';
+const directory = path.join(os.tmpdir(), `lowdefy-fetch-npm-tarball-${process.pid}`);
+const source = `${directory}-source`;
 
-jest.unstable_mockModule('decompress', () => {
-  const mockDecompress = jest.fn();
-  return {
-    default: mockDecompress,
-  };
+async function createTarball() {
+  fs.mkdirSync(path.join(source, 'package', 'lib'), { recursive: true });
+  fs.writeFileSync(path.join(source, 'package', 'package.json'), '{"name":"valid-package"}');
+  fs.writeFileSync(path.join(source, 'package', 'lib', 'index.js'), 'export default 1;');
+  const chunks = [];
+  for await (const chunk of create({ gzip: true, cwd: source }, ['package'])) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+afterAll(() => {
+  fs.rmSync(directory, { recursive: true, force: true });
+  fs.rmSync(source, { recursive: true, force: true });
 });
 
 jest.unstable_mockModule('axios', () => {
@@ -70,9 +81,7 @@ jest.unstable_mockModule('axios', () => {
           });
         }
         if (url === 'tarball-url') {
-          return {
-            data: Buffer.from('tarball data'),
-          };
+          return createTarball().then((data) => ({ data }));
         }
         if (url === 'https://registry.npmjs.org/404') {
           const error = new Error('Test 404');
@@ -97,38 +106,13 @@ jest.unstable_mockModule('axios', () => {
 
 test('valid package and version', async () => {
   const { default: fetchNpmTarball } = await import('./fetchNpmTarball.js');
-  const { default: decompress } = await import('decompress');
   await fetchNpmTarball({ packageName: 'valid-package', version: '1.0.0', directory });
-  expect(decompress.mock.calls).toMatchInlineSnapshot(`
-    Array [
-      Array [
-        Object {
-          "data": Array [
-            116,
-            97,
-            114,
-            98,
-            97,
-            108,
-            108,
-            32,
-            100,
-            97,
-            116,
-            97,
-          ],
-          "type": "Buffer",
-        },
-        "directory",
-        Object {
-          "plugins": Array [
-            undefined,
-          ],
-          "strip": 1,
-        },
-      ],
-    ]
-  `);
+  expect(fs.readFileSync(path.join(directory, 'package.json'), 'utf8')).toEqual(
+    '{"name":"valid-package"}'
+  );
+  expect(fs.readFileSync(path.join(directory, 'lib', 'index.js'), 'utf8')).toEqual(
+    'export default 1;'
+  );
 });
 
 test('version does not exist', async () => {

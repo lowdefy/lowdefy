@@ -55,9 +55,9 @@
     "@lowdefy/blocks-antd": "5.6.0",
     "@lowdefy/errors": "5.6.0",
     "@lowdefy/helpers": "5.6.0",
-    "@aws-sdk/client-s3": "3.797.0",
-    "@aws-sdk/s3-presigned-post": "3.797.0",
-    "@aws-sdk/s3-request-presigner": "3.797.0"
+    "@aws-sdk/client-s3": "3.1030.0",
+    "@aws-sdk/s3-presigned-post": "3.1030.0",
+    "@aws-sdk/s3-request-presigner": "3.1030.0"
   },
   "peerDependencies": {
     "antd": ">=6",
