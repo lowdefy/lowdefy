@@ -51,7 +51,7 @@
   },
   "dependencies": {
     "@lowdefy/block-utils": "7.4.0",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "react-markdown": "10.1.0",
     "react-syntax-highlighter": "16.1.2",
     "rehype-raw": "7.0.0",

@@ -45,7 +45,7 @@
     "@lowdefy/helpers": "7.4.0",
     "clsx": "2.1.1",
     "dayjs": "1.11.23",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "tailwind-merge": "3.7.0"
   },
   "peerDependencies": {

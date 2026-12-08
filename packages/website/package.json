@@ -69,6 +69,7 @@
     "postcss": "$postcss",
     "prismjs": "^1.30.0",
     "source-map-js": "^1.2.2",
-    "dompurify": "^3.4.17"
+    "dompurify": "^3.5.0",
+    "cross-spawn": "^7.1.1"
   }
 }

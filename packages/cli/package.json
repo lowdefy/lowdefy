@@ -48,10 +48,10 @@
     "@lowdefy/node-utils": "7.4.0",
     "@lowdefy/test-utils": "7.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@vercel/nft": "1.11.1",
+    "@vercel/nft": "1.11.22",
     "commander": "15.1.0",
     "semver": "7.8.6",
-    "tar": "8.1.2",
+    "tar": "8.1.5",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
