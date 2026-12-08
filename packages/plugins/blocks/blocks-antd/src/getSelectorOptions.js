@@ -14,10 +14,8 @@
   limitations under the License.
 */
 
-import { get, type } from '@lowdefy/helpers';
+import { get, serializeSelectorValue, type } from '@lowdefy/helpers';
 import { nunjucksFunction } from '@lowdefy/nunjucks';
-
-import serializeSelectorValue from './serializeSelectorValue.js';
 
 // Selectors can be driven two ways:
 //  - `options`: an array of primitives or { label, value } pairs (the original model).
@@ -33,20 +31,20 @@ import serializeSelectorValue from './serializeSelectorValue.js';
 // (projecting it off the wrapper entry yielded `undefined` for every option and collapsed them).
 function identityOf(entry, primaryKey) {
   const value = type.isPrimitive(entry) ? entry : entry.value;
-  return type.isString(primaryKey) && type.isObject(value) ? get(value, primaryKey) : value;
+  return serializeSelectorValue({ primaryKey, value });
 }
 
 function dedupe(entries, primaryKey) {
   const seen = new Set();
   return entries.filter((entry) => {
-    const id = serializeSelectorValue(identityOf(entry, primaryKey));
+    const id = identityOf(entry, primaryKey);
     if (seen.has(id)) return false;
     seen.add(id);
     return true;
   });
 }
 
-const getSelectorOptions = ({ properties }) => {
+function getSelectorOptions({ properties }) {
   const { data, options, valueKey, primaryKey, html } = properties;
 
   if (type.isArray(data)) {
@@ -64,6 +62,6 @@ const getSelectorOptions = ({ properties }) => {
     type.isPrimitive(opt) ? opt : { ...opt, value: get(opt, vk) }
   );
   return dedupe(entries, primaryKey);
-};
+}
 
 export default getSelectorOptions;

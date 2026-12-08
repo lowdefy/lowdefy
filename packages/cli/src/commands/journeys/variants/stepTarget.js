@@ -17,7 +17,7 @@
 import { type } from '@lowdefy/helpers';
 import { getStepKey } from '@lowdefy/node-utils';
 
-const TARGET_STEPS = ['click', 'open', 'fill', 'select'];
+const TARGET_STEPS = ['click', 'open', 'fill', 'select', 'clear'];
 const TARGET_EXPECTS = ['visible', 'hidden', 'text'];
 
 // The target a step acts on or asserts about (a blockId string or a target

@@ -14,7 +14,6 @@
   limitations under the License.
 */
 
-/* eslint-disable max-classes-per-file */
 import { vi, expect, test } from 'vitest';
 
 import { ConfigError, OperatorError } from '@lowdefy/errors';
@@ -182,6 +181,14 @@ test('undefined operator', () => {
   expect(res.errors).toEqual([]);
 });
 
+test('a connection marker such as ~dec or _oid is data, and operators inside it run', () => {
+  const input = { amount: { '~dec': { _test: true } }, id: { _oid: { _test: true } } };
+  const parser = new ServerParser({ operators, secrets, user });
+  const res = parser.parse({ args, input, location });
+  expect(res.output).toEqual({ amount: { '~dec': 'test' }, id: { _oid: 'test' } });
+  expect(res.errors).toEqual([]);
+});
+
 test('operator errors', () => {
   const input = { a: { _error: { params: true } } };
   const parser = new ServerParser({ operators, secrets, user });
@@ -327,6 +334,25 @@ test('operator parser re-enters parse with the calling error', () => {
   const parser = new ServerParser({ operators: frameOperators, secrets, user });
   parser.parse({ error, input: { _nested: true }, location });
   expect(frameOperators._frame.mock.calls[0][0].error).toBe(error);
+});
+
+test('operator receives the response passed to parse', () => {
+  const input = { a: { _test: true } };
+  const parser = new ServerParser({ operators, secrets, user });
+  parser.parse({ input, location, payload, response: { space: { key: 'ops' } } });
+  expect(operators._test.mock.calls.at(-1)[0].response).toEqual({ space: { key: 'ops' } });
+});
+
+test('operator parser re-enters parse with the calling response', () => {
+  const frameOperators = {
+    _nested: vi.fn(({ parser }) =>
+      parser.parse({ input: { __frame: true }, operatorPrefix: '__' })
+    ),
+    _frame: vi.fn(({ response }) => response),
+  };
+  const parser = new ServerParser({ operators: frameOperators, secrets, user });
+  const res = parser.parse({ input: { _nested: true }, location, response: { id: 7 } });
+  expect(res.output.output).toEqual({ id: 7 });
 });
 
 test('operator parser re-enters parse with the calling frame', () => {

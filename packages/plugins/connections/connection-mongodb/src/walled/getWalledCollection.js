@@ -19,6 +19,7 @@ import { ConfigError } from '@lowdefy/errors';
 import applyTenantToFilter from '../connections/MongoDBCollection/tenant/applyTenantToFilter.js';
 import assertTenantWritable from '../connections/MongoDBCollection/tenant/assertTenantWritable.js';
 import applyTenantToUpdate from '../connections/MongoDBCollection/tenant/applyTenantToUpdate.js';
+import excludeLogFields from '../connections/MongoDBCollection/excludeLogFields.js';
 import getCollection from '../connections/MongoDBCollection/getCollection.js';
 import mapMongoError from '../connections/MongoDBCollection/mapMongoError.js';
 import stampTenantOnLogRecord from '../connections/MongoDBCollection/tenant/stampTenantOnLogRecord.js';
@@ -48,8 +49,9 @@ import MongoDBUpdateOne from '../connections/MongoDBCollection/MongoDBUpdateOne/
 // call the same wall functions the stock requests call.
 //
 // Values cross the stock resolvers in their request/response form (serialize /
-// deserialize), the same round trip a request's properties take, so ObjectIds
-// and Dates survive; exotic BSON types (Decimal128, Binary) are not preserved.
+// deserialize), the same round trip a request's properties take, so ObjectIds,
+// Dates and Decimal128 values survive (a decimal crosses as its exact string,
+// never as a double); other exotic BSON types (Binary, Long) are not preserved.
 // No cursor ever leaves: find and aggregate return arrays.
 //
 // With no tenant and no tenantGuard (a non-tenant app) the wall functions are
@@ -176,16 +178,19 @@ function getWalledCollection({
         if (logCollection) {
           await logCollection.insertOne(
             stampTenantOnLogRecord({
-              record: {
-                args: { filter: query, update: change, options },
-                connectionId,
-                requestId,
-                before,
-                after: after ?? null,
-                timestamp: new Date(),
-                type: 'MongoDBFindOneAndUpdate',
-                meta: connection.changeLog?.meta,
-              },
+              record: excludeLogFields({
+                connection,
+                record: {
+                  args: { filter: query, update: change, options },
+                  connectionId,
+                  requestId,
+                  before,
+                  after: after ?? null,
+                  timestamp: new Date(),
+                  type: 'MongoDBFindOneAndUpdate',
+                  meta: connection.changeLog?.meta,
+                },
+              }),
               tenant,
             })
           );

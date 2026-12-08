@@ -22,7 +22,6 @@ import collectConfigHtmlLinks from '../../../utils/collectConfigHtmlLinks.js';
 // it, so ~ignoreBuildChecks silences one link. Child blocks are collected when
 // buildBlock visits them.
 function collectBlockHtmlLinks(block, { linkActionRefs, pageId }) {
-  // eslint-disable-next-line no-unused-vars
   const { areas, blocks, slots, ...ownConfig } = block;
   collectConfigHtmlLinks({ value: ownConfig, configKey: block['~k'] }).forEach((link) => {
     linkActionRefs.push({

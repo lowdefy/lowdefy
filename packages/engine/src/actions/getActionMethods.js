@@ -39,6 +39,9 @@ import createListOrganizations from './createListOrganizations.js';
 import createLogin from './createLogin.js';
 import createLogout from './createLogout.js';
 import createMagicLinkVerify from './createMagicLinkVerify.js';
+import createMcpOpenLink from './createMcpOpenLink.js';
+import createMcpSendMessage from './createMcpSendMessage.js';
+import createMcpUpdateModelContext from './createMcpUpdateModelContext.js';
 import createDisplayMessage from './createDisplayMessage.js';
 import createOauth2Consent from './createOauth2Consent.js';
 import createOauth2Continue from './createOauth2Continue.js';
@@ -69,6 +72,7 @@ import createTwoFactorVerify from './createTwoFactorVerify.js';
 import createUnsubscribe from './createUnsubscribe.js';
 import createUpdateSession from './createUpdateSession.js';
 import createValidate from './createValidate.js';
+import createWait from './createWait.js';
 
 function getActionMethods(props) {
   return {
@@ -98,6 +102,9 @@ function getActionMethods(props) {
     login: createLogin(props),
     logout: createLogout(props),
     magicLinkVerify: createMagicLinkVerify(props),
+    mcpOpenLink: createMcpOpenLink(props),
+    mcpSendMessage: createMcpSendMessage(props),
+    mcpUpdateModelContext: createMcpUpdateModelContext(props),
     oauth2Consent: createOauth2Consent(props),
     oauth2Continue: createOauth2Continue(props),
     passkeyDelete: createPasskeyDelete(props),
@@ -127,6 +134,7 @@ function getActionMethods(props) {
     unsubscribe: createUnsubscribe(props),
     updateSession: createUpdateSession(props),
     validate: createValidate(props),
+    wait: createWait(props),
   };
 }
 
