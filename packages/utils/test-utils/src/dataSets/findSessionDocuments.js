@@ -29,16 +29,38 @@ function listMongoConnectionIds({ artifacts }) {
     .sort();
 }
 
+// The session databases the app's MongoDBCollection connections write to, the only connections
+// expect.db can name: a computed target writes to the session's first database, and a target the
+// session has not numbered has no database yet. A plugin type that holds its own addresses
+// ({ redirect: [...paths] }) gives the session more databases, but expect.db never reads them, so
+// they do not make a connectionId necessary. Reads the session without numbering a target.
+function listMongoDatabaseNames({ artifacts, session }) {
+  const names = new Set();
+  Object.values(artifacts)
+    .filter((artifact) => artifact.type === 'MongoDBCollection')
+    .forEach((artifact) => {
+      const target = describeTargetKey({ properties: artifact.properties });
+      if (type.isNone(target)) {
+        names.add(session.databaseName);
+      } else if (session.databases.has(target)) {
+        names.add(session.databases.get(target));
+      }
+    });
+  return names;
+}
+
 // The session database a journey's expect.db reads: the database of the named connection's target,
-// as its requests write it (applyDataSetRedirect), or, with no connectionId, the session's one
-// database. A session with several databases needs the connectionId to say which.
+// as its requests write it (applyDataSetRedirect), or, with no connectionId, the database of the
+// app's one MongoDBCollection target. An app whose MongoDBCollection connections write to several
+// databases needs the connectionId to say which.
 async function findDatabaseName({ buildDirectory, connectionId, session }) {
   const artifacts = await readConnectionArtifacts({ buildDirectory });
   if (type.isUndefined(connectionId)) {
-    if (session.databases.size > 1) {
+    const databaseNames = listMongoDatabaseNames({ artifacts, session });
+    if (databaseNames.size > 1) {
       throw new Error(
         `The app's connections write to ${
-          session.databases.size
+          databaseNames.size
         } databases: name the "connectionId" whose database to read, one of ${listMongoConnectionIds(
           { artifacts }
         )
@@ -46,7 +68,8 @@ async function findDatabaseName({ buildDirectory, connectionId, session }) {
           .join(', ')}.`
       );
     }
-    return session.databaseName;
+    const [databaseName = session.databaseName] = databaseNames;
+    return databaseName;
   }
   const artifact = artifacts[connectionId];
   if (type.isUndefined(artifact) || artifact.type !== 'MongoDBCollection') {

@@ -19,7 +19,8 @@
   runner's real-Chromium tests (server-dev and cli `test:fixture`).
 
   - A fresh single-node MongoDB replica set in memory, from the shared
-    binaries, for the app's fixture_db connection.
+    binaries, for the app's fixture_db connection, and stand-in databases on
+    it for the multi_database connection's main and per-client addresses.
   - scripts/dev.mjs with --skip-build (run `pnpm build` first) in its own copy,
     _server/dev-journey-fixture, so a developer's `pnpm app:dev` copy in
     _server/dev is left alone.
@@ -57,7 +58,24 @@ async function findPorts({ start }) {
   return { app, internal, mongo };
 }
 
-function startDevServer({ ports, uri }) {
+// The stand-in databases the multi_database connection's secrets name outside a data set: a
+// data-set journey must leave them empty (multiDatabase.test.mjs).
+const MULTI_DATABASES = {
+  FIXTURE_MULTI_MAIN_URI: 'journey_fixture_multi_main',
+  FIXTURE_MULTI_CLIENT_A_URI: 'journey_fixture_multi_client_a',
+  FIXTURE_MULTI_CLIENT_B_URI: 'journey_fixture_multi_client_b',
+};
+
+function multiDatabaseSecrets({ replSet }) {
+  return Object.fromEntries(
+    Object.entries(MULTI_DATABASES).map(([secret, databaseName]) => [
+      `LOWDEFY_SECRET_${secret}`,
+      replSet.getUri(databaseName),
+    ])
+  );
+}
+
+function startDevServer({ ports, uri, secrets }) {
   fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
   const log = fs.openSync(LOG_PATH, 'w');
   const child = spawn(
@@ -84,6 +102,7 @@ function startDevServer({ ports, uri }) {
         LOWDEFY_SECRET_FIXTURE_API_KEY: crypto.randomBytes(16).toString('hex'),
         LOWDEFY_SECRET_FIXTURE_AUTH_SECRET: crypto.randomBytes(32).toString('hex'),
         LOWDEFY_SECRET_FIXTURE_DATABASE_URI: uri,
+        ...secrets,
         // The stand-in a test build gives this secret (@lowdefy/test-utils' createTestSecrets),
         // so the signatures in the fixture's webhook journey verify on the dev server too.
         LOWDEFY_SECRET_FIXTURE_WEBHOOK_SECRET: 'test-secret-FIXTURE_WEBHOOK_SECRET',
@@ -167,7 +186,7 @@ async function startJourneyFixture({ port = 3300 } = {}) {
     replSet: { count: 1 },
   });
   const uri = replSet.getUri('journey_fixture');
-  const child = startDevServer({ ports, uri });
+  const child = startDevServer({ ports, uri, secrets: multiDatabaseSecrets({ replSet }) });
   async function stop() {
     await stopDevServer({ child });
     await replSet.stop();
@@ -187,5 +206,5 @@ async function startJourneyFixture({ port = 3300 } = {}) {
   return { url, uri, configDirectory: CONFIG_DIRECTORY, logPath: LOG_PATH, stop };
 }
 
-export { CONFIG_DIRECTORY };
+export { CONFIG_DIRECTORY, MULTI_DATABASES };
 export default startJourneyFixture;

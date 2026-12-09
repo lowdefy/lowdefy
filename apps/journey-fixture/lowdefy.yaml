@@ -10,10 +10,12 @@ lowdefy: local
 config:
   homePageId: home
 
-# A local plugin whose connection type reaches MongoDB only through the walled
-# client and declares dataSet: walled: the walled-client test
-# (packages/servers/server-dev/test/journeyFixture/walled.test.mjs) clicks
-# through its write on a data set.
+# A local plugin with two connection types: one reaches MongoDB only through the
+# walled client and declares dataSet: walled (the walled-client test,
+# packages/servers/server-dev/test/journeyFixture/walled.test.mjs, clicks
+# through its write on a data set); the other holds a main and a per-client
+# database address and declares dataSet: { redirect: [...] } (the
+# multi-database test, packages/servers/server-dev/test/journeyFixture/multiDatabase.test.mjs).
 plugins:
   - name: journey-fixture-walled-plugin
     version: workspace:*
@@ -41,6 +43,7 @@ connections:
   - _ref: connections/walled_runtime.yaml
   - _ref: connections/fixture_signature.yaml
   - _ref: connections/rate_service.yaml
+  - _ref: connections/multi_database.yaml
 
 # Auth exists only to gate auditor_only, so a journey can be refused by a real
 # auth gate. An API key strategy is the one auth mechanism that needs no
@@ -151,3 +154,4 @@ pages:
   - _ref: pages/text_checks.yaml
   - _ref: pages/live_feed.yaml
   - _ref: pages/update_session.yaml
+  - _ref: pages/multi_database.yaml

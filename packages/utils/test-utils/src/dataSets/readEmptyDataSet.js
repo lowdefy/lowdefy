@@ -19,8 +19,9 @@ import readConnectionArtifacts from './readConnectionArtifacts.js';
 
 // The data set of a data session that names none: no documents, indexes or users, and a
 // database for every database target the build names, as a named data set gets (readDataSet).
-// `name` is what a connection refusal calls the session.
-async function readEmptyDataSet({ buildDirectory, name }) {
+// `name` is what a connection refusal calls the session; `connections` is the plugin connection
+// map, as readDataSet takes it.
+async function readEmptyDataSet({ buildDirectory, connections, name }) {
   const artifacts = await readConnectionArtifacts({ buildDirectory });
   return {
     name,
@@ -30,7 +31,7 @@ async function readEmptyDataSet({ buildDirectory, name }) {
     users: {},
     collections: {},
     targets: {},
-    databaseTargets: listDatabaseTargets({ artifacts }),
+    databaseTargets: listDatabaseTargets({ artifacts, connections }),
   };
 }
 

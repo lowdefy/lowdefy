@@ -15,6 +15,7 @@
 */
 
 import { type } from '@lowdefy/helpers';
+import { readRedirectPaths } from '@lowdefy/node-utils';
 
 import createGatedResolver from './createGatedResolver.js';
 import createRefusingResolver from './createRefusingResolver.js';
@@ -22,6 +23,12 @@ import createStubResolver from './createStubResolver.js';
 import sinkExternalConnections from './sinkExternalConnections.js';
 
 const DECLARED_MODES = new Set(['external', 'redirect', 'walled']);
+
+// A type declares how a data session runs it: one of the named modes, or { redirect: [...paths] }
+// for a type that holds several database addresses.
+function isDeclared(dataSet) {
+  return DECLARED_MODES.has(dataSet) || !type.isNone(readRedirectPaths(dataSet));
+}
 
 // The connection plugin maps of one call under a data session, built from the app's real map and
 // the session's stubs and gates. Every host calls it: the build host's call context and the dev
@@ -50,7 +57,7 @@ function createSessionConnections({ connections, context, session }) {
         .filter((stub) => stub.connectionType === connectionType)
         .map((stub) => stub.requestType)
     );
-    const opened = stubbed.size > 0 && !DECLARED_MODES.has(definition.meta?.dataSet);
+    const opened = stubbed.size > 0 && !isDeclared(definition.meta?.dataSet);
     let fallbacks = definition.requests;
     if (opened) {
       const external = { ...definition, meta: { ...definition.meta, dataSet: 'external' } };

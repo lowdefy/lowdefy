@@ -287,3 +287,25 @@ test('findExternalBlocks reads each endpoint once however many blocks call it', 
   expect(reads.filter((name) => name === 'api/assign.json')).toHaveLength(1);
   expect(reads.filter((name) => name === 'api/notify.json')).toHaveLength(1);
 });
+
+test('findExternalBlocks lets a block reach a plugin type that names the properties holding its database addresses', () => {
+  const { blocks } = findExternalBlocks({
+    readArtifact,
+    pageId: 'tickets',
+    connections: {
+      ...connections,
+      PluginStore: { meta: { dataSet: { redirect: ['mainMongoDBUri', 'databases.*'] } } },
+    },
+  });
+  expect(blocks.stash).toBeUndefined();
+});
+
+test('findExternalBlocks refuses a plugin type whose { redirect } declaration names no paths', () => {
+  const dataSet = { redirect: 'databases.*' };
+  const { blocks } = findExternalBlocks({
+    readArtifact,
+    pageId: 'tickets',
+    connections: { ...connections, PluginStore: { meta: { dataSet } } },
+  });
+  expect(blocks.stash).toEqual([{ connectionId: 'store', type: 'PluginStore', dataSet }]);
+});

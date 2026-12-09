@@ -21,6 +21,12 @@ import path from 'node:path';
 import readDataSet from './readDataSet.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
+// The plugin connection map readDataSet reads: which types hold their addresses where.
+const connections = {
+  MongoDBCollection: { meta: { dataSet: 'redirect' } },
+  MultiStore: { meta: { dataSet: { redirect: ['mainMongoDBUri', 'databases.*'] } } },
+};
+
 let configDirectory;
 let buildDirectory;
 
@@ -71,7 +77,12 @@ users:
   owner: { id: u_1 }
 `
   );
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'fixtures-only' });
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'fixtures-only',
+  });
   expect(dataSet.collections).toEqual({
     tickets: 'tickets',
     'tickets-archive': 'tickets',
@@ -85,7 +96,12 @@ test('readDataSet reads module connections, which the build writes under their m
   writeConnection('contacts/contacts', mongo({ collection: 'contacts' }));
   writeConnection('crm-contacts', mongo({ collection: 'contacts', databaseName: 'crm' }));
   writeDataSet('alpha', 'fixtures:\n  contacts/contacts: [{ _id: c1 }]\n');
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'alpha' });
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'alpha',
+  });
   expect(dataSet.databaseTargets).toEqual([
     JSON.stringify(['secret:MONGODB_URI', null]),
     JSON.stringify(['secret:MONGODB_URI', 'crm']),
@@ -95,39 +111,46 @@ test('readDataSet reads module connections, which the build writes under their m
 test('readDataSet maps a module connection to its collection', async () => {
   writeConnection('contacts/contacts', mongo({ collection: 'contacts' }));
   writeDataSet('alpha', 'fixtures:\n  contacts/contacts: [{ _id: c1 }]\n');
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'alpha' });
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'alpha',
+  });
   expect(dataSet.collections).toEqual({ 'contacts/contacts': 'contacts' });
 });
 
 test('readDataSet refuses a fixture keyed by a non-MongoDB connection', async () => {
   writeConnection('api', { type: 'AxiosHttp', properties: { baseURL: 'https://example.com' } });
   writeDataSet('alpha', 'fixtures:\n  api: [{ _id: a }]\n');
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow(
     'Data set "alpha" connection "api" is a AxiosHttp connection; data sets load MongoDBCollection connections only.'
   );
 });
 
 test('readDataSet refuses a key that is not a connection', async () => {
   writeDataSet('alpha', 'fixtures:\n  missing: [{ _id: a }]\n');
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
-    'Data set "alpha" connection "missing" is not a connection in this app.'
-  );
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow('Data set "alpha" connection "missing" is not a connection in this app.');
 });
 
 test('readDataSet refuses an index keyed by a connection whose collection is an operator', async () => {
   writeConnection('tickets', mongo({ collection: { _user: 'organizationId' } }));
   writeDataSet('alpha', 'indexes:\n  tickets: [{ key: { a: 1 } }]\n');
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
-    'Data set "alpha" connection "tickets" has a computed "collection"'
-  );
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow('Data set "alpha" connection "tickets" has a computed "collection"');
 });
 
 test('readDataSet refuses an indexed connection whose databaseName is an operator', async () => {
   writeConnection('tickets', mongo({ collection: 'tickets', databaseName: { _env: 'DB' } }));
   writeDataSet('alpha', 'indexes:\n  tickets:\n    - { key: { number: 1 } }\n');
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
-    'Data set "alpha" connection "tickets" has a computed "databaseName"'
-  );
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow('Data set "alpha" connection "tickets" has a computed "databaseName"');
 });
 
 test('readDataSet maps each keyed connection to its database target', async () => {
@@ -146,7 +169,12 @@ test('readDataSet maps each keyed connection to its database target', async () =
     'alpha',
     'fixtures:\n  tickets: [{ _id: a }]\n  legacy-tickets: [{ _id: a }]\n  reporting: [{ _id: a }]\n  computed: [{ _id: b }]\n'
   );
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'alpha' });
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'alpha',
+  });
   expect(dataSet.targets).toEqual({
     tickets: JSON.stringify(['secret:MONGODB_URI', null]),
     'legacy-tickets': JSON.stringify(['secret:MONGODB_URI', 'legacy']),
@@ -173,7 +201,12 @@ test('readDataSet accepts one _id generated on one collection in two database ta
     'alpha',
     'fixtures:\n  auth-users: [{ _id: users-1 }]\ngenerate:\n  seed: 1\n  users:\n    count: 1\n'
   );
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'alpha' });
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'alpha',
+  });
   expect(dataSet.collections).toEqual({ users: 'users', 'auth-users': 'users' });
 });
 
@@ -187,9 +220,9 @@ test('readDataSet refuses a generated _id a computed-target connection also hold
     'alpha',
     'fixtures:\n  computed-users: [{ _id: users-1 }]\ngenerate:\n  seed: 1\n  users:\n    count: 1\n'
   );
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
-    'connections "users" and "computed-users" both load collection "users".'
-  );
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow('connections "users" and "computed-users" both load collection "users".');
 });
 
 test('readDataSet resolves generated connections and refuses one the app does not have', async () => {
@@ -198,11 +231,11 @@ test('readDataSet resolves generated connections and refuses one the app does no
     'alpha',
     'generate:\n  seed: 1\n  tickets:\n    count: 2\n  invoices:\n    count: 1\n'
   );
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
-    'Data set "alpha" connection "invoices" is not a connection in this app.'
-  );
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow('Data set "alpha" connection "invoices" is not a connection in this app.');
   writeDataSet('beta', 'generate:\n  seed: 1\n  tickets:\n    count: 2\n');
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'beta' });
+  const dataSet = await readDataSet({ configDirectory, buildDirectory, connections, name: 'beta' });
   expect(dataSet.collections).toEqual({ tickets: 'tickets' });
   expect(dataSet.generated.tickets.map(({ _id }) => _id)).toEqual(['tickets-1', 'tickets-2']);
 });
@@ -210,7 +243,7 @@ test('readDataSet resolves generated connections and refuses one the app does no
 test('readDataSet passes the size advice of a large data set on as a warning', async () => {
   writeConnection('tickets', mongo({ collection: 'tickets' }));
   writeDataSet('big', 'generate:\n  seed: 1\n  tickets:\n    count: 1200\n');
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'big' });
+  const dataSet = await readDataSet({ configDirectory, buildDirectory, connections, name: 'big' });
   expect(dataSet.warnings).toEqual([
     'Data set "big" loads 1,200 documents for connection "tickets". More than 1,000 per collection is not advised: every journey on it loads slower, and journeys target fixture values, not volume.',
   ]);
@@ -223,7 +256,9 @@ test('readDataSet refuses a fixture on another connection of the same collection
     'alpha',
     'fixtures:\n  tickets-archive: [{ _id: tickets-2 }]\ngenerate:\n  seed: 1\n  tickets:\n    count: 2\n'
   );
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow(
     'Data set "alpha" generate.tickets[1] _id "tickets-2" is also the _id of fixture tickets-archive[0]; connections "tickets" and "tickets-archive" both load collection "tickets".'
   );
 });
@@ -235,7 +270,9 @@ test('readDataSet refuses two connections of the same collection generating one 
     'alpha',
     'generate:\n  seed: 1\n  tickets:\n    count: 1\n    fields:\n      _id: { sequence: { prefix: t-, start: 1 } }\n  tickets-archive:\n    count: 1\n    fields:\n      _id: { sequence: { prefix: t-, start: 1 } }\n'
   );
-  await expect(readDataSet({ configDirectory, buildDirectory, name: 'alpha' })).rejects.toThrow(
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow(
     'Data set "alpha" generate.tickets-archive[0] _id "t-1" is also the _id of generate.tickets[0]; connections "tickets-archive" and "tickets" both load collection "tickets".'
   );
 });
@@ -247,6 +284,106 @@ test('readDataSet accepts the same _id on connections of different collections',
     'alpha',
     'fixtures:\n  invoices: [{ _id: tickets-1 }]\ngenerate:\n  seed: 1\n  tickets:\n    count: 1\n'
   );
-  const dataSet = await readDataSet({ configDirectory, buildDirectory, name: 'alpha' });
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'alpha',
+  });
   expect(dataSet.generated.tickets.map(({ _id }) => _id)).toEqual(['tickets-1']);
+});
+
+function multiStore(properties) {
+  return { type: 'MultiStore', properties };
+}
+
+test('readDataSet loads a <collection>@<secret> key into the database a multi-database type reads from that secret', async () => {
+  writeConnection(
+    'board',
+    multiStore({
+      mainMongoDBUri: { _secret: 'MONGODB_URI_MAIN', '~k': 'k1' },
+      databases: {
+        '~k': 'k2',
+        client_a: { _secret: 'MONGODB_URI_CLIENT_A' },
+        client_b: { _secret: 'MONGODB_URI_CLIENT_B' },
+      },
+    })
+  );
+  writeDataSet(
+    'alpha',
+    'fixtures:\n  jobs@MONGODB_URI_CLIENT_A: [{ _id: job-a }]\n  jobs@MONGODB_URI_CLIENT_B: [{ _id: job-a }]\n  projects@MONGODB_URI_MAIN: [{ _id: s1 }]\n'
+  );
+  const dataSet = await readDataSet({
+    configDirectory,
+    buildDirectory,
+    connections,
+    name: 'alpha',
+  });
+  expect(dataSet.collections).toEqual({
+    'jobs@MONGODB_URI_CLIENT_A': 'jobs',
+    'jobs@MONGODB_URI_CLIENT_B': 'jobs',
+    'projects@MONGODB_URI_MAIN': 'projects',
+  });
+  expect(dataSet.targets).toEqual({
+    'jobs@MONGODB_URI_CLIENT_A': JSON.stringify(['secret:MONGODB_URI_CLIENT_A', null]),
+    'jobs@MONGODB_URI_CLIENT_B': JSON.stringify(['secret:MONGODB_URI_CLIENT_B', null]),
+    'projects@MONGODB_URI_MAIN': JSON.stringify(['secret:MONGODB_URI_MAIN', null]),
+  });
+  expect(dataSet.databaseTargets).toEqual([
+    JSON.stringify(['secret:MONGODB_URI_CLIENT_A', null]),
+    JSON.stringify(['secret:MONGODB_URI_CLIENT_B', null]),
+    JSON.stringify(['secret:MONGODB_URI_MAIN', null]),
+  ]);
+});
+
+test('readDataSet loads a <collection>@<secret> key with the MongoDBCollection connections on that secret', async () => {
+  writeConnection('tickets', mongo({ collection: 'tickets' }));
+  writeDataSet(
+    'alpha',
+    'fixtures:\n  tickets: [{ _id: t1 }]\n  tickets@MONGODB_URI: [{ _id: t1 }]\n'
+  );
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).resolves.toMatchObject({
+    targets: {
+      tickets: JSON.stringify(['secret:MONGODB_URI', null]),
+      'tickets@MONGODB_URI': JSON.stringify(['secret:MONGODB_URI', null]),
+    },
+  });
+});
+
+test('readDataSet refuses a <collection>@<secret> key naming a secret no connection reads its database from', async () => {
+  writeConnection(
+    'board',
+    multiStore({
+      mainMongoDBUri: { _secret: 'MONGODB_URI_MAIN' },
+      databases: { client_a: { _secret: 'MONGODB_URI_CLIENT_A' } },
+    })
+  );
+  writeDataSet('alpha', 'fixtures:\n  jobs@MONGODB_URI_CLEINT_A: [{ _id: j1 }]\n');
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow(
+    'Data set "alpha" key "jobs@MONGODB_URI_CLEINT_A" names secret "MONGODB_URI_CLEINT_A", but no connection reads its database from that secret. Secrets a key can name: MONGODB_URI_CLIENT_A, MONGODB_URI_MAIN.'
+  );
+});
+
+test('readDataSet refuses a <collection>@<secret> key whose secret only a connection with a databaseName reads', async () => {
+  writeConnection('reports', mongo({ collection: 'reports', databaseName: 'reports' }));
+  writeDataSet('alpha', 'fixtures:\n  reports@MONGODB_URI: [{ _id: r1 }]\n');
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow(
+    'names secret "MONGODB_URI", but no connection reads its database from that secret. No connection reads its database from a secret alone.'
+  );
+});
+
+test('readDataSet refuses a <collection>@<secret> key with no collection', async () => {
+  writeConnection('board', multiStore({ mainMongoDBUri: { _secret: 'MONGODB_URI_MAIN' } }));
+  writeDataSet('alpha', 'fixtures:\n  "@MONGODB_URI_MAIN": [{ _id: j1 }]\n');
+  await expect(
+    readDataSet({ configDirectory, buildDirectory, connections, name: 'alpha' })
+  ).rejects.toThrow(
+    'Data set "alpha" key "@MONGODB_URI_MAIN" should be <collection>@<secret name>, such as jobs@MONGODB_URI_CLIENT_A.'
+  );
 });

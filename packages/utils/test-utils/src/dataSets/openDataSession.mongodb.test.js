@@ -36,6 +36,12 @@ const mockLogger = { info: vi.fn(), warn: vi.fn() };
 
 vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
 
+// The plugin connection map readDataSet reads: which types hold their addresses where.
+const connections = {
+  MongoDBCollection: { meta: { dataSet: 'redirect' } },
+  MultiStore: { meta: { dataSet: { redirect: ['mainMongoDBUri', 'databases.*'] } } },
+};
+
 let store;
 let client;
 
@@ -783,5 +789,101 @@ describe('a closed session keeps its databases for the next session on its data 
     } finally {
       await second.close();
     }
+  });
+});
+
+describe('a type that holds several database addresses', () => {
+  let configDirectory;
+  let buildDirectory;
+
+  const board = {
+    connectionId: 'board',
+    type: 'MultiStore',
+    properties: {
+      mainMongoDBUri: { _secret: 'MONGODB_URI_MAIN' },
+      databases: {
+        client_a: { _secret: 'MONGODB_URI_CLIENT_A' },
+        client_b: { _secret: 'MONGODB_URI_CLIENT_B' },
+      },
+    },
+  };
+
+  beforeEach(() => {
+    configDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lowdefy-data-multi-'));
+    buildDirectory = path.join(configDirectory, '.lowdefy', 'dev', 'build');
+    fs.mkdirSync(path.join(configDirectory, 'tests', 'data'), { recursive: true });
+    fs.mkdirSync(path.join(buildDirectory, 'connections'), { recursive: true });
+    fs.writeFileSync(path.join(buildDirectory, 'connections', 'board.json'), JSON.stringify(board));
+    fs.writeFileSync(
+      path.join(configDirectory, 'tests', 'data', 'board.yaml'),
+      `fixtures:
+  jobs@MONGODB_URI_CLIENT_A: [{ _id: job-1, client: a }]
+  jobs@MONGODB_URI_CLIENT_B: [{ _id: job-1, client: b }]
+  projects@MONGODB_URI_MAIN: [{ _id: project-1 }]
+`
+    );
+  });
+
+  afterEach(() => {
+    fs.rmSync(configDirectory, { recursive: true, force: true });
+  });
+
+  // The address the type is given under the session, through the gate.
+  async function redirectedProperties({ session }) {
+    const context = {
+      readConfigFile: async (filePath) =>
+        filePath === 'connections/board.json' ? structuredClone(board) : null,
+    };
+    applyDataSetRedirect({ context, session, connections });
+    const { properties } = await context.readConfigFile('connections/board.json');
+    return properties;
+  }
+
+  // As the type does: a client per address, and client.db() with no name.
+  async function withDefaultDb(uri, callback) {
+    const typeClient = new MongoClient(uri);
+    try {
+      await typeClient.connect();
+      return await callback(typeClient.db());
+    } finally {
+      await typeClient.close();
+    }
+  }
+
+  test('each address reads its own fixtures, and writes land in separate session databases that drop with the idle databases', async () => {
+    const dataSet = await readDataSet({
+      configDirectory,
+      buildDirectory,
+      connections,
+      name: 'board',
+    });
+    const { session, close } = await openDataSession({ dataSet, logger: mockLogger });
+    let names;
+    try {
+      const properties = await redirectedProperties({ session });
+      const clientA = await withDefaultDb(properties.databases.client_a, async (db) => {
+        await db.collection('jobs').insertOne({ _id: 'written-a' });
+        return { name: db.databaseName, jobs: await db.collection('jobs').find().toArray() };
+      });
+      const clientB = await withDefaultDb(properties.databases.client_b, async (db) => {
+        await db.collection('jobs').insertOne({ _id: 'written-b' });
+        return { name: db.databaseName, jobs: await db.collection('jobs').find().toArray() };
+      });
+      const main = await withDefaultDb(properties.mainMongoDBUri, async (db) => ({
+        name: db.databaseName,
+        projects: await db.collection('projects').find().toArray(),
+      }));
+      names = [clientA.name, clientB.name, main.name];
+      expect(new Set(names).size).toBe(3);
+      names.forEach((name) => expect(name.startsWith(`${session.prefix}_`)).toBe(true));
+      expect(clientA.jobs).toEqual([{ _id: 'job-1', client: 'a' }, { _id: 'written-a' }]);
+      expect(clientB.jobs).toEqual([{ _id: 'job-1', client: 'b' }, { _id: 'written-b' }]);
+      expect(main.projects).toEqual([{ _id: 'project-1' }]);
+    } finally {
+      await close();
+    }
+    await dropIdleDatabases({ store });
+    const left = await listDatabaseNames();
+    names.forEach((name) => expect(left).not.toContain(name));
   });
 });

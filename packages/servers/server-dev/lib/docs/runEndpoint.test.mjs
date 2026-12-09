@@ -46,6 +46,8 @@ vi.doMock('../server/createLowdefyContext.js', () => ({
 // are mocked so the test checks who the routine runs as and on which database.
 const mockReadDataSet = vi.fn();
 const mockOpenDataSession = vi.fn();
+// readDataSet is mocked, so the plugin connection map it would take is never read.
+vi.doMock('./readConnectionPlugins.js', () => ({ default: async () => ({}) }));
 vi.doMock('@lowdefy/test-utils/dataSets', async (importOriginal) => ({
   ...(await importOriginal()),
   getDataStore: async () => ({}),

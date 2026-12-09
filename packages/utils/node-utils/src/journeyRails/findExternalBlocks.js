@@ -17,13 +17,19 @@
 import { type } from '@lowdefy/helpers';
 
 import pageBlocks from './pageBlocks.js';
+import readRedirectPaths from '../readRedirectPaths.js';
 import readRoutineSteps from './readRoutineSteps.js';
 
 // The meta.dataSet declarations a data session runs against the session's databases (see
 // applyDataSetRedirect in @lowdefy/test-utils): 'redirect' takes its target's session database, 'walled'
-// reaches them only through walled connections. Every other declaration, or none, would reach a real service or
-// is refused by the gate.
+// reaches them only through walled connections, and { redirect: [...paths] } has each address at
+// those paths replaced with its target's session database. Every other declaration, or none, would
+// reach a real service or is refused by the gate.
 const CLICKABLE_DATA_SET_MODES = new Set(['redirect', 'walled']);
+
+function isClickable(dataSet) {
+  return CLICKABLE_DATA_SET_MODES.has(dataSet) || !type.isNone(readRedirectPaths(dataSet));
+}
 
 // An 'external' type with request resolvers is clickable too: under a data session its requests
 // are sunk (recorded, never sent), see sinkExternalConnections in @lowdefy/test-utils. An external type
@@ -107,7 +113,8 @@ function dataSetMode({ connections, connectionType }) {
 // The blocks of a page whose events reach a connection a data set cannot run
 // against its database, through a Request action or a CallAPI into endpoint
 // routines. A connection is refused when its type declares meta.dataSet
-// 'external', declares nothing (or any value but 'redirect' and 'walled'), or
+// 'external', declares nothing (or any value but 'redirect', 'walled' and
+// { redirect: [...paths] }), or
 // it has no artifact. Each block lists the connections it reaches as
 // { connectionId, type, dataSet } (type null for a connection with no
 // artifact, dataSet the declared value or null). The rails mirror the
@@ -152,7 +159,7 @@ function findExternalBlocks({ readArtifact, pageId, connections }) {
       })
       .filter(
         (connection) =>
-          !CLICKABLE_DATA_SET_MODES.has(connection.dataSet) &&
+          !isClickable(connection.dataSet) &&
           !isSunk({ connections, connectionType: connection.type, dataSet: connection.dataSet })
       );
     if (external.length > 0) blocks[blockId] = external;

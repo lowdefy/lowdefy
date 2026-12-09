@@ -14,11 +14,14 @@
   limitations under the License.
 */
 
-// A plugin connection type for the journey fixture app
-// (packages/servers/server-dev/test/journeyFixture/walled.test.mjs). It holds
-// no database address: it names a walled MongoDBCollection connection and
-// reaches MongoDB only through the walled client, so it declares
-// meta.dataSet 'walled'. FixtureSignature is the webhook verifier of api/payment_events.yaml.
+// Plugin connection types for the journey fixture app.
+// - WalledFixture (packages/servers/server-dev/test/journeyFixture/walled.test.mjs) holds no
+//   database address: it names a walled MongoDBCollection connection and reaches MongoDB only
+//   through the walled client, so it declares meta.dataSet 'walled'.
+// - MultiDatabaseFixture (packages/servers/server-dev/test/journeyFixture/multiDatabase.test.mjs)
+//   holds a main database address and one per client, opens a MongoClient with each and uses
+//   client.db(), so it declares meta.dataSet { redirect: ['mainMongoDBUri', 'databases.*'] }.
+// FixtureSignature is the webhook verifier of api/payment_events.yaml.
 // UndeclaredFixture declares no dataSet, so the step rails refuse a click that reaches it.
 // FixtureActionChain is a block no headless stand-in models (pages/plugin_block.yaml): its meta
 // declares that its run method fires onRun, so a headless run calls it, and that its redraw method
@@ -36,11 +39,18 @@ export default {
     FixtureNote: { category: 'display', headlessText: ['content'] },
   },
   blocks: ['FixtureActionChain', 'FixtureBadge', 'FixtureNote'],
-  connections: ['FixtureSignature', 'UndeclaredFixture', 'WalledFixture'],
+  connections: ['FixtureSignature', 'MultiDatabaseFixture', 'UndeclaredFixture', 'WalledFixture'],
   connectionMetas: {
     FixtureSignature: { tenant: false },
+    MultiDatabaseFixture: { tenant: false },
     UndeclaredFixture: { tenant: false },
     WalledFixture: { tenant: false },
   },
-  requests: ['UndeclaredFixtureEcho', 'VerifyFixtureSignature', 'WalledFixtureInsert'],
+  requests: [
+    'MultiDatabaseFixtureFind',
+    'MultiDatabaseFixtureInsert',
+    'UndeclaredFixtureEcho',
+    'VerifyFixtureSignature',
+    'WalledFixtureInsert',
+  ],
 };

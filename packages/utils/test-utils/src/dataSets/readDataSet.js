@@ -21,6 +21,7 @@ import describeTargetKey from './describeTargetKey.js';
 import listDatabaseTargets from './listDatabaseTargets.js';
 import readConnectionArtifacts from './readConnectionArtifacts.js';
 import resolveDataSetCollection from './resolveDataSetCollection.js';
+import resolveDataSetTargetKey from './resolveDataSetTargetKey.js';
 
 function getKeyedConnectionIds({ dataSet }) {
   return [
@@ -33,19 +34,31 @@ function getKeyedConnectionIds({ dataSet }) {
 }
 
 // The data set checks only the dev build can make, on top of parseDataSet's: every connection the
-// data set names is a MongoDBCollection with a literal collection, and a generated _id that another
-// connection on the same collection in the same database target also holds is refused. Adds the
-// database target of each connection it names (targets) and of every connection in the build
-// (databaseTargets): a data session gives each target a database of its own. Runs before any
-// browser opens.
-async function readDataSet({ configDirectory, buildDirectory, name }) {
+// data set names is a MongoDBCollection with a literal collection, every <collection>@<secret> key
+// names a secret a connection reads its database from, and a generated _id that another key on the
+// same collection in the same database target also holds is refused. Adds the collection and
+// database target of each key (collections, targets) and every target in the build
+// (databaseTargets): a data session gives each target a database of its own. `connections` is the
+// plugin connection map, whose meta.dataSet says which properties of a type hold its addresses.
+// Runs before any browser opens.
+async function readDataSet({ configDirectory, buildDirectory, connections = {}, name }) {
   const dataSet = await parseDataSet({ configDirectory, name });
   const artifacts = await readConnectionArtifacts({ buildDirectory });
   const keyedIds = getKeyedConnectionIds({ dataSet });
-  const databaseTargets = listDatabaseTargets({ artifacts });
+  const databaseTargets = listDatabaseTargets({ artifacts, connections });
   const collections = {};
   const targets = {};
   keyedIds.forEach((connectionId) => {
+    if (connectionId.includes('@')) {
+      const resolved = resolveDataSetTargetKey({
+        dataSetName: name,
+        key: connectionId,
+        databaseTargets,
+      });
+      collections[connectionId] = resolved.collection;
+      targets[connectionId] = resolved.target;
+      return;
+    }
     const artifact = artifacts[connectionId];
     collections[connectionId] = resolveDataSetCollection({
       dataSetName: name,

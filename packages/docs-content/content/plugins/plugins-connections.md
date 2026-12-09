@@ -101,11 +101,12 @@ async function SubmitStep({ request, connection, logger, reportError }) {
 A connection type declares how it behaves when a journey runs on a [data set](/journey-data-sets) with `meta.dataSet` on its connection export. The dev server reads it before any request on the connection runs:
 
 - `'redirect'`: the dev server merges the run's `databaseUri` and `databaseName` over the connection properties. Declare it only when the type takes its database from those two properties and nothing else, honours `databaseName`, and keys any client it caches between requests by the URI it is given, never by connection id alone.
+- `{ redirect: ['mainMongoDBUri', 'databases.*'] }`: the type holds several database addresses at the properties listed (a `*` segment matches every key of a map), such as one main database and one per client. Each address that is a `_secret` or a literal URI is replaced with the run's URI naming the run's database for its own secret, so `client.db()` with no name lands in it. A listed address computed by another operator refuses. Declare it only when the type opens each client with the URI it is given, takes the database from the URI, and keys any client it caches by that URI.
 - `'walled'`: the type holds no database URI and reaches MongoDB only through the walled client: its requests call the resolver's `walled(connectionId)` argument and pass the result to `getWalledCollection` from `@lowdefy/connection-mongodb/walled`. The connection passes unchanged, and the walled connections it names take the run's database. A type that also calls an outside service declares `'external'`.
 - `'external'`: the type reaches an outside service (an HTTP API, email, an AI provider) and holds none of the app's data. It keeps its real target.
 - No declaration: requests on the connection are refused under a data set. Leave a data store the dev server cannot redirect undeclared.
 
-A data set journey clicks a block only when every connection its events reach declares `'redirect'` or `'walled'`.
+A data set journey clicks a block only when every connection its events reach declares `'redirect'`, `{ redirect: [...] }` or `'walled'`, or declares `'external'` and has requests to sink.
 
 ```js
 export default {

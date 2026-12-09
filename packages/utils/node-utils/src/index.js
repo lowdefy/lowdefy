@@ -66,6 +66,7 @@ import readDevInstance from './readDevInstance.js';
 import readDevInstanceAsync from './readDevInstanceAsync.js';
 import readDevInstanceRecord from './readDevInstanceRecord.js';
 import readProcessStartTime from './readProcessStartTime.js';
+import readRedirectPaths from './readRedirectPaths.js';
 import readServerRegistry from './readServerRegistry.js';
 import registerServer from './registerServer.js';
 import relativePosixPath from './relativePosixPath.js';
@@ -215,6 +216,7 @@ export {
   isRoutineStep,
   pageBlocks,
   RAILED_STEPS,
+  readRedirectPaths,
   readRoutineSteps,
   normaliseJourneySteps,
   normaliseClickText,

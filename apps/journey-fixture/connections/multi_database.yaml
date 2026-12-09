@@ -1,0 +1,17 @@
+# A plugin connection that holds a main database address and one per client,
+# as a production app's connection types do
+# (packages/servers/server-dev/test/journeyFixture/multiDatabase.test.mjs). Its
+# type declares dataSet: { redirect: [mainMongoDBUri, databases.*] }, so a data
+# set replaces each address with a session database of its own. Outside a data
+# set each secret names a stand-in database on the fixture's MongoDB.
+id: multi_database
+type: MultiDatabaseFixture
+properties:
+  mainMongoDBUri:
+    _secret: FIXTURE_MULTI_MAIN_URI
+  databases:
+    client_a:
+      _secret: FIXTURE_MULTI_CLIENT_A_URI
+    client_b:
+      _secret: FIXTURE_MULTI_CLIENT_B_URI
+  write: true

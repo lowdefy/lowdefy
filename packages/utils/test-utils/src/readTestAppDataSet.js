@@ -18,17 +18,21 @@ import { deepFreeze } from '@lowdefy/node-utils';
 
 import { readDataSet } from './dataSets/index.js';
 
-// The data set `name` as readDataSet reads it, read once per test app: every session of a run
+// The data set `name` as readDataSet reads it, with the app's plugin connection map
+// (`connections`), read once per test app: every session of a run
 // opened on one data set shares it, so its YAML is parsed and its documents generated once. The
 // config is not watched during a run. The value is frozen, since sessions share it; seeding copies
 // each document before it is inserted (deserializeFixture). A data set that fails to read is not
 // kept, so every session on it fails with its message.
-function readTestAppDataSet({ name, testApp }) {
+function readTestAppDataSet({ connections, name, testApp }) {
   if (!testApp.dataSets.has(name)) {
     const { build, config } = testApp.directories;
-    const reading = readDataSet({ configDirectory: config, buildDirectory: build, name }).then(
-      deepFreeze
-    );
+    const reading = readDataSet({
+      configDirectory: config,
+      buildDirectory: build,
+      connections,
+      name,
+    }).then(deepFreeze);
     reading.catch(() => testApp.dataSets.delete(name));
     testApp.dataSets.set(name, reading);
   }

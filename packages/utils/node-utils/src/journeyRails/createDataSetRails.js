@@ -32,6 +32,7 @@ function findListed({ blocks, blockId }) {
 function describeDeclaration({ type: connectionType, dataSet }) {
   if (type.isNone(connectionType)) return 'no connection artifact';
   if (type.isNone(dataSet)) return `${connectionType}, no dataSet declaration`;
+  if (!type.isString(dataSet)) return `${connectionType}, dataSet: ${JSON.stringify(dataSet)}`;
   return `${connectionType}, dataSet: ${dataSet}`;
 }
 

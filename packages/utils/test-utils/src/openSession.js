@@ -58,11 +58,14 @@ async function openSession({ data, testApp }) {
   }
   const { build } = testApp.directories;
   const named = type.isString(data);
-  const [runtime, dataSet, connectionArtifacts] = await Promise.all([
-    loadSessionRuntime({ testApp }),
+  // The data set reads the plugin connection map the runtime loads: a type that declares
+  // { redirect: [...paths] } names its database targets there.
+  const runtime = await loadSessionRuntime({ testApp });
+  const { connections } = runtime;
+  const [dataSet, connectionArtifacts] = await Promise.all([
     named
-      ? readTestAppDataSet({ name: data, testApp })
-      : readEmptyDataSet({ buildDirectory: build, name: NO_DATA_SET }),
+      ? readTestAppDataSet({ connections, name: data, testApp })
+      : readEmptyDataSet({ buildDirectory: build, connections, name: NO_DATA_SET }),
     readConnectionArtifacts({ buildDirectory: build }),
   ]);
   const store = await getSessionStore({ testApp });

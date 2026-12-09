@@ -15,5 +15,6 @@
 */
 
 export { default as FixtureSignature } from './FixtureSignature/FixtureSignature.js';
+export { default as MultiDatabaseFixture } from './MultiDatabaseFixture/MultiDatabaseFixture.js';
 export { default as UndeclaredFixture } from './UndeclaredFixture/UndeclaredFixture.js';
 export { default as WalledFixture } from './WalledFixture/WalledFixture.js';

@@ -17,6 +17,8 @@
 import { type } from '@lowdefy/helpers';
 import { readDataSet } from '@lowdefy/test-utils/dataSets';
 
+import readConnectionPlugins from '../readConnectionPlugins.js';
+
 function isUserName(user) {
   return type.isString(user) && user !== 'none';
 }
@@ -89,7 +91,12 @@ async function resolveJourneyDataSet({
   }
   let dataSet;
   try {
-    dataSet = await readDataSet({ configDirectory, buildDirectory, name: data });
+    dataSet = await readDataSet({
+      configDirectory,
+      buildDirectory,
+      connections: await readConnectionPlugins(),
+      name: data,
+    });
   } catch (error) {
     return { error: error.message };
   }

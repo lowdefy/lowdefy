@@ -197,3 +197,26 @@ test.each([
     actual: `${noun} that reaches connection "sql" (Knex, no dataSet declaration)`,
   });
 });
+
+test('a block that reaches a type naming the properties that hold its database addresses may be clicked', () => {
+  const rails = createDataSetRails({
+    readArtifact,
+    connections: {
+      ...connections,
+      Knex: { meta: { dataSet: { redirect: ['mainMongoDBUri', 'databases.*'] } } },
+    },
+  });
+  expect(rails.refusal({ pageId: 'orders', blockId: 'report_button', step: 'click' })).toBeNull();
+});
+
+test('a block that reaches a type with a { redirect } declaration it cannot read is refused, showing the declaration', () => {
+  const rails = createDataSetRails({
+    readArtifact,
+    connections: { ...connections, Knex: { meta: { dataSet: { redirect: [] } } } },
+  });
+  expect(
+    rails.refusal({ pageId: 'orders', blockId: 'report_button', step: 'click' }).message
+  ).toEqual(
+    'Block "report_button" reaches connection "sql" (Knex, dataSet: {"redirect":[]}), which a data set cannot redirect, so a data-set journey cannot click it.'
+  );
+});

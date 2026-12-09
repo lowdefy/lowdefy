@@ -131,9 +131,36 @@ Each key under `generate` other than `seed` is a connection id, with `count` (ho
 Rules, checked before any browser opens:
 
 - **Plain YAML.** No `_ref` and no operators: a data set is test input, not app config. Share rows between data sets with `extends`.
-- **Connections.** Every connection id in `fixtures`, `generate` and `indexes` must be a `MongoDBCollection` connection whose `collection` is a literal string, and whose `databaseName` is a literal string or not set. Two connections that name one collection in one database load into it together.
+- **Connections.** Every connection id in `fixtures`, `generate` and `indexes` must be a `MongoDBCollection` connection whose `collection` is a literal string, and whose `databaseName` is a literal string or not set. Two connections that name one collection in one database load into it together. A key can also name a database by its secret instead of a connection, see [Keying by database](#keying-by-database).
 - **One database per target.** A run gives each database your connections name its own database: connections with the same `databaseUri` secret (or literal) and `databaseName` share one, and connections that differ in either read different ones, as they do outside the run. So an app that reads several databases can seed a collection name in each, such as `users` in its own database and in an auth database. The run compares the secret names, not their values, so two secrets that hold the same URI get separate run databases. A connection whose `databaseUri` or `databaseName` is computed per request reads the run's first database.
+- **Keying by database.** A key of the form `<collection>@<SECRET_NAME>`, such as `jobs@MONGODB_URI_CLIENT_A`, loads that collection into the run database for the database the secret's URI names. See [Keying by database](#keying-by-database).
 - **Indexes first.** Each collection's indexes are created before any document is loaded, so a fixture or generated document that breaks a unique index fails the load and names the document, the index and the duplicate key. A TTL index is loaded as a plain index, so old fixture dates are never deleted mid-run.
+
+## Keying by database
+
+A plugin connection type that holds several database addresses (see [Types with several databases](#types-with-several-databases)) has no `MongoDBCollection` connection for each collection it reads. Key its data by the collection and the secret that holds the database's URI, joined by `@`:
+
+```yaml
+# tests/data/jobs.yaml
+fixtures:
+  jobs@MONGODB_URI_CLIENT_A:
+    - { _id: job-a1, status: open }
+  jobs@MONGODB_URI_CLIENT_B:
+    - { _id: job-b1, status: open }
+  projects@MONGODB_URI_MAIN:
+    - { _id: project-1, name: Test project }
+indexes:
+  jobs@MONGODB_URI_CLIENT_A:
+    - { key: { status: 1 } }
+users:
+  manager: { id: u_1, roles: [manager] }
+```
+
+- The key works in `fixtures`, `generate` and `indexes`, and in a `generate` field's `ref`. A generated document's default `_id` is `<key>-1`, `<key>-2`, …, so give `_id` a `sequence` when that reads badly.
+- The database is the one the secret's URI names with no `databaseName`, the same database a `MongoDBCollection` connection with that `databaseUri` and no `databaseName` reads. So `tickets@MONGODB_URI` and a `tickets` connection on `MONGODB_URI` load into one collection, and the usual `_id` rules apply across them.
+- The secret must be one a connection reads its database from: a `MongoDBCollection` `databaseUri` with no `databaseName`, or an address a type with several databases holds. Any other secret fails before a browser opens, listing the secrets a key can name, so a misspelt secret never loads a database nothing reads.
+- The run compares secret names, not their values, as it does for connections.
+- Only a secret can be named. An address written as a literal URI still gets a run database of its own, but a data set cannot load it, so it starts empty.
 
 ## Named users and `as`
 
@@ -204,11 +231,12 @@ A data set journey runs on the running dev server, beside your own browser tabs:
 **What is redirected:** every connection read under a data set journey goes through one check, for requests, endpoint routines, background and detached endpoint calls, websocket change stream sources, and module connections alike. The check reads the connection type's `meta.dataSet` declaration:
 
 - `redirect`: the run's database URI, and the name of the run's database for the connection's own target, are merged over the connection's `properties`, whether or not the data set lists the connection. Core `MongoDBCollection` declares it.
+- `{ redirect: [...properties] }`: the type holds several database addresses, at the properties listed. Each address is replaced with the run's URI, naming in its path the run's database for that address's own target. See [Types with several databases](#types-with-several-databases). Plugin types declare it; no core type does.
 - `walled`: the type holds no database address and reaches MongoDB only through the walled client, by naming walled `MongoDBCollection` connections. Its connection passes unchanged, and each walled connection it names is read through the same check, so it takes the run's database for its target as any `redirect` connection does. Plugin types declare it; no core type does.
 - `external`: the type reaches an outside service, not your app's data. Under a data set journey every request of the type is sunk: it is recorded and answers `null`, and nothing is sent (see [Requests to outside services are sunk](#requests-to-outside-services-are-sunk)). Core `AxiosHttp`, `SendGridMail`, `SMTP`, `Stripe`, `AIGateway`, `Anthropic`, `OpenAI`, `Google`, `Mcp`, `TregConnection`, `AwsS3Bucket`, `AzureBlobContainer` and `GoogleCloudStorageBucket` declare it.
 - No declaration: the journey fails with `Connection "<id>" (type <type>) cannot run under data set "<name>": its type does not say how to redirect it.` Core `Knex`, `Redis`, `Elasticsearch`, `GoogleSheet` and `TestConnection` refuse, and so does any plugin type that has not declared.
 
-A `redirect` connection whose whole `properties` is an operator (a top-level key starting with `_`, such as `_if` or `_ref` evaluated at runtime) also refuses, because the check cannot see what it evaluates to. Operators inside the properties are fine: `databaseUri: { _secret: MONGODB_URI }` is replaced by the run's URI before any operator runs.
+A `redirect` connection whose whole `properties` is an operator (a top-level key starting with `_`, such as `_if` or `_ref` evaluated at runtime) also refuses, because the check cannot see what it evaluates to. Operators inside the properties are fine: `databaseUri: { _secret: MONGODB_URI }` is replaced by the run's URI before any operator runs. A type with several databases refuses the same way when one of its listed addresses is computed, see below.
 
 The browsers a data set journey opens stay on one host of the dev server. A request to the dev server's port on another host (`127.0.0.1` when the journey opened `localhost`, `[::1]`, a LAN address) would carry no data set cookie, so it is stopped in the browser and the step fails with `Journey left its origin <origin> for <url>; a data set journey must stay on one host of the dev server.` Requests to other ports and other sites are untouched.
 
@@ -232,6 +260,41 @@ export default {
 ```
 
 Declare `redirect` only when the type takes its database from `properties.databaseUri` and `properties.databaseName` and nothing else. It must honour `databaseName`, as `MongoDBCollection` does, and key any client it keeps between requests by the URI it is given, never by connection id alone: a client cached by connection id keeps the database it first opened, which can be your real one.
+
+### Types with several databases
+
+A type that holds more than one database address, such as one main database and one per client, declares the properties that hold them:
+
+```js
+// connection export
+export default {
+  schema,
+  meta: { dataSet: { redirect: ['mainMongoDBUri', 'databases.*'] } },
+  requests: { BoardFind, BoardUpdate },
+};
+```
+
+```yaml
+# a connection of the type
+id: board
+type: Board
+properties:
+  mainMongoDBUri:
+    _secret: MONGODB_URI_MAIN
+  databases:
+    client_a:
+      _secret: MONGODB_URI_CLIENT_A
+    client_b:
+      _secret: MONGODB_URI_CLIENT_B
+```
+
+- Each entry is a property path. A `*` segment matches every key of a map, so `databases.*` names `databases.client_a` and `databases.client_b`.
+- Under a data set journey each address at those paths that is a `_secret` or a literal URI is replaced with the run's URI. The URI names the run's database in its path, so `new MongoClient(uri)` and `client.db()` with no name land in it.
+- Each address gets the run database of its own target, keyed by its secret name as **One database per target** above does: `MONGODB_URI_MAIN`, `MONGODB_URI_CLIENT_A` and `MONGODB_URI_CLIENT_B` read three separate run databases, and a `MongoDBCollection` connection on `MONGODB_URI_MAIN` with no `databaseName` shares the main one. Load their data with keys such as `jobs@MONGODB_URI_CLIENT_A` (see [Keying by database](#keying-by-database)).
+- An address computed by any other operator, or a map computed by one, refuses with a message that names it: `Connection "board" (type Board) cannot run under data set "jobs": its property "databases.client_b" is computed by an operator, so the redirect cannot be checked.` A path that leads to nothing (a client the connection does not list) is left alone.
+- The step rails treat the type as they treat `redirect`.
+
+Declare it only when the type reaches its databases through those addresses and nothing else. It must open its client with the URI it is given and take the database from the URI (`client.db()` with no name, or the URI's own database). A client it keeps between requests must be keyed by that URI, never by client name or connection id alone: a client cached by name keeps the database it first opened, which can be your real one.
 
 Declare `walled` when the type holds no database URI and reaches MongoDB only through the walled client: its requests call the resolver's `walled(connectionId)` argument and pass what it returns to `getWalledCollection` from `@lowdefy/connection-mongodb/walled`. The walled connections it names follow the data set on their own, so its writes land in the run's databases:
 
@@ -279,7 +342,7 @@ The dev server cannot check a `walled` or `external` declaration, since a connec
 
 A data set journey checks every step that acts on a block and can fire its events: `click`, `open` (which fires a dropdown's `onOpenChange`), `fill` and `select` (which fire the input's `onChange`), and `press` (which fires the events of the blocks around the focused element, such as an input's `onPressEnter`, a button's `onClick` or a modal's `onCancel` on Escape, and of every shown block whose event `shortcut` the keys match). It fails two kinds of such step, so that it never reaches a real service and never fails for a reason that is not the app's. A step on a connection the data set cannot run is refused before it acts (an `open` before the dropdown opens), naming the block and why; a step that runs an auth action fails once it has run. The examples below are clicks; an `open`, `fill`, `select` or `press` names itself instead (`... so a data-set journey cannot fill it.`, `... cannot press a key that fires its events.`).
 
-- A click on a block whose events reach a connection, through a `Request` action or a `CallAPI` into an endpoint routine, whose type declares nothing, declares `external` but has no request resolvers, or that has no connection artifact. Connections whose type declares `redirect` or `walled` (such as `MongoDBCollection`) run against the run's databases, and connections whose type declares `external` have their requests sunk, so both can be clicked. The message names the declaration, so you know what to change:
+- A click on a block whose events reach a connection, through a `Request` action or a `CallAPI` into an endpoint routine, whose type declares nothing, declares `external` but has no request resolvers, or that has no connection artifact. Connections whose type declares `redirect`, `{ redirect: [...] }` or `walled` (such as `MongoDBCollection`) run against the run's databases, and connections whose type declares `external` have their requests sunk, so both can be clicked. The message names the declaration, so you know what to change:
 
   - No declaration: `Block "export_rows" reaches connection "warehouse" (Knex, no dataSet declaration), which a data set cannot redirect, so a data-set journey cannot click it.`
   - No artifact: `Block "sync" reaches connection "legacy" (no connection artifact), which a data set cannot redirect, so a data-set journey cannot click it.`

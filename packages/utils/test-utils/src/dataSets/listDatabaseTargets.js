@@ -15,8 +15,10 @@
 */
 
 import { type } from '@lowdefy/helpers';
+import { readRedirectPaths } from '@lowdefy/node-utils';
 
 import describeTargetKey from './describeTargetKey.js';
+import listRedirectTargets from './listRedirectTargets.js';
 
 // Sorts a URI's default database (no databaseName) before its named ones.
 function sortKey(key) {
@@ -25,12 +27,20 @@ function sortKey(key) {
 }
 
 // Every database target the built connections name, sorted, so each run numbers them alike and the
-// first one (the database a computed target reads) is the same on every run.
-function listDatabaseTargets({ artifacts }) {
+// first one (the database a computed target reads) is the same on every run: each connection's
+// databaseUri and databaseName, and each address a type that declares { redirect: [...paths] }
+// holds at those paths. `connections` is the plugin connection map, whose meta.dataSet says which
+// properties of a type hold its addresses.
+function listDatabaseTargets({ artifacts, connections = {} }) {
   const keys = new Set();
   Object.values(artifacts).forEach((artifact) => {
     const key = describeTargetKey({ properties: artifact.properties });
     if (!type.isNone(key)) keys.add(key);
+    const paths = readRedirectPaths(connections[artifact.type]?.meta?.dataSet);
+    if (type.isNone(paths)) return;
+    listRedirectTargets({ properties: artifact.properties, paths }).forEach(({ target }) => {
+      if (!type.isNone(target)) keys.add(target);
+    });
   });
   return [...keys].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 }
