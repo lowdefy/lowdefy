@@ -41,6 +41,7 @@ function getBetterAuth({
   logger,
   mcpJson,
   plugins,
+  runInBackground,
   secrets,
 }) {
   if (instance) return instance;
@@ -55,6 +56,7 @@ function getBetterAuth({
       logger,
       mcpJson,
       plugins,
+      runInBackground,
       secrets,
     })
   );

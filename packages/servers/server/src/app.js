@@ -80,6 +80,10 @@ const requestTimeoutMs = lowdefyConfig.requestTimeout ?? 30000;
 // `clientAddressHeader` names the header a platform's edge sets to the client address on every
 // request (Vercel's x-real-ip). Without it the Node server resolves the address from the
 // connection and config.trustedProxies.
+// `runInBackground` takes a promise and keeps the process alive until it settles, without the
+// response waiting. Sign-in emails send through it so response time does not reveal which
+// addresses are members. A platform that can stop the function once the response ends passes its
+// waitUntil (the Vercel entry does); the default suits a process that keeps running.
 // `closeWebSocketsBeforeMaxDuration` is set by the Vercel entry, where the function stops at
 // config.vercel.maxDuration (60 s when unset, as `lowdefy vercel-output` writes it), so each
 // websocket is closed shortly before then (routes/websocket.js).
@@ -87,6 +91,7 @@ function createApp({
   serveStaticAssets = true,
   clientAddressHeader,
   closeWebSocketsBeforeMaxDuration = false,
+  runInBackground,
 } = {}) {
   const app = basePath ? new Hono().basePath(basePath) : new Hono();
   const logger = createLogger({ server: 'lowdefy' });
@@ -147,7 +152,7 @@ function createApp({
     // config errors fail boot instead of the first request, and so the
     // process-memoized singletons capture the base logger rather than the
     // first request's rid-scoped child.
-    getAuth({ logger });
+    getAuth({ logger, runInBackground });
     getStrategies({ logger });
   }
 

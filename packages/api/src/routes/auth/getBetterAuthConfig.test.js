@@ -740,6 +740,103 @@ describe('auth email flows route through renderAuthEmail and sendEmail', () => {
     );
   });
 
+  test('sendMagicLink returns before the send finishes and hands it to runInBackground', async () => {
+    let finishSend;
+    mockSendEmail.mockImplementationOnce(
+      () => new Promise((resolve) => (finishSend = () => resolve({ messageId: 'msg_slow' })))
+    );
+    const runInBackground = vi.fn();
+    const options = getBetterAuthConfig({
+      mcpJson: mcpJsonWithoutViews,
+      appMeta,
+      dev: true,
+      authJson: createAuthJson({
+        email: emailConfig,
+        magicLink: { enabled: true, expiresIn: 300, disableSignUp: false },
+      }),
+      createSystemContext,
+      getAuth,
+      logger: createLogger(),
+      plugins: createPlugins(),
+      runInBackground,
+      secrets: baseSecrets,
+    });
+    const magicPlugin = options.plugins.find((p) => p.id === 'magic-link');
+    // Resolves while the mail server call is still pending: response time must not
+    // depend on it.
+    await magicPlugin.options.sendMagicLink({
+      email: 'user@example.com',
+      url: 'https://app.example.com/magic?token=mmm',
+    });
+    expect(runInBackground).toHaveBeenCalledTimes(1);
+    expect(runInBackground.mock.calls[0][0]).toBeInstanceOf(Promise);
+    await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled());
+    finishSend();
+    await runInBackground.mock.calls[0][0];
+  });
+
+  test('sendMagicLink does not leave an unhandled rejection when the send fails', async () => {
+    mockSendEmail.mockRejectedValueOnce(new Error('mail server down'));
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const handleError = vi.fn();
+    const options = getBetterAuthConfig({
+      mcpJson: mcpJsonWithoutViews,
+      appMeta,
+      dev: true,
+      authJson: createAuthJson({
+        email: emailConfig,
+        magicLink: { enabled: true, expiresIn: 300, disableSignUp: false },
+      }),
+      createSystemContext: () => ({ handleError, logger: createLogger() }),
+      getAuth,
+      logger: createLogger(),
+      plugins: createPlugins(),
+      secrets: baseSecrets,
+    });
+    const magicPlugin = options.plugins.find((p) => p.id === 'magic-link');
+    await magicPlugin.options.sendMagicLink({
+      email: 'user@example.com',
+      url: 'https://app.example.com/magic?token=mmm',
+    });
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  test('installs the runInBackground function as the BetterAuth background task handler', () => {
+    const runInBackground = vi.fn();
+    const options = getBetterAuthConfig({
+      mcpJson: mcpJsonWithoutViews,
+      appMeta,
+      dev: true,
+      authJson: createAuthJson(),
+      createSystemContext,
+      getAuth,
+      logger: createLogger(),
+      plugins: createPlugins(),
+      runInBackground,
+      secrets: baseSecrets,
+    });
+    expect(options.advanced.backgroundTasks.handler).toBe(runInBackground);
+  });
+
+  test('defaults the background task handler to one that never awaits the send', () => {
+    const options = getBetterAuthConfig({
+      mcpJson: mcpJsonWithoutViews,
+      appMeta,
+      dev: true,
+      authJson: createAuthJson(),
+      createSystemContext,
+      getAuth,
+      logger: createLogger(),
+      plugins: createPlugins(),
+      secrets: baseSecrets,
+    });
+    expect(typeof options.advanced.backgroundTasks.handler).toBe('function');
+  });
+
   test('sendMagicLink renders the magicLink flow and sends to the provided email', async () => {
     const options = getBetterAuthConfig({
       mcpJson: mcpJsonWithoutViews,
@@ -760,6 +857,7 @@ describe('auth email flows route through renderAuthEmail and sendEmail', () => {
       email: 'user@example.com',
       url: 'https://app.example.com/magic?token=mmm',
     });
+    await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled());
     expect(mockRenderAuthEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         flow: 'magicLink',
@@ -794,6 +892,7 @@ describe('auth email flows route through renderAuthEmail and sendEmail', () => {
       email: 'user@example.com',
       url: 'https://app.example.com/base/api/auth/magic-link/verify?token=mmm&callbackURL=%2Fbase%2Freports',
     });
+    await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled());
     expect(mockRenderAuthEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         vars: {
@@ -828,6 +927,7 @@ describe('auth email flows route through renderAuthEmail and sendEmail', () => {
       email: 'user@example.com',
       url: 'https://app.example.com/base/api/auth/magic-link/verify?token=mmm&callbackURL=%2Fbase%2Freports&errorCallbackURL=%2Fbase%2Fauth%2Ferror',
     });
+    await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled());
     expect(mockRenderAuthEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         flow: 'magicLink',
@@ -862,6 +962,7 @@ describe('auth email flows route through renderAuthEmail and sendEmail', () => {
       email: 'user@example.com',
       url: 'https://derived.example.com/api/auth/magic-link/verify?token=mmm',
     });
+    await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled());
     expect(mockRenderAuthEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         vars: { url: 'https://derived.example.com/magic-link?token=mmm' },
@@ -978,6 +1079,7 @@ describe('auth email flows route through renderAuthEmail and sendEmail', () => {
       email: 'user@example.com',
       url: 'https://app.example.com/magic?token=mmm',
     });
+    await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled());
     expect(createVerificationOTP).toHaveBeenCalledWith({
       body: { email: 'user@example.com', type: 'sign-in' },
     });

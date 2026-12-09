@@ -38,7 +38,7 @@ function createMockAuth({ user = null, members = [], invitations = [] } = {}) {
 }
 
 function createLogger() {
-  return { debug: vi.fn() };
+  return { debug: vi.fn(), info: vi.fn() };
 }
 
 const pinned = { policy: 'pinned', org: 'team-portal', signup: 'invite-only' };
@@ -86,6 +86,42 @@ test('createEmailSendGate suppresses the magic-link send with its { status: true
   });
   const result = await gate({ body: { email: 'stranger@example.com' } });
   expect(result).toEqual({ status: true });
+});
+
+test('createEmailSendGate logs a refused address as a hash and a domain, never the address', async () => {
+  const { auth } = createMockAuth();
+  const logger = createLogger();
+  const gate = createEmailSendGate({
+    getAuth: () => auth,
+    logger,
+    organizations: pinned,
+    successBody: { status: true },
+  });
+  await gate({ body: { email: 'Stranger@Example.com' } });
+  expect(logger.info).toHaveBeenCalledTimes(1);
+  const [fields] = logger.info.mock.calls[0];
+  expect(fields).toEqual({
+    event: 'auth_email_send_refused',
+    // sha256 of the lower-cased address, so support can recompute it from what was typed.
+    emailHash: '4a1380b66f7cec3c',
+    emailDomain: 'example.com',
+  });
+  expect(JSON.stringify(logger.info.mock.calls)).not.toMatch(/stranger/i);
+});
+
+test('createEmailSendGate does not log a refusal for an admitted email', async () => {
+  const { auth } = createMockAuth({
+    invitations: [{ id: 'inv_1', status: 'pending', expiresAt: future }],
+  });
+  const logger = createLogger();
+  const gate = createEmailSendGate({
+    getAuth: () => auth,
+    logger,
+    organizations: pinned,
+    successBody: { status: true },
+  });
+  await gate({ body: { email: 'invited@example.com' } });
+  expect(logger.info).not.toHaveBeenCalled();
 });
 
 // The OTP send route answers { success: true }, not { status: true } - a
