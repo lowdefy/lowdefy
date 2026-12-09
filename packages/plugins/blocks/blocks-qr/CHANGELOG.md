@@ -1,5 +1,73 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 001ae46: feat!: QRScanner reads codes with BarcodeDetector and takes the native QRScanner config
+
+  The web `QRScanner` no longer uses `html5-qrcode`, which has been unmaintained since April 2023. It reads codes with the browser's `BarcodeDetector` where the browser supports the requested types (Chrome on Android, macOS and ChromeOS), and with the `barcode-detector` ponyfill (zxing-wasm) elsewhere (iPhones, Firefox, Windows and Linux). The ponyfill's WebAssembly decoder is served by the app, never a CDN, and only downloaded by browsers that need it; html5-qrcode's 108 KB (gzip) is gone for every browser.
+
+  Its config now matches the native (mobile app) `QRScanner`:
+
+  - `formatsToSupport` is replaced by `types`, with the native names (`qr`, `ean13`, `code128`, …; `databar`, `databar_expanded` and `maxicode` on web only). `formatsToSupport` never took effect in Lowdefy 7, so every scanner read every format.
+  - The value and the `onScan` event are `{ data, type }` instead of html5-qrcode's `{ decodedText, result }`.
+  - `onScan` fires once per read instead of on every frame a code is in view. A scanner stops after its first read until `reset` is called; `continuous: true` keeps scanning, firing once per code and again for the same code after 2 seconds.
+  - New: `onError` (camera permission denied, no camera, camera in use, page not served over https, camera stopped while scanning; the block also shows the message), `reset` method, `deviceId`, `torch`, and the native block's `height` and `prompt`.
+  - `disableFlip` is removed. `fps` defaults to 10 (was 2).
+
+  An app that turns on `config.security.contentSecurityPolicy`, or sets a `Content-Security-Policy` header some other way, needs `'wasm-unsafe-eval'` in `script-src` for browsers that use the ponyfill: add it under `config.security.contentSecurityPolicy.directives.script-src`.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `qrscanner-barcode-detector`, renames `formatsToSupport` to `types`, removes `disableFlip`, adds `continuous: true` where `onScan` expects repeated reads, rewrites reads of `decodedText` and `result.format.formatName` to `data` and `type`, adds `'wasm-unsafe-eval'` to the app's `config.security.contentSecurityPolicy` when it has one, and reports what it cannot rewrite.
+
+  `createScanFilter`, the rules that decide which camera reads fire `onScan`, moves to `@lowdefy/block-utils`, so the web and native `QRScanner` share one copy.
+
+  The dev server now lets Vite serve files from the workspace of each linked (`link:`) package, so a linked plugin's `?url` imports (such as QRScanner's decoder) load in development.
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Patch Changes
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [dd3163c]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [b2393dc]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [fbc931f]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -144,7 +212,6 @@
 - 29eb199c7f: Restructure block metadata from component static properties to dedicated `meta.js` files.
 
   ### Breaking Changes
-
   - **`schema.js` renamed to `meta.js`**: Block definitions moved from `schema.js` to `meta.js`. The `meta.js` files export `category`, `icons`, `valueType`, `cssKeys`, `events`, and `properties` (JSON Schema).
   - **`schemas.js` barrel renamed to `metas.js`**: Block packages export `./metas` instead of `./schemas`.
   - **`.meta` removed from components**: Block components no longer have a `.meta` static property. Metadata is loaded from the `blockMetas.json` build artifact at runtime.
@@ -154,21 +221,18 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 
 - f430f02dde: Migrate all blocks from `defaultProps` to `withBlockDefaults` wrapper for React 19 compatibility.
 
   ### Breaking Changes
-
   - **`defaultProps` removed**: React 19 silently ignores `defaultProps` on function components. All ~101 block components now use a `withBlockDefaults` wrapper from `@lowdefy/block-utils`.
   - **`withBlockDefaults` API**: New export from `@lowdefy/block-utils` that wraps block components with default property injection. Antd blocks use `withTheme` which absorbs defaults; non-antd blocks use the generic wrapper.
 
 - f430f02dde: Replace the Less/Emotion styling system with unified `style` and `class` properties using `.` prefixed CSS slot keys.
 
   ### Breaking Changes
-
   - **Less removed**: `.less` files are no longer supported. All styling uses CSS, CSS Modules, or Tailwind utilities.
   - **`makeCssClass` removed**: Blocks no longer call `methods.makeCssClass()`. They receive `classNames` and `styles` objects as props, keyed by CSS slot names (`element`, `icon`, `header`, `body`, etc.).
   - **`mediaToCssObject` removed** from `@lowdefy/block-utils`.

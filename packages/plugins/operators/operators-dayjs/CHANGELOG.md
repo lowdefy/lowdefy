@@ -1,5 +1,29 @@
 # @lowdefy/operators-dayjs
 
+## 8.0.0
+
+### Patch Changes
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [5490e6e]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/operators@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -175,7 +199,6 @@
 - 155c0b9724: Replace moment.js with day.js across the monorepo.
 
   ### Breaking Changes
-
   - **`_moment` operator removed**: Use `_dayjs` instead. The new `@lowdefy/operators-dayjs` package provides the `_dayjs` operator with the same API patterns.
   - **`@lowdefy/operators-moment` package removed**: Apps using `_moment` must migrate to `_dayjs`.
   - **Nunjucks `date` filter**: Now uses day.js internally. Format strings are day.js compatible (mostly identical to moment).

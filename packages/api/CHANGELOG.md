@@ -1,5 +1,324 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- bf97c93: feat!: Keep the magic-link token out of URLs the server receives
+
+  With `auth.authPages.magicLink` set, the sign-in email links to the landing page with the token and callback destinations in the URL fragment (`/magic-link#token=…&callbackURL=…`) instead of the URL query. A browser never sends the fragment, so the token no longer lands in the server's request logs, a host's firewall logs or log drains, or `Referer` headers. `MagicLinkVerify` reads its defaults from the fragment, falling back to the URL query so links emailed before the upgrade keep working. It clears the fragment from the address bar and browser history, then posts the token in a form to `POST /api/auth/magic-link/verify` rather than navigating to Better Auth's `GET` verify URL. A second click while that post is in flight sends nothing, and a landing page the browser restores on Back can post again. The server refuses that post unless its `Origin` is the request's own host, the first `X-Forwarded-Host` or the pinned base URL (`BETTER_AUTH_URL` or the environment's `url`); a null `Origin` passes only with `Sec-Fetch-Site: same-origin`, as a same-origin post sends under `Referrer-Policy: no-referrer`. A refused post is redirected to the app's `auth.authPages.error` page with `?error=INVALID_ORIGIN`. Otherwise the server hands Better Auth its own `GET` verify request, so sign-in, errors and redirects work as before. Better Auth's `GET` verify route stays for apps with no landing page.
+
+  **Breaking:** with `auth.authPages.magicLink` set, new sign-in emails carry the token in the URL fragment, not the query, and `MagicLinkVerify` signs in by posting to `POST /api/auth/magic-link/verify`. A landing page that reads `_url_query: token` (to show its button, or to pass the token itself) no longer sees the token in new links. `MagicLinkVerify` runs only in a web browser: on the mobile app's own screens it throws, as sign-in there goes through the sign-in sheet, where the landing page runs in a browser.
+
+  The new client operator `_url_hash` reads the URL fragment, parsed as a query string, with the same arguments as `_url_query`. A landing page that shows its button only when `_url_query: token` is set should read `_if_none: [{ _url_hash: token }, { _url_query: token }]` instead, so new links and links emailed before the upgrade both show it.
+
+### Minor Changes
+
+- 3dfed6a: feat: The production server serves MCP App views. For an app whose `mcp` block has a view, the routes a view calls (`/api/view/boot`, `/api/view/root`, `/api/page`, `/api/request`, `/api/endpoints`, `/api/agent`, `/api/user`, `/api/client-error` and `/api/usage`) answer the view host's exact origin with CORS headers: the preflight is answered, the response names the one origin the request came from, and credentials are never allowed, so no cookie crosses. No other route and no other origin gets a CORS header, and an app without a view sends none. A view session is refused with a 403 on every `/api` route that is not one of those or `/api/websocket`, so a route added later is closed to views until it is listed. `GET /api/view/boot` is public and answers `{ buildId, js, css }` for the view entry of the current build; `GET /api/view/root` answers the root config for a view session's user. `/api/client-error` admits a view's origin only with a view session. The websocket accepts a view's origin with a view session, sent as a subprotocol, and `isWebSocketOriginAllowed` takes the view origins to accept. Hashed assets and public files send `Access-Control-Allow-Origin: *` for an app with a view, from the Node server and in the `lowdefy vercel-output` routes.
+- 74e68d9: feat: View sessions for MCP App views, and the view host list. `mintViewSession(context)` gives an MCP caller holding an OAuth grant a bearer session for its own user in the grant's organization. The session lasts 15 minutes from minting and is never extended, stops as soon as the grant is revoked, and a grant holds at most 20 of them: minting another ends the oldest. A member token and an anonymous caller are refused. A caller resolved from a view session carries `context.viewSession` (`{ clientId, grantedScopes }`, the grant's scopes cut to what its consent still carries); it is `null` for every other caller. `getViewHosts({ config })` returns the hosts views are served to, with the domain and origin each renders them on. The bearer plugin is now also on for an app whose `mcp` block has a view; it accepts only tokens the auth secret signed, and in an app with no `mobile` section no response carries the `set-auth-token` header.
+- 9226b92: feat(api): Views on the app's MCP server
+
+  The MCP server at `/api/mcp` serves MCP App views for an app whose `mcp` block has a tool with a `view`.
+
+  - `tools/list`: a tool with a view carries `_meta.ui.resourceUri: ui://lowdefy/view` and the older flat key `ui/resourceUri`. With `entrypoint: true` it also carries `_meta['openai/ui'].entrypoints: [{ type: 'global' }]`.
+  - `tools/call`: a tool with a view also returns its response as `structuredContent` and the address of the page to show as `_meta['lowdefy/view'].path`. `pathParams` and `urlQuery` are evaluated after the routine, with `_payload` and `_response`. A failed call, a failed view operator and a path value that is missing, `.` or `..` return the text result alone, and the server logs why.
+  - `resources/read` of `ui://lowdefy/view` returns one fixed loader for every view and every build, with the host's `domain` and the `csp` lists (the app's origin and `mcp.viewSources`) in the content item's `_meta.ui`. A `_secret` in `viewSources` is resolved on the server, and a secret that is not set fails the start. The loader connects to the host, asks the app for `GET /api/view/boot` and loads the client entry it names. When the app cannot be reached or the view cannot sign in, it shows the tool's title, the result as text and a button that opens the page in the browser.
+  - `lowdefy_view_session` is a built-in tool the view calls for its session. It is listed with `_meta.ui.visibility: ['app']`, returns the bearer in the result's `_meta['lowdefy/viewSession']` with empty `content`, refuses a member token and an anonymous caller, and does not run `afterToolCall`.
+
+  The view resource and the session tool are for a caller who can see at least one tool with a view. Anyone else gets the answers an app with no view gives.
+
+  The dev server serves no views: it has no built client, so it leaves the view metadata off its tools, registers no resources and logs why once. An app with no canonical URL does the same.
+
+  At start, the production server logs the URL the connector must be added with and the origin its views run on.
+
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+- b019990: feat(api): Limit what an MCP App view session may reach
+
+  A view session, the short bearer session an MCP App view signs in with, was a full session on every route. It is now held to the pages the app names as views and to the scopes of the MCP grant it was minted from.
+
+  - **Pages.** A view is a third page surface, read from the session. A view session is served view pages only. Any other page its roles allow answers `wrong_surface`, which the view opens in the browser. A view page whose `target` is `mobile` is not served to a view, since a view runs the web client.
+  - **Requests.** A view session calls a request only when the request's page is a view page.
+  - **Endpoints, websockets and agents.** A view session reaches only what the build listed for a view page. An MCP tool that no view page calls is refused, though the same grant may call it over `/api/mcp`. The build lists no agents yet, so a view session reaches no agent. An endpoint that a listed endpoint's routine calls is not held to the list.
+  - **Read-only grants.** With `mcp:read` and no `mcp:write`, a view session runs a request only when its request type declares that it reads and does not write (`meta.checkRead: true` and not `checkWrite: true`). Request types that declare neither, such as HTTP, SQL, mail and payment requests, are refused, on a page and as a step in an endpoint's routine, so an endpoint tagged `mcp:read` cannot write through its steps. An endpoint whose scope is `mcp:write` and a websocket publish are refused too. Each of these answers with the error code `view_write_required`. With `mcp:write` the person's roles alone decide. A grant with no MCP scope reaches nothing.
+  - **Steps in a routine.** On a read-only grant, of the auth steps only `ListMembers` and `ListUsers` run; every other auth step and a `CallAgent` step need `mcp:write`. `CreateMcpToken` is refused to every view session, since the token it returns would outlive the session and its grant. A read request whose evaluated properties carry a `$out` or `$merge` stage, at any depth, is refused on a read-only grant.
+  - **Websockets.** A socket opened by a view session closes when the scopes of its grant change, and a publish resolves the caller again first.
+  - **Link endpoints.** A `link: true` endpoint is held to the same list and scope. One that no view page lists answers as a link that does not exist.
+  - **Mobile sign-in.** The `/auth/mobile` page treats a view session as signed out, so it cannot be traded for a phone session.
+  - **`/api/auth`.** A view session is refused on every path of the auth handler, sent as a bearer or as the session cookie in any form the auth library accepts: the session read, sign out, session listing and revoking, update user, change email, passkey registration, organization switching and OAuth consent. The answer is a 403 with the code `VIEW_SESSION_REFUSED`.
+
+  Roles still apply throughout: a view session never reaches what the same person's browser session could not. Every refusal other than `view_write_required` answers as a role refusal does, so a view session cannot tell what exists. Callers that are not view sessions are unaffected.
+
+### Patch Changes
+
+- 5b799a4: fix(api): Agents and sub-agents evaluate their properties for each chat, not once per server
+
+  An agent's properties are evaluated when a chat starts, so `instructions` can read the caller through `_user`, `_payload` (such as `sharedState` or `urlQuery`) or a `_nunjucks` template built from them. The evaluated properties were written back onto the agent config the server caches and shares between requests, so the first chat on a server process fixed those values for every later chat on it: a later user got an agent whose instructions held the first user's name, company or page state. An agent's MCP connections were affected the same way, so an MCP header or URL built from `_user` kept the first caller's value, and so were sub-agents' MCP connections. The values only reset when the server process restarted.
+
+  Each chat and each `CallAgent` step now evaluates the agent's properties and MCP connections for its own caller, and the cached config stays as the build wrote it.
+
+  Sub-agents are now loaded the same way. Before, a sub-agent's properties were never evaluated, so `instructions: { _nunjucks: … }` reached the model as an object and `model: { _secret: … }` failed, and provider settings such as `thinking`, `effort`, `reasoningEffort`, `thinkingConfig` and the AI Gateway routing options were ignored. A sub-agent now gets its properties evaluated for the same caller as the agent it serves, and its provider settings mapped into `providerOptions`. The Anthropic, OpenAI, Google and AI Gateway agent types do this mapping in a new `prepareProperties` function the API runs for every agent, and no longer write `providerOptions` onto the properties they are given.
+
+  A sub-agent's MCP clients also stay open for the whole chat and close with the agent's own. Before, they were closed after the first call to the sub-agent, so a second call in the same chat ran with closed clients, and they were never closed when the model did not call the sub-agent. When a chat fails while its tools are being set up, for example because the caller is not authorized for a sub-agent, the MCP clients it had already opened are now closed. Before, they stayed open, so each such chat left an MCP connection or stdio process behind.
+
+- 43128de: fix(api): Stop sign-in response time from revealing which addresses are members
+
+  An invite-only app answers a sign-in request for an unknown address with the same "check your email" response and sends nothing, so nobody can probe which addresses have accounts. But a real send waited on the mail server, taking about two seconds, while a refused address answered in a few milliseconds, so response time gave the answer away. The magic-link and one-time-code sends now run in the background, and both cases answer at the same speed. `createApp` takes a `runInBackground` option for the host to keep the process alive for the send, and the Vercel entry passes Vercel's `waitUntil` so the send finishes after the response. A refused address now writes one `auth_email_send_refused` log line carrying a hash of the address and its domain, so a mistyped or wrong-domain address can be found in the logs.
+
+- 3009eb0: fix(server-dev): A fault the routine's own `:catch` handled no longer fails a browser journey
+
+  A browser journey failed at a step whose endpoint answered with its normal reply, when a routine step threw a config, operator or internal error inside a `:try` and the routine's `:catch` handled it. The same journey passed headless, so one journey file gave two verdicts.
+
+  - The dev server's error sink now stamps its error store entry `caught: true` when a `:catch` of the routine handled the fault, and the journey invariants both runners share leave a caught entry out. A journey is judged by the routine's answer in the browser and headless alike.
+  - A fault counts as caught only when the `:catch` finishes without passing it on. A `:catch` that rethrows it with `:throw: { _error: true }`, or fails with an error of its own, leaves it not caught, so the journey still fails at its step. An enclosing `:try` with a `:catch` can still catch a rethrown fault.
+  - A caught fault is still logged in the terminal and sent to error tracking, so a caught typo is still seen. Outside a journey run, the dev server's build status lists it, marked `caught`. A caught fault a journey run caused stays with that run: it shows in the terminal log, but not in build status or the journey's result.
+
+- 15afc1c: fix(deps): Update better-auth to 1.7.20
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  to 1.7.20. The releases fix revoked sessions staying usable through the cookie cache, password
+  resets consuming the reset link before the new password is saved, MongoDB writes failing on
+  transaction conflicts and paginated MongoDB queries skipping rows, passkey `userVerification:
+"required"` not being enforced, and tighten ID token and OAuth provider checks.
+
+  A banned or otherwise refused magic-link sign-in is now redirected to the same error page better-auth
+  uses for an expired link when the error page URL carries percent-encoded query values; better-auth
+  1.7.8 stopped decoding those values a second time and Lowdefy's redirect now matches it.
+
+- 886d2d4: fix(deps): Update better-auth to 1.7.30
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  from 1.7.20 to 1.7.30. The releases make revoking a session or deleting a user also expire that
+  browser's session cookies, stop session revocation from reporting success when the session
+  survives, reject an expired two-factor challenge before it sends a code or counts a failed attempt,
+  keep a resent two-factor code valid, and return a 401 with a `WWW-Authenticate` challenge instead
+  of a 500 for OAuth access tokens that fail their claim checks.
+
+  A sign-up whose verification email fails to send now still creates the account. The failure is
+  still reported, and the user can ask for a new link with `SendVerificationEmail`.
+
+- b93d50f: fix(deps): Update jose to 6.2.17
+
+  Updates `jose` to 6.2.17, which hardens JWT, JWS and JWKS validation (stricter header, claim and
+  duration checks, bounded JWE decompression) used when verifying API bearer tokens and MCP access
+  tokens.
+
+- 886d2d4: fix(deps): Update jose to 6.3.1
+
+  Updates `jose`, used to verify API bearer tokens and MCP access tokens, from 6.2.17 to 6.3.1, which
+  keeps the key resolver inputs of JWS and JWE verification apart and reports JWKS response timeouts.
+
+- 5adf9b5: fix(deps): Update nodemailer to 10.5.0, smtp-server to 3.21.4 and postal-mime to 4.2.1
+
+  Updates `nodemailer` (the SMTP connection and auth emails) to 10.5.0, with fixes to address
+  parsing, DKIM domain encoding and header encoding. The dev server's mail capture moves to
+  `smtp-server` 3.21.4, which hardens the connection lifecycle and closes a STARTTLS plaintext
+  injection race, and `postal-mime` 4.2.1, with many MIME and address parsing fixes.
+
+- ca820be: fix(journey-headless): A fault the routine's own `:catch` handled no longer fails a headless journey
+
+  A headless journey failed at a step whose endpoint answered 200 with its normal reply, when a routine step threw a config, operator or internal error inside a `:try` and the routine's `:catch` handled it. On a production build (`lowdefy test --headless --build`) that is every routine that catches a `CallApi` with `detached: true` or an auth step, since the build host has no `CRON_SECRET` and no auth engine.
+
+  - A headless journey is now judged by the answer when the routine's own `:catch` handled the fault, on `call`, `request` and `webhook` steps and on a page's own requests. A fault no `:catch` handles still fails the journey at its step.
+  - `runRoutine` tells `context.handleError` whether a `:catch` handles the fault it reports, as `handleError(error, { caught })`. The servers log it as before.
+  - In an endpoint test, such a fault is still listed in `answer.faults`, now with `caught: true`.
+
+- 485d522: feat(test-utils, journey-headless): The test host records a detached `CallApi` instead of failing it
+
+  On a production build (`lowdefy test --headless --build` and endpoint tests), a `CallApi` with `detached: true` failed for want of `CRON_SECRET`, so a routine that made one outside a `:try` failed its journey or test.
+
+  - The test host now takes a detached call itself: it records the target endpoint and the payload the step built, and never runs the target. The routine carries on as on a server.
+  - An endpoint test's answer lists them as `answer.detached`, `[{ endpointId, payload }]`.
+  - A headless journey records each as a call to its target endpoint, on the person whose call made it, so `expect: { calls: { endpoint, count, payload } }` checks it. The dev server's headless host records it the same way and never runs the target either. A browser journey's detached calls are still sent, so a browser run needs `CRON_SECRET` as any server does.
+  - Servers are unchanged: a detached call still needs `CRON_SECRET` and still fails without it. `@lowdefy/api` reads an optional `context.sendDetached`, which only the test hosts set.
+  - The tenant call variant (`lowdefy journeys variants`) does not replay a recorded detached call: the page never sent it.
+
+- ccc8556: fix(api): A request in a nested endpoint is keyed by its own endpoint
+
+  A request in an endpoint that another endpoint reached through a `CallApi` now reaches its resolver with that endpoint's id, not the id of the endpoint the call came in on. A journey stub, fail gate or `hold` narrowed with `endpoint` now matches it, and a `TenantIntegrityError` or walled-collection call names the endpoint whose routine holds the request.
+
+- 66eae24: fix(api): Let desktop MCP clients register themselves
+
+  With `auth.oauthProvider.dynamicClientRegistration` on, a desktop MCP client that registered a loopback redirect URI such as `http://127.0.0.1:43211/callback` without stating an `application_type` was refused with `invalid_redirect_uri`, so it could not sign in. The authorization server now reads the client type from its redirect URIs: a loopback `http` address or a private-use scheme registers as a native client, and anything else registers as a web client, which still needs `https`.
+
+- 7fb9381: fix(mcp): Stop an ended view and show the fallback when a view waits too long.
+
+  A view that ends now unmounts its page and closes its websocket, so nothing keeps running behind the fallback. A view whose host has not connected, whose app has not answered or that has had no tool result after 20 seconds shows the fallback with a line saying the page is slow, and loads the page if what was missing still comes. Sentry is not started in a view: a view may call only the app's origin and those in `mcp.viewSources`.
+
+- 0541574: fix(api,build): Tighten what an MCP view's config may hold
+
+  - An `mcp.viewSources` entry must be exactly one `https` or `wss` origin, with no path and no wildcard. The entries become the content security policy of a view, so anything else is refused: a literal by the build, a `_secret` by the server at start, without repeating its value.
+  - The `pathParams` and `urlQuery` of a view can use only `_payload`, `_response` and operators that shape a value: `_and`, `_array`, `_boolean`, `_eq`, `_get`, `_if`, `_if_none`, `_ne`, `_not`, `_number`, `_object`, `_or`, `_regex`, `_string`, `_switch`, `_type` and `_uri`. The address they build is sent to the MCP client, so the build refuses any other operator there, such as `_secret`, `_user` or `_js`, and the server evaluates a view with that list alone, with no secrets and no user.
+  - The build refuses an MCP endpoint whose tool name is `lowdefy_view_session`, which the server keeps for a view's session.
+  - The view loader appends only a path that starts with `/` to the app's origin, for the view's address and for the files of the boot answer. The boot answer's files are paths under the app's origin that hold the basePath.
+  - A view operator that fails is never quoted in the warning line, whatever error class it throws.
+
+  `@lowdefy/helpers` exports `isViewSourceOrigin` and `mcpViewOperators`.
+
+- c93eacb: fix: calls from a tab on an earlier build run, and the tab moves onto the new build at its next page navigation
+
+  Until now a deploy refused every request and endpoint call from a page loaded
+  before it, and the tab reloaded onto the new build. The reload threw away
+  everything the page held: a production app lost completed phone interviews
+  whenever a release went out during working hours.
+
+  - A request or endpoint call from an earlier build now runs and returns its
+    normal result. Each response names the server's build, and the tab moves onto
+    it with a full page load at its next navigation to another page, not in the
+    middle of an action.
+  - In the mobile shell, a newer build named by a response is synced (the root
+    and changed pages) when the user next moves to another screen. A page that a
+    mounted screen shows keeps its version until that screen is closed, so a
+    form under another screen keeps what was entered.
+  - A call to a request or endpoint the new build no longer has is still refused
+    (409, or 401 when signed out on an app with auth), and the tab reloads once
+    onto the new build.
+  - Payload checks belong to the request or endpoint. An endpoint should validate
+    the payload fields it relies on, with a `payloadSchema` or a `ValidateSchema`
+    step, as it already must for webhooks and other callers that send no build.
+    A payload from an earlier build that the `payloadSchema` refuses gets the
+    same error as any page call, and the page keeps what the user entered.
+  - A breaking change to a request or endpoint that open pages call, such as a
+    long form's submit, needs a planned release: stop the app, or release when
+    nobody has the page open.
+
+- 0aeb66d: chore(deps): Remove runtime dependencies nothing imports
+
+  Each was left behind when its code moved elsewhere. Nothing changes for apps; installs get smaller.
+
+  - `@lowdefy/api`: `nodemailer` (sending moved to `@lowdefy/connection-smtp`) and `@lowdefy/nunjucks`.
+  - `@lowdefy/build`: `ajv` (it uses `@lowdefy/ajv`).
+  - `@lowdefy/operators-js`: `intl-messageformat` (message formatting moved to `@lowdefy/helpers`).
+  - `@lowdefy/operators-diff`: `@lowdefy/helpers`.
+  - `@lowdefy/connection-mongodb`: `saslprep` (the MongoDB driver uses `@mongodb-js/saslprep`).
+  - `@lowdefy/blocks-basic`: `dompurify` (HTML renders through `@lowdefy/block-utils`).
+  - `@lowdefy/blocks-table`: `@lowdefy/nunjucks` (templates load through `@lowdefy/blocks-antd`).
+  - `@lowdefy/plugin-aws`: `@lowdefy/blocks-antd` (it reaches it through `@lowdefy/blocks-files`).
+  - `@lowdefy/server-dev`: `html-to-image` and `tinykeys`, left over from the removed annotation overlay.
+
+- b169f07: feat(api): Request resolvers get a logger and reportError
+
+  Connection plugins' request resolvers now receive `logger` and `reportError`. `logger` is the request's logger with the step's `endpointId`, `stepId` and `connectionId` bound, so a plugin can write its own `debug`, `info`, `warn` and `error` lines and they sit with the rest of the request's lines.
+
+  `reportError(error)` logs a fault the plugin has handled, with its config location, and sends it to error tracking without failing the request. A plugin that saved the user's work and then had a follow-up fail can report the real error and still return a result, or throw a `UserError` telling the person their changes were saved. Reporting an error twice, or reporting it and then throwing it, logs it once: the servers' error handlers no longer log or report an error already marked handled. An error the request's signal caused is logged as a cancellation, not a fault.
+
+- f3efe85: fix(api): A scheduled endpoint run no longer changes the schedule payload later runs receive
+
+  A scheduled endpoint's `schedule.payload` belongs to the endpoint config every request on the server process shares. A `payloadSchema` `transform` rewrote it in place, so later cron runs on the same server process received the payload as an earlier run had left it. Each run now gets its own copy, so every run receives the payload as it is written in the config.
+
+- c5cf510: fix(server-dev, server-e2e): A user injected without signing in meets the same authorization gate as production
+
+  In an app with `auth` configured, the dev server and the e2e server now check an injected caller the way the production server checks a caller who signed in. An injected caller is one no sign-in produced: a dev mock user (`auth.dev.mockUser` or `LOWDEFY_DEV_USER`), the `user` of a journey or a dev tool call, a data set user, and on the e2e server the `ldf.user()` cookie user or no user at all. Before, these callers met a looser gate than production's, so a journey or an e2e test could pass on an answer production never gives.
+
+  Three answers change. An app with no `auth` configured is unchanged, and so is a caller who signs in through the app (a journey with `user: none`).
+
+  1. **A signed-out caller is told to authenticate when it asks for a request or endpoint that does not exist, or for an `InternalApi` endpoint.** The answer is a 401 `AuthenticationError` ("Authentication required for ..."), where it was a 500 `ConfigError` ("... does not exist"), so a signed-out caller can not learn which ids exist. On the e2e server this is every test that sets no user. On the dev server it is only a request on a data set that carries no user. If a test expects the 500 or the "does not exist" message, expect the 401, or set a user: a signed-in caller is still told the id does not exist.
+  2. **A signed-out caller on a path that matches no page gets `unauthenticated`, not `not_found`, when the app protects unlisted pages by default.** On the dev server the browser goes to the sign-in page with a `callbackUrl`, where it showed the 404 page; again only for a request on a data set that carries no user. The e2e server answers both outcomes with its redirect to `/404`, so a Playwright test sees no difference.
+  3. **A user that carries `two_factor_enrolled: false` is asked to enrol when `auth.twoFactor.required` is true.** Before, the user was let in. A protected page answers `enrol_required`: the dev server sends the browser to the `auth.authPages.twoFactorEnrol` page, and the e2e server redirects to `/404`, as it does for every page it refuses. A protected request or endpoint answers a 403 `TwoFactorEnrolmentRequiredError`. A user with no `two_factor_enrolled` key passes as before, so most mock users, journey users, data set users and `ldf.user()` objects are unaffected. To act as an enrolled user, remove the key or set it to `true`. Keep `false` only to test the enrolment gate itself. `twoFactorEnrolled` is read as the same key.
+
+  Behind this, three pieces of server behaviour that each server copied now live in one place. They are the seams a test harness needs to run an app's endpoints the way the servers do.
+
+  - `@lowdefy/api` exports `createInjectedApiContext(context, { authJson })`. It builds the API context for a caller no auth engine resolved and takes from the built `auth.json` what the engine would have retained: `context.organization`, so the tenant wall still engages under `auth.organizations.policy: tenant`, and `context.authEnforcement` (the unlisted-page default, the required second factor and its enrolment page), which is what changes the three answers above. The dev and e2e servers set the organization by hand before and never set the enforcement facts; both call the function now. The production server does not use it.
+  - `@lowdefy/errors` exports `expectedAnswers`, the HTTP status, warning line and page text for each expected outcome (`AuthenticationError` 401, `AuthorizationError` 403, `TwoFactorEnrolmentRequiredError` 403, `UserError` 400). The production, dev and e2e servers each held a copy of the table in their error handler and now read this one.
+  - `@lowdefy/connection-mongodb` has a new entry, `@lowdefy/connection-mongodb/clients`, that exports `closeClients`. It closes the driver clients the package keeps open for the life of the process, so a test run can let its worker exit. It was reachable only by file path before.
+
+- 3120b20: fix: A request that times out stops the work behind it
+
+  When a request passed `config.requestTimeout`, the server answered 504 but the work behind it ran on: MongoDB queries, HTTP calls and the rest of an endpoint's routine, writes included. Now:
+
+  - `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne` and `MongoDBTableQuery` pass the request's signal to the MongoDB driver, which stops the operation on the server.
+  - `AxiosHttp` passes the signal to axios, which aborts the call. A `timeout` the request sets still applies.
+  - A routine runs no step or control after its request times out or the client closes the connection. A step already running, such as a MongoDB write, runs to its end and is not undone.
+  - A request stopped this way is logged once at debug as a cancellation, not as a fault, and is not sent to error tracking. The server's error handler no longer logs it again as a bad request.
+
+  Background, detached and scheduled endpoint runs (synchronous ones included), agent chats and the MCP `afterToolCall` hook run with no request signal and run to the end, as before.
+
+- Updated dependencies [0b1cc23]
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [18cb9d0]
+- Updated dependencies [d151e1a]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [3d62a7b]
+- Updated dependencies [5e32903]
+- Updated dependencies [6e86919]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [c3b368b]
+- Updated dependencies [89a1c19]
+- Updated dependencies [5adf9b5]
+- Updated dependencies [271b892]
+- Updated dependencies [fae5d80]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [33d2691]
+- Updated dependencies [1e524c1]
+- Updated dependencies [774dee2]
+- Updated dependencies [e0879c8]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [50e00e6]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [e101c64]
+- Updated dependencies [d897b71]
+- Updated dependencies [0c0f45e]
+- Updated dependencies [bf97c93]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [5490e6e]
+- Updated dependencies [0541574]
+- Updated dependencies [e72534e]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [ddb50a3]
+- Updated dependencies [787fbde]
+- Updated dependencies [7fb300c]
+- Updated dependencies [0aeb66d]
+- Updated dependencies [87fc649]
+- Updated dependencies [c423e15]
+- Updated dependencies [7832cb0]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [7c77fc9]
+- Updated dependencies [77639ff]
+- Updated dependencies [c7095bd]
+- Updated dependencies [fbc931f]
+- Updated dependencies [42c44d0]
+- Updated dependencies [933e6e1]
+  - @lowdefy/build@8.0.0
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/ajv@8.0.0
+  - @lowdefy/email-templates@8.0.0
+  - @lowdefy/connection-smtp@8.0.0
+  - @lowdefy/operators-js@8.0.0
+  - @lowdefy/operators@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

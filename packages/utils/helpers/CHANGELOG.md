@@ -1,5 +1,87 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 0123e77: fix(deps): Update intl-messageformat to 12.1.5
+
+  Version 12's only breaking change is for TypeScript users. The update brings ICU message parser fixes that change output in two rare cases: date skeletons with four `e` or `c` letters (`::eeee`, `::cccc`) now give the full weekday name ("Wednesday") as the ICU spec says, instead of the short one ("Wed"), and compound unit skeletons such as `::unit/kilometer-per-hour` now format ("50 km/h") instead of throwing. Plain arguments, plurals, select, number and date styles format as before.
+
+### Minor Changes
+
+- dbe199f: feat(journey): Journeys target `ClickableHtml` elements by event and `data-id`
+
+  A journey names a `ClickableHtml` element as `{ blockId, control: <its data-event>, rowKey: <its data-id> }`, or by `control` alone when it has no `data-id`, so clicks on the rows and buttons of a `ClickableHtml` list no longer need `containing`, `text` or `nth` and run headless:
+
+  ```yaml
+  - click: { blockId: issue_cards, control: onOpenIssue, rowKey: issue-17 }
+  - click: { blockId: pairs_list, control: onMerge, rowKey: pair-1 }
+  - click: { blockId: pairs_list, control: ok } # the confirm dataEvents asks for
+  - expect: { hidden: { blockId: pairs_list, control: onMerge, rowKey: pair-1 } }
+  ```
+
+  - `ClickableHtml` marks each element whose event its `dataEvents` lists with the journey control marks, popover content included, and marks the confirm it asks as its `ok` and `cancel` controls. The marks are left out of the event object.
+  - In the browser the runner finds the one visible marked element, opening the popover that holds it first. Headless, a `ClickableHtml` stand-in reads the block's rendered `html` and fires the event with the event object the browser builds, after the confirm when one is asked.
+  - `expect.visible` and `expect.hidden` take `control`, alone or with `rowKey`. A grid's cell control stays a browser check there.
+  - No match, or several, fails and names what was found.
+  - The recorder writes the target for a click on a marked element that no other visible element shares marks with.
+  - Lint L8 suggests, for a click that reads the page, the control its newest measured browser run clicked (`exercised.controls`).
+
+- 0071735: feat(journeys): Blocks mark the controls a journey `control` target names
+
+  Each control a `{ blockId, control }` target names carries `data-lf-block` and `data-lf-control`, and a grid cell control also `data-lf-row-key`, wherever antd draws it: `Modal` and `ConfirmModal` OK and Cancel buttons (`ok`, `cancel`), `DropdownButton`, `DropdownMenu` and `Menu` items, and the buttons, menu items and switches in AgGrid and `Table` cells. `journeyTargetSelectors.controlMarks` writes the attributes. An AgGrid row with no `id`, `_id` or `rowId` field now gets the generated key `__row_<n>` in place of a random number. Nothing changes visually.
+
+- b1281ee: feat(journeys): The recorder writes `rowKey` and `control` targets
+
+  A recorded click on a marked control (a modal's OK button, a dropdown or menu item, a grid cell button) is now a `{ blockId, control }` click step, with `rowKey` for a cell control, so it runs headless. A click in a grid row with its own key is a `{ blockId, rowKey }` step in place of `row`; a row with only a generated key (`__row_<n>`) keeps `row`. `describeElement` and `targetFromElementsChain` add `row_key` and `control` to the targets they describe, the trace record and the session log carry them, and `resolveTargetInDocument` resolves them as the browser runner does. PostHog event properties and the production pull read the chain with `targetFromElementsChain(chain, { rowKey: false })`: a marked control describes as its block's control, with its displayed `row` in a grid and no row key.
+
+- 386242c: feat(journeys): `rowKey` and `control` target keys in the journey grammar
+
+  A journey names a grid row by its key, `{ blockId, rowKey }` (optionally with `column` or `control`), and a control a block draws by its key, `{ blockId, control }` (a modal's `ok`, a menu item). Both need `blockId`. `click` takes them, `expect.visible`, `expect.hidden` and `expect.text` take `rowKey`, and `fill`, `select` and `open` refuse them, naming the browser form. `classifyJourney` counts these targets and `open` as headless, and the reasons for `row` and `text` targets name the replacement. `journeyTargetSelectors` gains the control marks and selector, a row-by-key part in each grid rule, the generated row key test and the dropdown trigger selector.
+
+- 0541574: fix(api,build): Tighten what an MCP view's config may hold
+
+  - An `mcp.viewSources` entry must be exactly one `https` or `wss` origin, with no path and no wildcard. The entries become the content security policy of a view, so anything else is refused: a literal by the build, a `_secret` by the server at start, without repeating its value.
+  - The `pathParams` and `urlQuery` of a view can use only `_payload`, `_response` and operators that shape a value: `_and`, `_array`, `_boolean`, `_eq`, `_get`, `_if`, `_if_none`, `_ne`, `_not`, `_number`, `_object`, `_or`, `_regex`, `_string`, `_switch`, `_type` and `_uri`. The address they build is sent to the MCP client, so the build refuses any other operator there, such as `_secret`, `_user` or `_js`, and the server evaluates a view with that list alone, with no secrets and no user.
+  - The build refuses an MCP endpoint whose tool name is `lowdefy_view_session`, which the server keeps for a view's session.
+  - The view loader appends only a path that starts with `/` to the app's origin, for the view's address and for the files of the boot answer. The boot answer's files are paths under the app's origin that hold the basePath.
+  - A view operator that fails is never quoted in the warning line, whatever error class it throws.
+
+  `@lowdefy/helpers` exports `isViewSourceOrigin` and `mcpViewOperators`.
+
+- 787fbde: feat(plugin-posthog): Production clicks keep a control's block and key
+
+  Click masking now keeps two more element attributes: `data-lf-block` and `data-lf-control`, which Lowdefy puts on a block's own controls (a modal's OK button, a menu item, a grid cell button). They hold the block id and the control's key, such as `deleteModal` and `ok`. A menu item's key is its link `id`, so build link ids from config, not from data. `data-lf-row-key` is still removed, because a row key can be a record's id. An autocaptured click on such a control also sends `lowdefy_control`, the control's key, and no `lowdefy_text`. `lowdefy journeys pull posthog` reads it, so a production click on a control compiles to the same `{ blockId, control }` step a dev recording does, and a journey that clicks it covers that production use. A cell control keeps its displayed `row`. `targetFromElementsChain`'s `marks` option is replaced by `rowKey: false`, which reads control marks and leaves out `row_key`.
+
+### Patch Changes
+
+- 4b9ca6f: fix(ai-utils): Show an error when an agent's timeout stops a chat turn
+
+  When an agent's own `timeout` (`totalMs`, `stepMs`, `chunkMs` or a number) stopped a chat turn, the reply stopped mid-sentence and looked complete: the AI SDK ends a timed-out stream cleanly, so no error reached the chat, nothing was logged, and the `onFinish` hooks got the cut-off reply with `isAborted: false` and `finishReason: 'stop'`. An app that saves answers in `onFinish` stored the fragment as a real answer.
+
+  The chat now ends with an error saying the answer took too long (translation key `agent.runtime.timedOut`), which fires `AgentChat`'s `onError`, and the server logs the stop with the agent and conversation ids and the step count. The `onFinish` payload carries `isAborted: true`, the new `abortReason` (`timeout`, or `client` when the caller's request stopped the turn) and a `finishReason` of `error` for a timeout and `other` for a client stop. A chat turn still runs to its end when its client goes away, so it reports only `timeout`, and a client that goes away is shown no error.
+
+- e8c75a6: fix(deps): Update change-case to 5.4.4
+
+  change-case 5.4.4 removes a regular expression lookbehind that older browsers do not support, and passes options through every level of nested keys.
+
+- 8a32878: fix(journey-headless): A headless select of a picked option unticks it on a dropdown multi-select
+
+  A `select` of an option a `MultipleSelector` holds already unticks it headless, as clicking it in the open dropdown does in a browser. On any other block whose value is a list (a `CheckboxSelector`, `TreeMultipleSelector`, `TagMultipleSelector` or a plugin's block), a headless `select` of a picked option leaves it picked and fires no `onChange`, as the browser's select leaves a ticked checkbox. `createStepRunner` takes an `unticksOption` hook for this; a host that passes none (the phone) sets the list again as it is and fires `onChange`, as before.
+
+  The step runner now matches a value to its option as the selectors do, through the new `serializeSelectorValue` helper in `@lowdefy/helpers`, which `blocks-antd` now uses too: an object value matches by its contents, with config location markers and key order aside, or by the block's `primaryKey` field. A value loaded into state by a request or `SetState` matches the option written in config.
+
+- d4149d8: perf(helpers): Answer `type` checks on plain objects without the full class walk
+
+  `type.isObject`, `type.typeOf` and the other `type` checks now answer a plain object (prototype `Object.prototype` or `null`, with the plain constructor) straight away, instead of running eight `instanceof` checks, a constructor name and `Object.prototype.toString`. Every other value takes the full path, so every input gets the same answer as before. On a large app's build this cuts the time spent in these checks from about 6 s to about 1 s.
+
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [d897b71]
+- Updated dependencies [c5cf510]
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

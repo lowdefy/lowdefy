@@ -1,5 +1,64 @@
 # Change Log
 
+## 8.0.0
+
+### Minor Changes
+
+- abdf6c8: feat: Add the `_mcp` operator and the `McpSendMessage` and `McpOpenLink` actions
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell that it is, and act on the host.
+
+  - `_mcp: embedded` is `true` inside a host, so a layout can drop its own menu and header there. `_mcp: displayMode` is `inline`, `fullscreen` or `pip`, and a block that reads it updates when the host changes the display mode. Both are `null` outside a host.
+  - `McpSendMessage` sends the host a message, as if the person had typed it.
+  - `McpOpenLink` asks the host to open a link in the browser: an `http` or `https` URL, or a page of the app at its own address.
+
+  Both actions fail when the host refuses, so `catch` actions run, and when the page is not inside a host.
+
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+### Patch Changes
+
+- ed5200e: fix(server-dev): A page that polls with a Wait no longer holds journeys and screenshots
+
+  A page with an event that sleeps in a `Wait` and then runs again, such as a clock that waits a minute, reads a request and calls itself, always has one event running. The dev server's headless tools treat a page as settled only when no event is running, so a journey on such a page waited out the whole 15 s page open and 5 s more after every click, fill or select, and reported `ready: false` with "Page did not settle". A screenshot or state read of the page waited 15 s too.
+
+  The engine now records on an event that it is only waiting, and until when (`waitingUntil` on the event, set by the `Wait` action through a new `wait` action method). Each headless wait skips an event whose `Wait` ends after the time that wait itself would give up, because it could never have outlasted it. A `Wait` that ends sooner, such as a pause before a request in a click handler, still holds the page as before, so journeys do not assert earlier than they did. A page `onInitAsync` or app `onInitAsync` that sleeps the same way is treated the same. The native shell's journey steps follow the same rule.
+
+  Action plugins that sleep can call `methods.wait({ ms })` instead of their own timer to get the same treatment.
+
+- bf97c93: feat!: Keep the magic-link token out of URLs the server receives
+
+  With `auth.authPages.magicLink` set, the sign-in email links to the landing page with the token and callback destinations in the URL fragment (`/magic-link#token=…&callbackURL=…`) instead of the URL query. A browser never sends the fragment, so the token no longer lands in the server's request logs, a host's firewall logs or log drains, or `Referer` headers. `MagicLinkVerify` reads its defaults from the fragment, falling back to the URL query so links emailed before the upgrade keep working. It clears the fragment from the address bar and browser history, then posts the token in a form to `POST /api/auth/magic-link/verify` rather than navigating to Better Auth's `GET` verify URL. A second click while that post is in flight sends nothing, and a landing page the browser restores on Back can post again. The server refuses that post unless its `Origin` is the request's own host, the first `X-Forwarded-Host` or the pinned base URL (`BETTER_AUTH_URL` or the environment's `url`); a null `Origin` passes only with `Sec-Fetch-Site: same-origin`, as a same-origin post sends under `Referrer-Policy: no-referrer`. A refused post is redirected to the app's `auth.authPages.error` page with `?error=INVALID_ORIGIN`. Otherwise the server hands Better Auth its own `GET` verify request, so sign-in, errors and redirects work as before. Better Auth's `GET` verify route stays for apps with no landing page.
+
+  **Breaking:** with `auth.authPages.magicLink` set, new sign-in emails carry the token in the URL fragment, not the query, and `MagicLinkVerify` signs in by posting to `POST /api/auth/magic-link/verify`. A landing page that reads `_url_query: token` (to show its button, or to pass the token itself) no longer sees the token in new links. `MagicLinkVerify` runs only in a web browser: on the mobile app's own screens it throws, as sign-in there goes through the sign-in sheet, where the landing page runs in a browser.
+
+  The new client operator `_url_hash` reads the URL fragment, parsed as a query string, with the same arguments as `_url_query`. A landing page that shows its button only when `_url_query: token` is set should read `_if_none: [{ _url_hash: token }, { _url_query: token }]` instead, so new links and links emailed before the upgrade both show it.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -410,7 +469,6 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

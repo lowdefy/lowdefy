@@ -1,5 +1,27 @@
 # @lowdefy/connection-treg
 
+## 8.0.0
+
+### Patch Changes
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

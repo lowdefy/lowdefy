@@ -1,5 +1,50 @@
 # Change Log
 
+## 8.0.0
+
+### Minor Changes
+
+- 5490e6e: feat(build): View config for MCP tools
+
+  The `mcp` block accepts the config that lets an MCP tool show a page of the app as its view. This is the build half only; the server does not serve views yet.
+
+  - `mcp.endpoints[].view` names the page a tool shows: `pageId`, optional `pathParams` and `urlQuery`, and `entrypoint`. `pathParams` and `urlQuery` may use `_payload`, the arguments the tool was called with, and the new `_response` operator, what the endpoint's routine returned. `_response` is valid only there.
+  - `mcp.viewPages` lists more pages a view may show, `mcp.viewSources` the other origins a view page loads from or calls, and `mcp.viewEndpoints` gives a scope to endpoints a view page calls that are not tools.
+
+  The build refuses a view that names no page, `pathParams` that miss a placeholder of the page's `path`, a view when `auth.oauthProvider` is not configured, `entrypoint: true` on an endpoint whose `payloadSchema` has required properties, and a `viewEndpoints` id that names no endpoint.
+
+  `mcp.json` gains `views`: whether the app has a view, the `viewSources`, and for each view page the endpoints (with their scope) and websocket channels the page uses. A view page's artifact carries `view: true`.
+
+### Patch Changes
+
+- abdf6c8: feat: Add the `_mcp` operator and the `McpSendMessage` and `McpOpenLink` actions
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell that it is, and act on the host.
+
+  - `_mcp: embedded` is `true` inside a host, so a layout can drop its own menu and header there. `_mcp: displayMode` is `inline`, `fullscreen` or `pip`, and a block that reads it updates when the host changes the display mode. Both are `null` outside a host.
+  - `McpSendMessage` sends the host a message, as if the person had typed it.
+  - `McpOpenLink` asks the host to open a link in the browser: an `http` or `https` URL, or a page of the app at its own address.
+
+  Both actions fail when the host refuses, so `catch` actions run, and when the page is not inside a host.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

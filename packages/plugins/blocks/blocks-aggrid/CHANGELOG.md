@@ -1,5 +1,104 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- b1c1beb: feat(deps)!: Update AG Grid to 36.3.0
+
+  The AgGrid blocks move from AG Grid 33.3.2 to 36.3.0 (`ag-grid-community` and `ag-grid-react`). The grids keep their antd-based look in light and dark mode. What changes for app authors:
+
+  **Date filter values in `onFilterChanged`.** A date column filter now gives date-only values in the filter model, `dateFrom: '2024-01-15'` where it gave `'2024-01-15 00:00:00'`. This is every date filter except on a `cellDataType: dateTime` or `dateTimeString` column, which keep the time. Check any action that reads `_event: filter` and parses or compares the date. Note that a date-only ISO string parses as UTC midnight (`new Date('2024-01-15')`), where the old value parsed as local midnight. `setFilterModel` accepts both forms.
+
+  **Grid DOM.** AG Grid 36 renders the header, body and pinned columns in one scrolling container, and the theme classes sit on a wrapper above `.ag-root-wrapper`. App CSS or e2e tests that select these containers need updating:
+
+  - `.ag-body`, `.ag-body-viewport` → `.ag-grid-scrolling-container`
+  - `.ag-center-cols-container`, `.ag-center-cols-viewport` → `.ag-grid-scrolling-cells`
+  - `.ag-header-container`, `.ag-header-viewport` → `.ag-header`
+  - `.ag-pinned-left-cols-container` → `.ag-grid-scrolling-rows .ag-grid-pinned-left-cells` (and `right`)
+  - `.ag-floating-top`, `.ag-floating-bottom` → `.ag-grid-pinned-top-rows`, `.ag-grid-pinned-bottom-rows`
+  - `.ag-root-wrapper.ag-rtl` → `.ag-rtl .ag-root-wrapper`
+
+  A row with pinned columns is now one `.ag-row` element, where it was one per pinned and centre container, so a count of `.ag-row` elements now counts rows. The header background is painted on each `.ag-header-row`, not on `.ag-header`. `.ag-row[row-index]`, `.ag-cell[col-id]`, `.ag-header-cell` and the overlay classes are unchanged. AG Grid's [upgrade guide](https://www.ag-grid.com/react-data-grid/upgrading-to-ag-grid-36/) lists every renamed class.
+
+  **New in the grid UI**, from AG Grid 35 and 36:
+
+  - A filter that matches no rows shows a "No Matching Rows" overlay instead of an empty grid. Set `suppressOverlays: [noMatchingRows]` on the block to turn it off.
+  - The pagination bar has a page number input ("Page [1] of 2"). To show the page number as plain text again, set `paginationPanels: [pageSize, rowSummary, { type: pageSummary, suppressPageInput: true }]`.
+  - Filter text inputs have a clear button, and their search icon is 16px (was 12px), so the column filter popup is about 15px wider.
+  - Number and date range filters ("between") refuse a start value larger than the end value.
+  - A CSV export shows an "Exporting" overlay while it runs. Set `suppressOverlays: [exporting]` to turn it off.
+  - With managed row dragging, the drag handle shows as disabled rather than hidden while the grid is sorted or filtered.
+  - `colDef.suppressAutoSize` now also stops the column menu and a double-click on the column divider from auto-sizing the column.
+
+  **Development diagnostics.** AG Grid 36 no longer bundles its validation module, which explains a wrong grid option or column property in the console. The blocks enable it in development builds (`lowdefy dev`), with the messages in the console as before. Production builds log only an error number and a link to AG Grid's docs.
+
+  The theme keeps AG Grid 33 values where 36 changed a default: grid text inherits the page font weight (36 sets 400), the pagination bar is one row tall, and the page size and filter condition selects keep their 5px radius and height.
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- 0071735: feat(journeys): Blocks mark the controls a journey `control` target names
+
+  Each control a `{ blockId, control }` target names carries `data-lf-block` and `data-lf-control`, and a grid cell control also `data-lf-row-key`, wherever antd draws it: `Modal` and `ConfirmModal` OK and Cancel buttons (`ok`, `cancel`), `DropdownButton`, `DropdownMenu` and `Menu` items, and the buttons, menu items and switches in AgGrid and `Table` cells. `journeyTargetSelectors.controlMarks` writes the attributes. An AgGrid row with no `id`, `_id` or `rowId` field now gets the generated key `__row_<n>` in place of a random number. Nothing changes visually.
+
+### Patch Changes
+
+- 7efca83: fix(blocks-aggrid): Keep a switch cell's write until `rowData` changes.
+
+  A display grid (AgGridAlpine, AgGridBalham, AgGridMaterial, AgGridLowdefy) compared a new `rowData` with the rows it held, which a switch cell had already written into. So any re-render with a newly evaluated `rowData`, including the one the switch's own event starts, put the old value back, and a switch clicked twice could lose its first write. The grid now compares the new `rowData` with the previous `rowData` as it arrived, so a write lasts until the block's `rowData` really changes.
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [60fcfa4]
+- Updated dependencies [6e86919]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9d03495]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [dd3163c]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [b2393dc]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [ff2ae35]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [15b6050]
+- Updated dependencies [fbc931f]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/blocks-antd@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -633,7 +732,6 @@
 - 29eb199c7f: Restructure block metadata from component static properties to dedicated `meta.js` files.
 
   ### Breaking Changes
-
   - **`schema.js` renamed to `meta.js`**: Block definitions moved from `schema.js` to `meta.js`. The `meta.js` files export `category`, `icons`, `valueType`, `cssKeys`, `events`, and `properties` (JSON Schema).
   - **`schemas.js` barrel renamed to `metas.js`**: Block packages export `./metas` instead of `./schemas`.
   - **`.meta` removed from components**: Block components no longer have a `.meta` static property. Metadata is loaded from the `blockMetas.json` build artifact at runtime.
@@ -643,21 +741,18 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 
 - f430f02dde: Migrate all blocks from `defaultProps` to `withBlockDefaults` wrapper for React 19 compatibility.
 
   ### Breaking Changes
-
   - **`defaultProps` removed**: React 19 silently ignores `defaultProps` on function components. All ~101 block components now use a `withBlockDefaults` wrapper from `@lowdefy/block-utils`.
   - **`withBlockDefaults` API**: New export from `@lowdefy/block-utils` that wraps block components with default property injection. Antd blocks use `withTheme` which absorbs defaults; non-antd blocks use the generic wrapper.
 
 - f430f02dde: Replace the Less/Emotion styling system with unified `style` and `class` properties using `.` prefixed CSS slot keys.
 
   ### Breaking Changes
-
   - **Less removed**: `.less` files are no longer supported. All styling uses CSS, CSS Modules, or Tailwind utilities.
   - **`makeCssClass` removed**: Blocks no longer call `methods.makeCssClass()`. They receive `classNames` and `styles` objects as props, keyed by CSS slot names (`element`, `icon`, `header`, `body`, etc.).
   - **`mediaToCssObject` removed** from `@lowdefy/block-utils`.

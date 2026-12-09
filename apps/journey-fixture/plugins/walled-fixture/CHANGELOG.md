@@ -1,5 +1,22 @@
 # journey-fixture-walled-plugin
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [cab6b19]
+- Updated dependencies [1537d7d]
+- Updated dependencies [15afc1c]
+- Updated dependencies [886d2d4]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [ef4987f]
+- Updated dependencies [a532a2a]
+- Updated dependencies [0aeb66d]
+- Updated dependencies [c5cf510]
+- Updated dependencies [c7095bd]
+- Updated dependencies [3120b20]
+  - @lowdefy/connection-mongodb@8.0.0
+
 ## 0.0.5
 
 ### Patch Changes

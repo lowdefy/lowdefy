@@ -1,5 +1,127 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- 703df9f: feat(block-utils): `data-avatar-seed` picks an HTML avatar's colour from an id
+
+  `data-avatar` always coloured an avatar by the name, while an `avatar` cell with `idField` colours by the record's id, so the same person could show in two colours on one page. `<span data-avatar="Jane Doe" data-avatar-seed="c-42">` now takes its colour from `c-42`, the same colour as an `avatar` cell whose `idField` resolves to `c-42`. The initials and the accessible name still come from `data-avatar`; an empty or missing seed colours by the name, as before. The initials that replace a broken `<img data-avatar>` keep the seed.
+
+- 39af6d4: feat(journey-headless): A block's meta can declare a method a headless no-op
+
+  A plugin block's `headlessMethods` now takes `null` beside an event name: `headlessMethods: { merge: null }` declares a method that changes only what the block draws, sets no state and calls nothing. A headless `CallMethod` on it resolves with `undefined` at once and the journey goes on, where before it made the journey browser-only. As with an event name, it runs only once the browser would render the block. An `expect: { text }` on that block still needs the browser.
+
+  The build now checks `headlessMethods` as it writes `plugins/blockMetas.json`: a value that is neither an event name nor `null` fails the build, naming the block type and the method. `@lowdefy/block-utils` exports the check as `checkHeadlessMethods`, which the headless runner uses too.
+
+- 995cbe1: feat(journey-headless): A plugin block's meta can declare which of its methods run headless
+
+  A block from an app's own plugin can now say in its meta which of its methods only fire one of its own events: `headlessMethods: { run: 'onRun' }`. The build carries it into `plugins/blockMetas.json` (from a `types.js` `blockMetas` entry, `extractBlockTypes` or the `metas` module), and a headless journey runs a `CallMethod` with that method as the browser does: it fires the event, with the method's first argument as `_event`, and waits for its actions. A page that calls such a method from `onMount` now runs headless instead of being browser-only on open. A method the meta does not declare is still browser-only.
+
+- b2393dc: feat(journey-headless): Headless `expect: { text }` reads the text blocks draw
+
+  - An `expect: { text: { blockId, contains } }` runs headless. It reads the text a browser's check reads in the block from each block type's text model: `Html`, `ClickableHtml`, `DangerousHtml`, `Title`, `Paragraph`, the Markdown blocks, `Button`, `Tag`, `Alert`, `Card`, `Descriptions`, `Statistic`, `Divider`, `Label`, `Modal` and `Drawer`, with `Box`, `Span`, `List`, `Flex`, `Icon` and `Img` drawing none of their own. A block inside the checked one counts while it is shown, in the areas its component draws; a `Modal` or `Drawer` inside it is drawn in its own portal and does not.
+  - The check passes once the text is drawn as written. While no layout could show it, it waits and fails at the timeout with the browser's message. It goes to the browser at run time, naming why, when the block holds a block with no text model (a grid, an input, a `DropdownMenu`, a plugin block), or the text may show in a way the run cannot read (across elements a layout may break, under a hiding or case class, in text an html enhancer writes, behind an ellipsis, or a `Modal`'s footer labels in an app with i18n locales).
+  - A plugin block's meta can declare `headlessText`, the paths of the properties it draws as text. Any other value fails the build, naming the block type.
+  - `classifyJourney` lists `expect.text` as needing a browser only with `text`, `containing`, `row`, `rowKey`, `column` or `nth` beside its `blockId`.
+
+- dbe199f: feat(journey): Journeys target `ClickableHtml` elements by event and `data-id`
+
+  A journey names a `ClickableHtml` element as `{ blockId, control: <its data-event>, rowKey: <its data-id> }`, or by `control` alone when it has no `data-id`, so clicks on the rows and buttons of a `ClickableHtml` list no longer need `containing`, `text` or `nth` and run headless:
+
+  ```yaml
+  - click: { blockId: issue_cards, control: onOpenIssue, rowKey: issue-17 }
+  - click: { blockId: pairs_list, control: onMerge, rowKey: pair-1 }
+  - click: { blockId: pairs_list, control: ok } # the confirm dataEvents asks for
+  - expect: { hidden: { blockId: pairs_list, control: onMerge, rowKey: pair-1 } }
+  ```
+
+  - `ClickableHtml` marks each element whose event its `dataEvents` lists with the journey control marks, popover content included, and marks the confirm it asks as its `ok` and `cancel` controls. The marks are left out of the event object.
+  - In the browser the runner finds the one visible marked element, opening the popover that holds it first. Headless, a `ClickableHtml` stand-in reads the block's rendered `html` and fires the event with the event object the browser builds, after the confirm when one is asked.
+  - `expect.visible` and `expect.hidden` take `control`, alone or with `rowKey`. A grid's cell control stays a browser check there.
+  - No match, or several, fails and names what was found.
+  - The recorder writes the target for a click on a marked element that no other visible element shares marks with.
+  - Lint L8 suggests, for a click that reads the page, the control its newest measured browser run clicked (`exercised.controls`).
+
+- 001ae46: feat!: QRScanner reads codes with BarcodeDetector and takes the native QRScanner config
+
+  The web `QRScanner` no longer uses `html5-qrcode`, which has been unmaintained since April 2023. It reads codes with the browser's `BarcodeDetector` where the browser supports the requested types (Chrome on Android, macOS and ChromeOS), and with the `barcode-detector` ponyfill (zxing-wasm) elsewhere (iPhones, Firefox, Windows and Linux). The ponyfill's WebAssembly decoder is served by the app, never a CDN, and only downloaded by browsers that need it; html5-qrcode's 108 KB (gzip) is gone for every browser.
+
+  Its config now matches the native (mobile app) `QRScanner`:
+
+  - `formatsToSupport` is replaced by `types`, with the native names (`qr`, `ean13`, `code128`, …; `databar`, `databar_expanded` and `maxicode` on web only). `formatsToSupport` never took effect in Lowdefy 7, so every scanner read every format.
+  - The value and the `onScan` event are `{ data, type }` instead of html5-qrcode's `{ decodedText, result }`.
+  - `onScan` fires once per read instead of on every frame a code is in view. A scanner stops after its first read until `reset` is called; `continuous: true` keeps scanning, firing once per code and again for the same code after 2 seconds.
+  - New: `onError` (camera permission denied, no camera, camera in use, page not served over https, camera stopped while scanning; the block also shows the message), `reset` method, `deviceId`, `torch`, and the native block's `height` and `prompt`.
+  - `disableFlip` is removed. `fps` defaults to 10 (was 2).
+
+  An app that turns on `config.security.contentSecurityPolicy`, or sets a `Content-Security-Policy` header some other way, needs `'wasm-unsafe-eval'` in `script-src` for browsers that use the ponyfill: add it under `config.security.contentSecurityPolicy.directives.script-src`.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `qrscanner-barcode-detector`, renames `formatsToSupport` to `types`, removes `disableFlip`, adds `continuous: true` where `onScan` expects repeated reads, rewrites reads of `decodedText` and `result.format.formatName` to `data` and `type`, adds `'wasm-unsafe-eval'` to the app's `config.security.contentSecurityPolicy` when it has one, and reports what it cannot rewrite.
+
+  `createScanFilter`, the rules that decide which camera reads fire `onScan`, moves to `@lowdefy/block-utils`, so the web and native `QRScanner` share one copy.
+
+  The dev server now lets Vite serve files from the workspace of each linked (`link:`) package, so a linked plugin's `?url` imports (such as QRScanner's decoder) load in development.
+
+### Patch Changes
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- dd3163c: fix(deps): Update tailwind-merge to 3.7.0
+
+  tailwind-merge 3.7.0 adds Tailwind CSS 4.3 support and fixes several class conflicts: `px` now overrides `ps`/`pe`, `columns-auto` conflicts with other `columns` classes, `max-h-none` merges with other max heights, and `color()`/`light-dark()` arbitrary values are treated as colours.
+
+- fbc931f: chore(deps): Dependency security updates for v8
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `dompurify` 3.4.17 to 3.5.1 in `@lowdefy/block-utils`, `@lowdefy/blocks-markdown` and `@lowdefy/journey-headless`, and for the website.
+  - `tar` 8.1.2 to 8.1.5 in the build and the CLI.
+  - `@vercel/nft` 1.11.1 to 1.11.22 in the CLI, which moves its `glob` to 14.0.7 or later.
+  - `ws` 8.22.2 to 8.23.1 in the production, dev and e2e servers.
+  - Transitive `cross-spawn` (7.1.1), `fast-xml-parser` (5.12.1), `minimatch` 11 (11.0.10), `node-forge` (1.4.4), `tar` 7 (7.5.24), `terser` (5.51.3) and `ws` 7 (7.5.14) are lifted to these releases or later through workspace overrides.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -466,7 +588,6 @@
 - 29eb199c7f: Restructure block metadata from component static properties to dedicated `meta.js` files.
 
   ### Breaking Changes
-
   - **`schema.js` renamed to `meta.js`**: Block definitions moved from `schema.js` to `meta.js`. The `meta.js` files export `category`, `icons`, `valueType`, `cssKeys`, `events`, and `properties` (JSON Schema).
   - **`schemas.js` barrel renamed to `metas.js`**: Block packages export `./metas` instead of `./schemas`.
   - **`.meta` removed from components**: Block components no longer have a `.meta` static property. Metadata is loaded from the `blockMetas.json` build artifact at runtime.
@@ -476,14 +597,12 @@
 - f430f02dde: Migrate all blocks from `defaultProps` to `withBlockDefaults` wrapper for React 19 compatibility.
 
   ### Breaking Changes
-
   - **`defaultProps` removed**: React 19 silently ignores `defaultProps` on function components. All ~101 block components now use a `withBlockDefaults` wrapper from `@lowdefy/block-utils`.
   - **`withBlockDefaults` API**: New export from `@lowdefy/block-utils` that wraps block components with default property injection. Antd blocks use `withTheme` which absorbs defaults; non-antd blocks use the generic wrapper.
 
 - f430f02dde: Replace the Less/Emotion styling system with unified `style` and `class` properties using `.` prefixed CSS slot keys.
 
   ### Breaking Changes
-
   - **Less removed**: `.less` files are no longer supported. All styling uses CSS, CSS Modules, or Tailwind utilities.
   - **`makeCssClass` removed**: Blocks no longer call `methods.makeCssClass()`. They receive `classNames` and `styles` objects as props, keyed by CSS slot names (`element`, `icon`, `header`, `body`, etc.).
   - **`mediaToCssObject` removed** from `@lowdefy/block-utils`.

@@ -1,5 +1,62 @@
 # @lowdefy/plugin-better-auth
 
+## 8.0.0
+
+### Patch Changes
+
+- 15afc1c: fix(deps): Update better-auth to 1.7.20
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  to 1.7.20. The releases fix revoked sessions staying usable through the cookie cache, password
+  resets consuming the reset link before the new password is saved, MongoDB writes failing on
+  transaction conflicts and paginated MongoDB queries skipping rows, passkey `userVerification:
+"required"` not being enforced, and tighten ID token and OAuth provider checks.
+
+  A banned or otherwise refused magic-link sign-in is now redirected to the same error page better-auth
+  uses for an expired link when the error page URL carries percent-encoded query values; better-auth
+  1.7.8 stopped decoding those values a second time and Lowdefy's redirect now matches it.
+
+- 886d2d4: fix(deps): Update better-auth to 1.7.30
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  from 1.7.20 to 1.7.30. The releases make revoking a session or deleting a user also expire that
+  browser's session cookies, stop session revocation from reporting success when the session
+  survives, reject an expired two-factor challenge before it sends a code or counts a failed attempt,
+  keep a resent two-factor code valid, and return a 401 with a `WWW-Authenticate` challenge instead
+  of a 500 for OAuth access tokens that fail their claim checks.
+
+  A sign-up whose verification email fails to send now still creates the account. The failure is
+  still reported, and the user can ask for a new link with `SendVerificationEmail`.
+
+- b93d50f: fix(deps): Update jose to 6.2.17
+
+  Updates `jose` to 6.2.17, which hardens JWT, JWS and JWKS validation (stricter header, claim and
+  duration checks, bounded JWE decompression) used when verifying API bearer tokens and MCP access
+  tokens.
+
+- 886d2d4: fix(deps): Update jose to 6.3.1
+
+  Updates `jose`, used to verify API bearer tokens and MCP access tokens, from 6.2.17 to 6.3.1, which
+  keeps the key resolver inputs of JWS and JWE verification apart and reports JWKS response timeouts.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

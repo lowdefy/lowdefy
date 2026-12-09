@@ -1,5 +1,105 @@
 # @lowdefy/e2e-utils
 
+## 8.0.0
+
+### Major Changes
+
+- ec1d635: feat(e2e-utils)!: Remove the `lowdefy-e2e` command
+
+  Apps test pages and endpoints with journeys, so `@lowdefy/e2e-utils` no longer scaffolds Playwright specs into an app: the package's `lowdefy-e2e` bin and its `init` command are gone. The package and its exports stay, for Lowdefy's own block e2e suites.
+
+  An app with e2e-utils specs moves them to journeys, as the [Moving from e2e-utils](https://docs.lowdefy.com/e2e-utils-migration) page shows:
+
+  - UI specs become journeys, headless or in the browser.
+  - Endpoint specs (`page.request.post`) become page-less journeys with `call` steps.
+  - `ldf.mock.request` on the app's own requests becomes a data set; on an outside service, an entry in the journey's `stubs`.
+  - `mdb.seed` becomes a data set.
+
+### Minor Changes
+
+- 65aec29: feat(e2e-utils): Ask `lowdefy-e2e init` questions with typed answers, and drop `js-yaml` and `prompts`
+
+  `lowdefy-e2e init` no longer uses the `prompts` library, which has had no release since 2021. Its questions now take typed answers:
+
+  - **Which apps to set up** (only with more than one app) lists the apps numbered. Type the numbers to set up, such as `1,3`, or press Enter for all of them. Arrow keys and space no longer select apps.
+  - **MongoDB testing support** takes `y` or `n`; Enter keeps the default, no.
+  - **Which version to install** lists the versions numbered. Type a number, or press Enter for Stable.
+
+  An invalid answer asks again. Ctrl+C or Ctrl+D cancels the setup as before. The answers can also be piped in, for example `printf '1,2\nn\n\n' | npx lowdefy-e2e init`.
+
+  Mock files (`e2e/mocks.yaml`) and the `pnpm-workspace.yaml` that `init` updates are now read with the `yaml` package instead of `js-yaml` 4. Mock files load as before: `<<` merge keys merge, unquoted dates and date-times load as `Date` objects, `yes`/`no`/`on`/`off` stay strings, and a file with more than one YAML document still fails to load. A few rarely used forms now load differently:
+
+  - `0b101` and `+0x1F` load as strings instead of numbers. Write the number in decimal.
+  - `+.5` loads as the number `0.5` instead of a string, and a date without leading zeros (`2026-1-5`) loads as a `Date` instead of a string.
+  - `!!set`, `!!omap` and `!!pairs` load as a JavaScript `Set`, `Map` and list of single-key objects. Write a plain list or mapping instead.
+  - A key that is a list or mapping (`? [a, b]`), or a `null`/`~` key, becomes a different string key.
+  - An unknown tag such as `!foo bar` loads the plain value instead of failing to load.
+  - A `%YAML 1.1` directive at the top of the file now applies YAML 1.1 rules, so `yes` loads as `true`.
+
+  `init` writes `pnpm-workspace.yaml` keys that need quoting with double quotes (`"@swc/core": true`) instead of single quotes.
+
+- b1281ee: feat(journeys): The recorder writes `rowKey` and `control` targets
+
+  A recorded click on a marked control (a modal's OK button, a dropdown or menu item, a grid cell button) is now a `{ blockId, control }` click step, with `rowKey` for a cell control, so it runs headless. A click in a grid row with its own key is a `{ blockId, rowKey }` step in place of `row`; a row with only a generated key (`__row_<n>`) keeps `row`. `describeElement` and `targetFromElementsChain` add `row_key` and `control` to the targets they describe, the trace record and the session log carry them, and `resolveTargetInDocument` resolves them as the browser runner does. PostHog event properties and the production pull read the chain with `targetFromElementsChain(chain, { rowKey: false })`: a marked control describes as its block's control, with its displayed `row` in a grid and no row key.
+
+### Patch Changes
+
+- 24acba6: fix(e2e-utils): `goto`, `waitForPage` and `waitForReady` wait for the page's onInit to finish
+
+  They returned as soon as the page's context existed. The engine creates it when the page first renders, before onInit runs, so a test that read state straight after `goto` (`getState`, `getBlockState`) could see the page without what onInit sets. They now wait until onInit has finished, which is also when the page first shows its blocks. onInitAsync is not waited for. The page manager's `goto` and `waitForPage`, and `setUrlQuery`, which use the same wait, get the same fix.
+
+- dbe199f: feat(journey): Journeys target `ClickableHtml` elements by event and `data-id`
+
+  A journey names a `ClickableHtml` element as `{ blockId, control: <its data-event>, rowKey: <its data-id> }`, or by `control` alone when it has no `data-id`, so clicks on the rows and buttons of a `ClickableHtml` list no longer need `containing`, `text` or `nth` and run headless:
+
+  ```yaml
+  - click: { blockId: issue_cards, control: onOpenIssue, rowKey: issue-17 }
+  - click: { blockId: pairs_list, control: onMerge, rowKey: pair-1 }
+  - click: { blockId: pairs_list, control: ok } # the confirm dataEvents asks for
+  - expect: { hidden: { blockId: pairs_list, control: onMerge, rowKey: pair-1 } }
+  ```
+
+  - `ClickableHtml` marks each element whose event its `dataEvents` lists with the journey control marks, popover content included, and marks the confirm it asks as its `ok` and `cancel` controls. The marks are left out of the event object.
+  - In the browser the runner finds the one visible marked element, opening the popover that holds it first. Headless, a `ClickableHtml` stand-in reads the block's rendered `html` and fires the event with the event object the browser builds, after the confirm when one is asked.
+  - `expect.visible` and `expect.hidden` take `control`, alone or with `rowKey`. A grid's cell control stays a browser check there.
+  - No match, or several, fails and names what was found.
+  - The recorder writes the target for a click on a marked element that no other visible element shares marks with.
+  - Lint L8 suggests, for a click that reads the page, the control its newest measured browser run clicked (`exercised.controls`).
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [e101c64]
+- Updated dependencies [0541574]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [787fbde]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [42c44d0]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/node-utils@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -397,7 +497,6 @@
 - f430f02dde: Rename `areas` to `slots` throughout the framework.
 
   ### Breaking Changes
-
   - **`areas` renamed to `slots`**: All block area definitions use `slots` instead of `areas`. The build pipeline auto-migrates `areas` to `slots` with a deprecation warning in dev mode (error in production).
   - **Engine internals**: `Areas.js` renamed to `Slots.js`. Block instances expose `.slots` instead of `.areas`.
   - **Layout internals**: `layoutParamsToArea` renamed to `layoutParamsToSlot`.

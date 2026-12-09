@@ -1,5 +1,31 @@
 # Change Log
 
+## 8.0.0
+
+### Patch Changes
+
+- 39f7cd7: fix(deps): Remove the deprecated deep-diff package
+
+  `@lowdefy/operators-diff` no longer depends on `deep-diff`, which npm marks as no longer supported and which has had no release since 2018. The `diff` function `_diff.deep` used from deep-diff 1.0.2 is now part of the package (MIT licence notice kept), so `_diff.deep` returns exactly the same records as before: the same `kind`, `path`, `lhs`, `rhs`, `index` and `item` fields, in the same order, for every input.
+
+- 0aeb66d: chore(deps): Remove runtime dependencies nothing imports
+
+  Each was left behind when its code moved elsewhere. Nothing changes for apps; installs get smaller.
+
+  - `@lowdefy/api`: `nodemailer` (sending moved to `@lowdefy/connection-smtp`) and `@lowdefy/nunjucks`.
+  - `@lowdefy/build`: `ajv` (it uses `@lowdefy/ajv`).
+  - `@lowdefy/operators-js`: `intl-messageformat` (message formatting moved to `@lowdefy/helpers`).
+  - `@lowdefy/operators-diff`: `@lowdefy/helpers`.
+  - `@lowdefy/connection-mongodb`: `saslprep` (the MongoDB driver uses `@mongodb-js/saslprep`).
+  - `@lowdefy/blocks-basic`: `dompurify` (HTML renders through `@lowdefy/block-utils`).
+  - `@lowdefy/blocks-table`: `@lowdefy/nunjucks` (templates load through `@lowdefy/blocks-antd`).
+  - `@lowdefy/plugin-aws`: `@lowdefy/blocks-antd` (it reaches it through `@lowdefy/blocks-files`).
+  - `@lowdefy/server-dev`: `html-to-image` and `tinykeys`, left over from the removed annotation overlay.
+
+- Updated dependencies [abdf6c8]
+- Updated dependencies [5490e6e]
+  - @lowdefy/operators@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -176,7 +202,6 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

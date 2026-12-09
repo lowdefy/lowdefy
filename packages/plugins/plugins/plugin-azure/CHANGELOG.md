@@ -1,5 +1,27 @@
 # @lowdefy/plugin-azure
 
+## 8.0.0
+
+### Patch Changes
+
+- 43c701a: fix(deps): Update @azure/storage-blob to 12.34.0
+
+  Updates `@azure/storage-blob` to 12.34.0, which adds support for storage service version
+  2026-10-06 and reports access tier details on blob downloads.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

@@ -1,5 +1,29 @@
 # @lowdefy/connection-smtp
 
+## 8.0.0
+
+### Patch Changes
+
+- 5adf9b5: fix(deps): Update nodemailer to 10.5.0, smtp-server to 3.21.4 and postal-mime to 4.2.1
+
+  Updates `nodemailer` (the SMTP connection and auth emails) to 10.5.0, with fixes to address
+  parsing, DKIM domain encoding and header encoding. The dev server's mail capture moves to
+  `smtp-server` 3.21.4, which hardens the connection lifecycle and closes a STARTTLS plaintext
+  injection race, and `postal-mime` 4.2.1, with many MIME and address parsing fixes.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

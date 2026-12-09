@@ -1,5 +1,128 @@
 # @lowdefy/docs-content
 
+## 8.0.0
+
+### Patch Changes
+
+- 703df9f: feat(block-utils): `data-avatar-seed` picks an HTML avatar's colour from an id
+
+  `data-avatar` always coloured an avatar by the name, while an `avatar` cell with `idField` colours by the record's id, so the same person could show in two colours on one page. `<span data-avatar="Jane Doe" data-avatar-seed="c-42">` now takes its colour from `c-42`, the same colour as an `avatar` cell whose `idField` resolves to `c-42`. The initials and the accessible name still come from `data-avatar`; an empty or missing seed colours by the name, as before. The initials that replace a broken `<img data-avatar>` keep the seed.
+
+- 192c9e8: docs(docs, cli): Endpoint tests are documented, and the agent rules say when to use them
+
+  A new docs page, Endpoint Tests, covers `@lowdefy/test-utils`: the script an app runs, `openTestApp`, sessions, stubs, `sunk`, the access table, what endpoint tests do not cover, and why a config edit needs a build first. Every code sample on the page runs in the package's fixture suite.
+
+  The rules `lowdefy agent-setup` writes now tell agents to:
+
+  - Prove logic, permissions and writes while editing by calling the request or endpoint on the dev server, with `lowdefy_run_request` or `lowdefy_run_endpoint` and `user` and `data`. Never through a journey.
+  - Keep each check as a journey that needs no browser: blocks targeted by `blockId`, checked with `expect.state`, `expect.calls` or `expect: { db }`, and a journey with no `pageId` and `call` or `request` steps for what a page would never send.
+  - Add or update an endpoint test, where the app has them, for what a journey cannot say (table-driven cases, stubbed services, races, cron routines), and run them once before calling the change done. They read a build, so they are not for the edit loop.
+  - Check who reaches which page and endpoint with the committed `tests/access.yaml`, and say in the pull request which cells changed, and why.
+
+  Each journey skill carries the same rule. `journeys-autopilot` writes no refusal journeys for page and role reach, and a control that writes data gets one journey that asserts what it stored with `expect: { db }`. `lowdefy journeys variants` writes no role refusal variants.
+
+  Rerun `npx lowdefy@<app version> agent-setup` to get the new text.
+
+- 50e00e6: fix(build): The html link check reports each link on its own node
+
+  The `link-refs` warning for a `data-page-id` link to a page that does not exist was keyed to the whole endpoint or block. `~ignoreBuildChecks` could only silence it on the endpoint, which silenced every html link in it, and an endpoint a module generates had no config of its own to put the key on.
+
+  The build now walks the endpoint, and a block's own config, and reports each link on the object or array whose string holds it, with that node's file and line. `~ignoreBuildChecks: [link-refs]` on that node, or on any parent of it, silences the links under that node and leaves the rest of the endpoint or block checked. This works in endpoints a module generates, when the key sits in the config the module was given. Each missing link in a node warns, where two in one string used to show as one warning. A link in a routine several endpoints share warns once per endpoint, at the routine's line. A link whose tag `_string.concat` puts together from pieces is checked for its page and left to runtime for its path params, as before. The build takes the key off the config as on any node, so it never reaches a request.
+
+- a9d7dac: fix(journey-headless): A journey's answer stub that never answered fails the journey
+
+  A journey's answer stub that no request reached used to pass silently, while a fail gate that never fired failed the journey. Now both fail it at its last step, unless something failed before. Only a stub that names its request (`requestId`, `endpoint`, `pageId` or `match`) must answer: one keyed only by `connectionType` and `requestType` is a fallback, such as a shared stub list or a case whose branch makes no outside call, and may go unused. Both checks wait for the session's background work (`context.waitUntil`) first, so a stub only that work reaches counts. The message names the stub's connection and request type and what narrows it (`requestId`, `endpoint`, `pageId`, `match`), and says that no request matched it or an earlier stub answered first. This holds on every host: `lowdefy test`, the dev server's headless runs and browser runs.
+
+  A test's `session.stub` is unchanged: it lasts across a file's tests and is never reported.
+
+- 0815dea: docs: Add the `_response` reference page. The MCP views testing steps now say to use a hostname on a domain you control, since a connector with sign-in did not connect on a quick tunnel address.
+- 7f064b7: docs: Add MCP views to the MCP Server & OAuth page, and the `_mcp`, `McpSendMessage` and `McpOpenLink` reference pages.
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+- c33b4d3: feat(server-dev): Data-set journeys redirect plugin types that hold several databases
+
+  A plugin connection type that holds several database addresses, such as one main database and one per client, can now run under a data-set journey. It declares the properties that hold them:
+
+  ```js
+  meta: {
+    dataSet: {
+      redirect: ['mainMongoDBUri', 'databases.*'];
+    }
+  }
+  ```
+
+  Under a data set each address at those paths (a `*` segment matches every key of a map) that is a `_secret` or a literal URI is replaced with the run's URI, naming in its path the run's database for that address's own secret, so `client.db()` with no name lands in it and different secrets read different run databases. An address computed by another operator refuses with a message that names its property. The step rails treat the declaration as they treat `redirect`, in the browser and headless.
+
+  Data sets can key `fixtures`, `generate` and `indexes` by `<collection>@<SECRET_NAME>`, such as `jobs@MONGODB_URI_CLIENT_A`, to load a collection into the database a secret's URI names, for types that have no `MongoDBCollection` connection per collection. A secret no connection reads its database from is refused before the journey runs.
+
+  A journey's `expect: { db }` with no `connectionId` still reads the one database the app's `MongoDBCollection` connections write to: the databases such a type adds do not count, since `expect.db` cannot name them.
+
+- eb0963e: chore!: Node.js 26 is now the minimum supported version.
+
+  **Breaking:** Lowdefy no longer supports Node.js 24. Upgrade to Node.js 26 or newer before
+  upgrading Lowdefy.
+
+  - The CLI and the servers declare `"node": ">=26"` in `engines`, and the CLI refuses to start on
+    a Node.js version below 26.
+  - `lowdefy init-docker` generates a Dockerfile on `node:26-slim`. Apps with a Dockerfile generated
+    by an earlier version should change their `FROM node:24-slim` lines to `node:26-slim`.
+  - The Vercel build output declares the `nodejs26.x` function runtime. Set the Vercel project's
+    Node.js version to 26.x so the install and build steps run on it too.
+
+- 1776271: feat(client-core,engine): `onSubscribe` says whether it is a resubscribe
+
+  A page's `onSubscribe` fires for its own subscribe, after every reconnect and when a channel's source is back after an outage, but it could not tell these apart. A page that reloads in `onSubscribe` to catch up on what it missed had to skip the first one itself, with a flag in state that every page reset in `onMount`. `onSubscribe` now gets `_event: resubscribed`: `false` for the page's own subscribe (on mount or a `Subscribe` action, including one with a new payload), and `true` after a reconnect or an outage. Skip the reload when it is `false`, since the page has just loaded its data.
+
+- b169f07: feat(api): Request resolvers get a logger and reportError
+
+  Connection plugins' request resolvers now receive `logger` and `reportError`. `logger` is the request's logger with the step's `endpointId`, `stepId` and `connectionId` bound, so a plugin can write its own `debug`, `info`, `warn` and `error` lines and they sit with the rest of the request's lines.
+
+  `reportError(error)` logs a fault the plugin has handled, with its config location, and sends it to error tracking without failing the request. A plugin that saved the user's work and then had a follow-up fail can report the real error and still return a result, or throw a `UserError` telling the person their changes were saved. Reporting an error twice, or reporting it and then throwing it, logs it once: the servers' error handlers no longer log or report an error already marked handled. An error the request's signal caused is logged as a cancellation, not a fault.
+
+- cfabf47: feat(blocks-table): Table column options take a `description`, shown under the label in an editable cell's dropdown
+
+  A `Table` or `TableInput` column's `options` entries now accept `description`, a line of plain text. The dropdown of an editable `tag`, `status` or `tags` cell shows it in the secondary text colour under the option's label, so a stage or status column can say what each value means where it is picked. When any option has a description the dropdown takes the width of its options instead of the cell's. The cell, the picked value in the editor, filters, quick filters, group headers and exports still show the label only, typing in the dropdown still searches labels, and options without a description look as before.
+
+- c7095bd: fix(connection-mongodb): A text index search in an aggregation runs on a tenant connection
+
+  On a connection scoped by the tenant wall, a `MongoDBAggregation` whose first stage is a `$match` with `$text` failed with "$match with $text is only allowed as the first pipeline stage": the wall put its organization `$match` in front of it. The wall now adds the organization clause to that `$match` (`$and` of the request's match and the `organization_id` equality) and puts nothing before it. The same applies to a `$lookup` or `$unionWith` pipeline that starts with a `$text` match.
+
+  The request needs no `tenant: authored` and does not name `organization_id`. A text index with `organization_id` first, `{ organization_id: 1, title: 'text' }`, is served by the merged match.
+
+- e743c66: feat(cli): `lowdefy test` runs journeys headless by default; browser journeys only when asked
+
+  **Breaking (v8):** a plain `lowdefy test`, and `lowdefy_run_tests` with no mode, now run only the journeys that need no browser. A journey that needs a browser is listed `BROWSER-ONLY` and not run. CI that relied on a bare `lowdefy test` running browser journeys must pass `--thorough`. So it can't go green without them by accident, a run in CI (the `CI` variable set, as GitHub Actions and GitLab set it) given none of `--headless`, `--thorough` and `--browser` exits 1 when it skips a browser journey, naming the count and both ways out.
+
+  - `--thorough` runs each journey headless when it can and in the browser when it can't, and runs a journey found to need a browser partway through in the browser too, from step 1. The mixed run without `--thorough` is gone.
+  - `--browser` is unchanged. `--headless` is the default spelled out and still accepted. Two of `--browser`, `--thorough` and `--headless` are refused. `--build` no longer needs `--headless`; `--build` with `--thorough` or `--browser` is refused.
+  - After the summary, a run that left journeys browser-only names each with its file and the step that needs a browser, and prints `lowdefy test --thorough <files>`, with `--config-directory` when the app is not the working directory (on `lowdefy_run_tests`, the call with `thorough: true` and `paths`). The exit code stays 0, except in CI as below.
+  - A journey `.lowdefy/test/headless-run.json` records as browser-only, for the same journey and build, is listed without being run up to its browser step again (`found by an earlier run, not run again`). `--thorough` sends it straight to the browser. On the dev server the record keys on the server's build and the app's config files, so an edit to any config file runs it again; on `--build` it keys on the build's `buildId`, so each new `lowdefy build` runs it again.
+  - In CI, a run given no mode flag that left a journey browser-only exits 1: pass `--thorough` to run the browser journeys, or `--headless` to say on purpose that they don't run there. `--build` with no mode flag counts as a plain run, so CI on the production build runs `lowdefy test --headless --build`, which is unchanged. `CI` set to `false` or `0` counts as unset. A journey with a hold, release or call as system step, which no run takes to the browser, doesn't count. Outside CI nothing changes, and `lowdefy_run_tests` never applies it.
+  - A typed `--concurrency` (or `concurrency` on `lowdefy_run_tests`) is refused on a headless run: pass `--thorough` or `--browser` with it.
+  - A plain `lowdefy test` runs nothing in a browser, so it records no `journey` traces; `--thorough` records the journeys it ran there and `--browser` the whole suite.
+  - On a `--thorough` run each result line ends with where the journey ran, `[headless]` or `[browser]`, and the run prints one summary. The browser part takes the journey run slots and `--concurrency`; headless journeys go one at a time.
+  - A headless run on the dev server takes its worktree's journey run slot, so two runs in one app folder no longer share a server the first one stops. It takes no machine-wide slot, so it never waits behind browser runs in other worktrees.
+  - `lowdefy_run_tests` follows the same default and takes `browser` and `thorough` beside `headless`.
+  - `headless-run.json` entries carry `hash` and `configHashes`, the journey and build they were taken on. A run of some journeys keeps the records of the others.
+  - `openTestApp` returns the build's `buildId`.
+  - The agent rules, journey skills, `lowdefy_run_tests` and `lowdefy_run_journey` tool text say to run journeys headless and to use `--thorough` or `--browser` only when a person asks, or when the change is something only a browser shows.
+
+- 4c8db3a: docs(actions): Point the Throw docs at `:return` for ending an event without an error
+
+  The `Throw` docs showed a "Fail silently" example that set `messages.error: false` to stop an event's actions on purpose. That only hides the message: the `Throw` is still logged to the browser console as an empty `UserError` and the event's `catch` actions still run, so every deliberate stop looked like an error. The docs now say a thrown `Throw` is always logged, relabel that example as hiding the message, and add an example that ends the event early with `:if` and `:return`, which logs nothing and shows no message.
+
+- Updated dependencies [b11f2c3]
+- Updated dependencies [b63da6b]
+- Updated dependencies [b3534f6]
+  - @lowdefy/nunjucks@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

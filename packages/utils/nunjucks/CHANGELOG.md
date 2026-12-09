@@ -1,5 +1,36 @@
 # Change Log
 
+## 8.0.0
+
+### Patch Changes
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- b63da6b: fix(nunjucks): The date filter formats every moment.js token again
+
+  When the `_nunjucks` date filter moved from moment.js to Day.js, tokens that Day.js does not know were printed as text, with no error or warning. `{{ date | date('lll') }}` rendered `lll`, `date('Do MMM YYYY')` rendered `28o Aug 2026` instead of `28th Aug 2026`, and quarter, week, day-of-year and localized formats such as `L`, `LL`, `LT` and `LTS` came out the same way. Templates written for Lowdefy 4 rendered the wrong text without anyone noticing.
+
+  The date filter now formats every token in moment.js's format list the way moment.js did, including `Do`, `Q`, `w`, `W`, `DDD`, `E`, `gggg` and the localized formats. An invalid date renders as `Invalid date` again, as it did with moment.js, instead of `Invalid Date`.
+
+- b3534f6: fix(nunjucks): Use the app's dayjs in the `date` filter, so it follows the app locale
+
+  `@lowdefy/nunjucks` bundled its own copy of dayjs and its `utc`, `relativeTime` and `customParseFormat` plugins, because its webpack config still marked `moment` (not `dayjs`) as external after the filter moved to dayjs. The client sets the active locale on the shared dayjs, so the `date` filter ignored it: `{{ d | date('MMMM') }}` printed `August` in a French app. dayjs is now external, so the filter formats with the app's dayjs and locale, and the bundle is about 14 KB smaller. The build drops the unmaintained `clean-webpack-plugin` for webpack's `output.clean`.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -196,7 +227,6 @@
 - 155c0b9724: Replace moment.js with day.js across the monorepo.
 
   ### Breaking Changes
-
   - **`_moment` operator removed**: Use `_dayjs` instead. The new `@lowdefy/operators-dayjs` package provides the `_dayjs` operator with the same API patterns.
   - **`@lowdefy/operators-moment` package removed**: Apps using `_moment` must migrate to `_dayjs`.
   - **Nunjucks `date` filter**: Now uses day.js internally. Format strings are day.js compatible (mostly identical to moment).

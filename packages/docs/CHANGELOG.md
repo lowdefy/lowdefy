@@ -1,5 +1,104 @@
 # Change Log
 
+## 8.0.0
+
+### Minor Changes
+
+- abdf6c8: feat: Add the `_mcp` operator and the `McpSendMessage` and `McpOpenLink` actions
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell that it is, and act on the host.
+
+  - `_mcp: embedded` is `true` inside a host, so a layout can drop its own menu and header there. `_mcp: displayMode` is `inline`, `fullscreen` or `pip`, and a block that reads it updates when the host changes the display mode. Both are `null` outside a host.
+  - `McpSendMessage` sends the host a message, as if the person had typed it.
+  - `McpOpenLink` asks the host to open a link in the browser: an `http` or `https` URL, or a page of the app at its own address.
+
+  Both actions fail when the host refuses, so `catch` actions run, and when the page is not inside a host.
+
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+### Patch Changes
+
+- 192c9e8: docs(docs, cli): Endpoint tests are documented, and the agent rules say when to use them
+
+  A new docs page, Endpoint Tests, covers `@lowdefy/test-utils`: the script an app runs, `openTestApp`, sessions, stubs, `sunk`, the access table, what endpoint tests do not cover, and why a config edit needs a build first. Every code sample on the page runs in the package's fixture suite.
+
+  The rules `lowdefy agent-setup` writes now tell agents to:
+
+  - Prove logic, permissions and writes while editing by calling the request or endpoint on the dev server, with `lowdefy_run_request` or `lowdefy_run_endpoint` and `user` and `data`. Never through a journey.
+  - Keep each check as a journey that needs no browser: blocks targeted by `blockId`, checked with `expect.state`, `expect.calls` or `expect: { db }`, and a journey with no `pageId` and `call` or `request` steps for what a page would never send.
+  - Add or update an endpoint test, where the app has them, for what a journey cannot say (table-driven cases, stubbed services, races, cron routines), and run them once before calling the change done. They read a build, so they are not for the edit loop.
+  - Check who reaches which page and endpoint with the committed `tests/access.yaml`, and say in the pull request which cells changed, and why.
+
+  Each journey skill carries the same rule. `journeys-autopilot` writes no refusal journeys for page and role reach, and a control that writes data gets one journey that asserts what it stored with `expect: { db }`. `lowdefy journeys variants` writes no role refusal variants.
+
+  Rerun `npx lowdefy@<app version> agent-setup` to get the new text.
+
+- 50e00e6: fix(build): The html link check reports each link on its own node
+
+  The `link-refs` warning for a `data-page-id` link to a page that does not exist was keyed to the whole endpoint or block. `~ignoreBuildChecks` could only silence it on the endpoint, which silenced every html link in it, and an endpoint a module generates had no config of its own to put the key on.
+
+  The build now walks the endpoint, and a block's own config, and reports each link on the object or array whose string holds it, with that node's file and line. `~ignoreBuildChecks: [link-refs]` on that node, or on any parent of it, silences the links under that node and leaves the rest of the endpoint or block checked. This works in endpoints a module generates, when the key sits in the config the module was given. Each missing link in a node warns, where two in one string used to show as one warning. A link in a routine several endpoints share warns once per endpoint, at the routine's line. A link whose tag `_string.concat` puts together from pieces is checked for its page and left to runtime for its path params, as before. The build takes the key off the config as on any node, so it never reaches a request.
+
+- 57d06b3: feat: A `clear` journey step clears an input by its clear (x) button
+
+  `clear: <blockId>` (or a target object with a `blockId`) clicks the clear button of a date picker, selector or text input with `allowClear`, as a person empties it. A `fill` of `''` cannot do this on a date picker: the picker reads no date from empty text and keeps the one it holds, in a browser and headless alike. The browser runner hovers the block and clicks its `.ant-picker-clear`, `.ant-select-clear` or `.ant-input-clear-icon`. The headless runner stores what the block's own clear stores and fires `onChange` and `onClear` in the component's order, on `DateSelector`, `MonthSelector`, `WeekSelector`, `DateTimeSelector`, `DateRangeSelector`, `Selector`, `MultipleSelector`, `TreeSelector`, `TreeMultipleSelector`, `TextInput`, `TextArea` and `PasswordInput`, and drops a date a `fill` left pending in a picker. Both runners fail the step with the same message, naming the block, when it shows no clear button: `allowClear` is off, it holds no value, or it is disabled. The target is a `blockId`, with `row` and `column` for an input in a grid row. The step is checked by the data-set rails as a `fill` is, `lowdefy test` lint rule L2 treats it as an input step, and the journey variant generators count it as an interaction.
+
+- a9d7dac: fix(journey-headless): A journey's answer stub that never answered fails the journey
+
+  A journey's answer stub that no request reached used to pass silently, while a fail gate that never fired failed the journey. Now both fail it at its last step, unless something failed before. Only a stub that names its request (`requestId`, `endpoint`, `pageId` or `match`) must answer: one keyed only by `connectionType` and `requestType` is a fallback, such as a shared stub list or a case whose branch makes no outside call, and may go unused. Both checks wait for the session's background work (`context.waitUntil`) first, so a stub only that work reaches counts. The message names the stub's connection and request type and what narrows it (`requestId`, `endpoint`, `pageId`, `match`), and says that no request matched it or an earlier stub answered first. This holds on every host: `lowdefy test`, the dev server's headless runs and browser runs.
+
+  A test's `session.stub` is unchanged: it lasts across a file's tests and is never reported.
+
+- bf97c93: feat!: Keep the magic-link token out of URLs the server receives
+
+  With `auth.authPages.magicLink` set, the sign-in email links to the landing page with the token and callback destinations in the URL fragment (`/magic-link#token=…&callbackURL=…`) instead of the URL query. A browser never sends the fragment, so the token no longer lands in the server's request logs, a host's firewall logs or log drains, or `Referer` headers. `MagicLinkVerify` reads its defaults from the fragment, falling back to the URL query so links emailed before the upgrade keep working. It clears the fragment from the address bar and browser history, then posts the token in a form to `POST /api/auth/magic-link/verify` rather than navigating to Better Auth's `GET` verify URL. A second click while that post is in flight sends nothing, and a landing page the browser restores on Back can post again. The server refuses that post unless its `Origin` is the request's own host, the first `X-Forwarded-Host` or the pinned base URL (`BETTER_AUTH_URL` or the environment's `url`); a null `Origin` passes only with `Sec-Fetch-Site: same-origin`, as a same-origin post sends under `Referrer-Policy: no-referrer`. A refused post is redirected to the app's `auth.authPages.error` page with `?error=INVALID_ORIGIN`. Otherwise the server hands Better Auth its own `GET` verify request, so sign-in, errors and redirects work as before. Better Auth's `GET` verify route stays for apps with no landing page.
+
+  **Breaking:** with `auth.authPages.magicLink` set, new sign-in emails carry the token in the URL fragment, not the query, and `MagicLinkVerify` signs in by posting to `POST /api/auth/magic-link/verify`. A landing page that reads `_url_query: token` (to show its button, or to pass the token itself) no longer sees the token in new links. `MagicLinkVerify` runs only in a web browser: on the mobile app's own screens it throws, as sign-in there goes through the sign-in sheet, where the landing page runs in a browser.
+
+  The new client operator `_url_hash` reads the URL fragment, parsed as a query string, with the same arguments as `_url_query`. A landing page that shows its button only when `_url_query: token` is set should read `_if_none: [{ _url_hash: token }, { _url_query: token }]` instead, so new links and links emailed before the upgrade both show it.
+
+- b63da6b: fix(nunjucks): The date filter formats every moment.js token again
+
+  When the `_nunjucks` date filter moved from moment.js to Day.js, tokens that Day.js does not know were printed as text, with no error or warning. `{{ date | date('lll') }}` rendered `lll`, `date('Do MMM YYYY')` rendered `28o Aug 2026` instead of `28th Aug 2026`, and quarter, week, day-of-year and localized formats such as `L`, `LL`, `LT` and `LTS` came out the same way. Templates written for Lowdefy 4 rendered the wrong text without anyone noticing.
+
+  The date filter now formats every token in moment.js's format list the way moment.js did, including `Do`, `Q`, `w`, `W`, `DDD`, `E`, `gggg` and the localized formats. An invalid date renders as `Invalid date` again, as it did with moment.js, instead of `Invalid Date`.
+
+- b169f07: feat(api): Request resolvers get a logger and reportError
+
+  Connection plugins' request resolvers now receive `logger` and `reportError`. `logger` is the request's logger with the step's `endpointId`, `stepId` and `connectionId` bound, so a plugin can write its own `debug`, `info`, `warn` and `error` lines and they sit with the rest of the request's lines.
+
+  `reportError(error)` logs a fault the plugin has handled, with its config location, and sends it to error tracking without failing the request. A plugin that saved the user's work and then had a follow-up fail can report the real error and still return a result, or throw a `UserError` telling the person their changes were saved. Reporting an error twice, or reporting it and then throwing it, logs it once: the servers' error handlers no longer log or report an error already marked handled. An error the request's signal caused is logged as a cancellation, not a fault.
+
+- c7095bd: fix(connection-mongodb): A text index search in an aggregation runs on a tenant connection
+
+  On a connection scoped by the tenant wall, a `MongoDBAggregation` whose first stage is a `$match` with `$text` failed with "$match with $text is only allowed as the first pipeline stage": the wall put its organization `$match` in front of it. The wall now adds the organization clause to that `$match` (`$and` of the request's match and the `organization_id` equality) and puts nothing before it. The same applies to a `$lookup` or `$unionWith` pipeline that starts with a `$text` match.
+
+  The request needs no `tenant: authored` and does not name `organization_id`. A text index with `organization_id` first, `{ organization_id: 1, title: 'text' }`, is served by the merged match.
+
+- 42c44d0: fix(deps): Update yaml to 2.9.1
+
+  Limits recursive merge-key aliases, which a crafted YAML file could use to make parsing very slow.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+
 ## 7.4.0
 
 ### Minor Changes
