@@ -133,7 +133,15 @@ afterAll(() => {
 // The context createLowdefyContext composes: createApiContext's base reader over the build, and
 // for a data-session request the gate over it.
 function createContext({ config, dataSession }) {
-  const logger = { debug: () => {}, error: () => {}, info: () => {}, warn: () => {} };
+  const logger = {
+    child() {
+      return this;
+    },
+    debug: () => {},
+    error: () => {},
+    info: () => {},
+    warn: () => {},
+  };
   const context = {
     appMeta: {},
     authorizeOutcome: () => 'allow',

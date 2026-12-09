@@ -29,7 +29,15 @@ import testContext from '../../test/testContext.js';
 // the tenant verdict each request ran with, standing in for MongoDB (the
 // *.mongodb.test.js suite runs the same flow against a real database).
 
-const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = {
+  child() {
+    return this;
+  },
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+};
 
 const walledRequest = vi.fn(({ request, tenant }) => ({ request, tenant }));
 walledRequest.schema = {};

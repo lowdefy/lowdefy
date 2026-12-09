@@ -93,7 +93,15 @@ const connections = {
 function createContext() {
   const context = testContext({
     connections,
-    logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+    logger: {
+      child() {
+        return this;
+      },
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    },
     operators: operatorsServer,
     readConfigFile: vi.fn(async (path) => {
       if (path === 'connections/test.json') {

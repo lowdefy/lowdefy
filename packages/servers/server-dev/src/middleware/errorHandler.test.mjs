@@ -383,6 +383,20 @@ test('errorHandler returns handled true on the 500 envelope after handleError se
   expect(body['~e'].handled).toBe(true);
 });
 
+test('errorHandler does not log or report a fault again once it was handled', async () => {
+  const context = { handleError: vi.fn() };
+  const logger = createLogger();
+  const error = createErrorWithCause();
+  error.handled = true;
+  const res = await createApp({ context, error, logger }).request('/api/request/getUsers');
+
+  expect(res.status).toEqual(500);
+  expect(context.handleError).not.toHaveBeenCalled();
+  expect(logger.error).not.toHaveBeenCalled();
+  const body = await res.json();
+  expect(body['~e'].handled).toBe(true);
+});
+
 test('errorHandler logs with logger.error when the request has no lowdefyContext', async () => {
   const logger = createLogger();
   const error = createErrorWithCause();

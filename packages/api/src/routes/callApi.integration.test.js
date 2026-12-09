@@ -87,6 +87,9 @@ function createContext({ endpointConfigs = {}, user, logger } = {}) {
     operators,
     secrets,
     logger: logger ?? {
+      child() {
+        return this;
+      },
       debug: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
@@ -356,6 +359,9 @@ test('9.7 InternalApi endpoint is reachable via callApi', async () => {
 
 test('9.8 debug events emitted on success path', async () => {
   const logger = {
+    child() {
+      return this;
+    },
     debug: vi.fn(),
     info: vi.fn(),
     warn: vi.fn(),
@@ -456,6 +462,9 @@ test('9.3c raw error from target propagates as RequestError', async () => {
     operators,
     secrets,
     logger: {
+      child() {
+        return this;
+      },
       debug: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
