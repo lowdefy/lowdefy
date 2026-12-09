@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBAggregation',
@@ -27,13 +29,11 @@ export default {
         type: 'MongoDBAggregation request property "pipeline" should be an array.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBAggregation request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBAggregation',
+      call: 'aggregate',
+      description: "Settings for the driver's aggregate call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBAggregation request properties should be an object.',

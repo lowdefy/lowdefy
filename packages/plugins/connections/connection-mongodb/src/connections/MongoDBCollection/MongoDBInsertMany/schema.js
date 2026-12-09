@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBInsertMany',
@@ -33,13 +35,11 @@ export default {
         },
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBInsertMany request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBInsertMany',
+      call: 'bulkWrite',
+      description: "Settings for the driver's insertMany call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBInsertMany request properties should be an object.',

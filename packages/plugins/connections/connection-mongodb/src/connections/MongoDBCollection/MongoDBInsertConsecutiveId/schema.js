@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBInsertConsecutiveId',
@@ -27,13 +29,11 @@ export default {
         type: 'MongoDBInsertConsecutiveId request property "doc" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBInsertConsecutiveId request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBInsertConsecutiveId',
+      call: 'insertOne',
+      description: "Settings for the driver's insertOne call.",
+    }),
     prefix: {
       type: 'string',
       description: 'Prefix to add to _id.',

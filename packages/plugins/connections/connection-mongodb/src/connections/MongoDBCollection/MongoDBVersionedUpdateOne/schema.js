@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBVersionedUpdateOne',
@@ -36,32 +38,32 @@ export default {
     },
     options: {
       type: 'object',
-      description: 'Optional settings for each mongodb operation.',
+      description: 'Settings for each driver call: find, insert and update.',
+      additionalProperties: false,
       errorMessage: {
         type: 'MongoDBVersionedUpdateOne request property "options" should be an object.',
       },
       properties: {
-        find: {
-          type: 'object',
-          description: 'Find options for mongodb find one.',
-          errorMessage: {
-            type: 'MongoDBVersionedUpdateOne request property option "find" should be an object.',
-          },
-        },
-        insert: {
-          type: 'object',
-          description: 'Insert options for mongodb insert one.',
-          errorMessage: {
-            type: 'MongoDBVersionedUpdateOne request property option "insert" should be an object.',
-          },
-        },
-        update: {
-          type: 'object',
-          description: 'Update options for mongodb find one and update.',
-          errorMessage: {
-            type: 'MongoDBVersionedUpdateOne request property option "update" should be an object.',
-          },
-        },
+        find: optionsSchema({
+          requestType: 'MongoDBVersionedUpdateOne',
+          call: 'findOne',
+          path: 'options.find',
+          description: "Settings for the driver's findOne call that reads the matched document.",
+        }),
+        insert: optionsSchema({
+          requestType: 'MongoDBVersionedUpdateOne',
+          call: 'insertOne',
+          path: 'options.insert',
+          description:
+            "Settings for the driver's insertOne call that inserts the matched document's copy under a new _id.",
+        }),
+        update: optionsSchema({
+          requestType: 'MongoDBVersionedUpdateOne',
+          call: 'updateOne',
+          path: 'options.update',
+          description:
+            "Settings for the driver's updateOne call (findOneAndUpdate when the connection has a change log).",
+        }),
       },
     },
     disableNoMatchError: {

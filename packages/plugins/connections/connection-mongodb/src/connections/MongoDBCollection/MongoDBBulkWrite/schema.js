@@ -14,7 +14,7 @@
   limitations under the License.
 */
 
-import { type } from '@lowdefy/helpers';
+import optionsSchema from '../optionsSchema.js';
 
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -268,12 +268,10 @@ export default {
         },
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBBulkWrite request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBBulkWrite',
+      call: 'bulkWrite',
+      description: "Settings for the driver's bulkWrite call.",
+    }),
   },
 };

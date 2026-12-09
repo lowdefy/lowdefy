@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBInsertOne',
@@ -27,13 +29,11 @@ export default {
         type: 'MongoDBInsertOne request property "doc" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBInsertOne request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBInsertOne',
+      call: 'insertOne',
+      description: "Settings for the driver's insertOne call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBInsertOne request properties should be an object.',

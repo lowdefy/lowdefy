@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBDeleteOne',
@@ -27,13 +29,12 @@ export default {
         type: 'MongoDBDeleteOne request property "filter" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBDeleteOne request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBDeleteOne',
+      call: 'deleteOne',
+      description:
+        "Settings for the driver's deleteOne call (findOneAndDelete when the connection has a change log).",
+    }),
   },
   errorMessage: {
     type: 'MongoDBDeleteOne request properties should be an object.',

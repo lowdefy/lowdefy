@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBDeleteMany',
@@ -27,13 +29,11 @@ export default {
         type: 'MongoDBDeleteMany request property "filter" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBDeleteMany request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBDeleteMany',
+      call: 'deleteMany',
+      description: "Settings for the driver's deleteMany call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBDeleteMany request properties should be an object.',

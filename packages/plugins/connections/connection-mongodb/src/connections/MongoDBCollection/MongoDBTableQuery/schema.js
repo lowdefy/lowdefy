@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 import fieldTypes from './fieldTypes.js';
 
 const fieldTypeNames = Object.keys(fieldTypes);
@@ -176,14 +178,11 @@ export default {
         type: 'MongoDBTableQuery request property "timezone" should be a string.',
       },
     },
-    options: {
-      type: 'object',
-      description:
-        'Optional aggregate settings, for example collation, maxTimeMS, allowDiskUse or hint. maxTimeMS defaults to 10000.',
-      errorMessage: {
-        type: 'MongoDBTableQuery request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBTableQuery',
+      call: 'aggregate',
+      description: "Settings for the driver's aggregate call. maxTimeMS defaults to 10000.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBTableQuery request properties should be an object.',
