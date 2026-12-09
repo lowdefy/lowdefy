@@ -26,9 +26,12 @@ import {
   validateUIMessages,
 } from 'ai';
 
-import { serializer } from '@lowdefy/helpers';
+import { UserError } from '@lowdefy/errors';
+import { serializer, translate } from '@lowdefy/helpers';
 
 import agentErrorForLog, { agentLogIds, stackFramesForLog } from './agentErrorForLog.js';
+import buildChatTitlePrompt from './buildChatTitlePrompt.js';
+import buildTitleCallSettings from './buildTitleCallSettings.js';
 import createToolLoopAgent from './createToolLoopAgent.js';
 import createUsageAccumulator from './createUsageAccumulator.js';
 import handleAgentGenerate from './handleAgentGenerate.js';
@@ -74,16 +77,35 @@ function createClientErrorText(context) {
   };
 }
 
-// Concatenate the text parts of the first user message — used as the source
-// for generateTitle.
-function getFirstUserText(messages) {
-  const firstUser = messages.find((msg) => msg.role === 'user');
-  if (!firstUser) return '';
-  return (firstUser.parts ?? [])
+// The text parts of a message, which generateTitle titles the conversation from.
+function getMessageText(message) {
+  return (message?.parts ?? [])
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
-    .join('');
+    .join('\n');
 }
+
+// Why the AI SDK aborted a turn, from the abort signal's reason. Every limit in the agent's
+// `timeout` (totalMs, stepMs, chunkMs, a number) aborts with a DOMException named TimeoutError;
+// any other abort is the caller's signal, the client going away.
+function abortReasonOf(signalReason) {
+  return signalReason?.name === 'TimeoutError' ? 'timeout' : 'client';
+}
+
+// A reply that ends on a tool call waiting for the user's approval, or for the client to run
+// it, is not finished: the next request continues the same assistant message.
+function isWaitingOnClient(message) {
+  return (message?.parts ?? []).some(
+    (part) => part.state === 'approval-requested' || part.state === 'input-available'
+  );
+}
+
+// The onFinish finishReason of an aborted turn: a timeout failed it, as the error the client is
+// shown says; the client going away is neither a finish nor a failure of the agent.
+const ABORTED_FINISH_REASONS = {
+  timeout: 'error',
+  client: 'other',
+};
 
 async function handleAgentChat({ connection, properties, context }) {
   // Headless run-to-completion mode (CallAgent routine step) — dispatched here
@@ -95,10 +117,16 @@ async function handleAgentChat({ connection, properties, context }) {
   const { agent, messages: rawMessages } = properties;
   const messages = dropEmptyMessages(convertDataUrlsToBase64(rawMessages));
 
+  // The abort signal's reason, when a timeout or the caller's signal stops the turn. The UI
+  // stream's abort chunk carries only its message, which can't tell the two apart.
+  let abortSignalReason;
   const { agentInstance, mcpClients, model, timeoutConfig, locale } = await createToolLoopAgent({
     connection,
     agent,
     context,
+    onAbort: ({ reason }) => {
+      abortSignalReason = reason;
+    },
   });
 
   const onFinishEndpointIds = agent.hooks?.onFinish;
@@ -108,6 +136,9 @@ async function handleAgentChat({ connection, properties, context }) {
   const pruneConfig = agent.properties.prune;
 
   const titleEnabled = agent.properties.generateTitle === true;
+  // The first exchange is every request until the user sends a second message: a reply that
+  // waits on a tool approval or a client tool is continued by a request with no new user message.
+  const isFirstExchange = messages.filter((msg) => msg.role === 'user').length === 1;
 
   const clientErrorText = createClientErrorText(context);
 
@@ -125,6 +156,11 @@ async function handleAgentChat({ connection, properties, context }) {
       // assistant reply) to the stream-level onEnd. Capture it so onFinish
       // hooks persist the complete conversation, not just the request input.
       let capturedMessages;
+      let turnFailed = false;
+      // Set from the UI stream's onEnd. The AI SDK ends an aborted stream cleanly with an
+      // abort chunk, so the read loop below finishes without throwing.
+      let isAborted = false;
+      let abortReason;
 
       function collectStep(stepResult) {
         usageAccumulator.add(stepResult);
@@ -137,36 +173,35 @@ async function handleAgentChat({ connection, properties, context }) {
         });
       }
 
-      function captureMessages({ messages: finalMessages }) {
+      function captureMessages({ messages: finalMessages, isAborted: streamAborted }) {
         capturedMessages = finalMessages;
+        isAborted = streamAborted === true;
       }
 
-      // Generate a short conversation title from the first user message,
-      // concurrently with the agent stream. The data-chat-title part fires the
-      // block's onTitleGenerated event. Only on the first turn; failures are
-      // non-fatal.
-      let titlePromise;
-      const isFirstTurn = !messages.some((msg) => msg.role === 'assistant');
-      if (titleEnabled && isFirstTurn) {
-        const firstUserText = getFirstUserText(messages);
-        if (firstUserText) {
-          titlePromise = generateText({
+      // The title is cosmetic: a failed title call is logged and the turn ends without one.
+      async function writeChatTitle({ firstUserText, replyText }) {
+        if (!firstUserText && !replyText) return;
+        try {
+          const { text, finishReason } = await generateText({
             model,
-            maxOutputTokens: 20,
-            prompt: `Generate a concise 3-6 word title for a conversation that begins with this message. Reply with only the title, no quotes:\n\n${firstUserText}`,
-          })
-            .then(({ text }) => {
-              const title = text.trim();
-              if (title) {
-                writer.write({ type: 'data-chat-title', data: { title } });
-              }
-            })
-            .catch((error) => {
-              context.logger.warn(
-                { ...logIds, error: agentErrorForLog(error) },
-                'generateTitle failed.'
-              );
-            });
+            prompt: buildChatTitlePrompt({ firstUserText, replyText }),
+            ...buildTitleCallSettings({
+              providerOptions: agent.properties.providerOptions,
+              timeout: timeoutConfig.timeout,
+            }),
+          });
+          const title = text.trim();
+          if (!title) {
+            // A model that can't turn reasoning off can spend the token cap before any text.
+            context.logger.warn({ ...logIds, finishReason }, 'generateTitle returned no text.');
+            return;
+          }
+          writer.write({ type: 'data-chat-title', data: { title } });
+        } catch (error) {
+          context.logger.warn(
+            { ...logIds, error: agentErrorForLog(error) },
+            'generateTitle failed.'
+          );
         }
       }
 
@@ -239,7 +274,26 @@ async function handleAgentChat({ connection, properties, context }) {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
+          // An error the agent stream handles itself arrives as a chunk, not a throw.
+          if (value.type === 'error' || value.type === 'abort') turnFailed = true;
           writer.write(value);
+        }
+        if (isAborted) {
+          abortReason = abortReasonOf(abortSignalReason);
+          // The client has no case for an abort chunk: without an error the reply stops
+          // mid-sentence and reads as complete. A client that went away is shown nothing.
+          if (abortReason === 'timeout') {
+            context.logger.error(
+              { ...logIds, stepCount: steps.length, error: agentErrorForLog(abortSignalReason) },
+              'Agent turn stopped by its timeout.'
+            );
+            writer.write({
+              type: 'error',
+              errorText: clientErrorText(
+                new UserError(translate({ key: 'agent.runtime.timedOut', i18n: context.i18n }))
+              ),
+            });
+          }
         }
       } catch (error) {
         // The client only ever sees the redacted error text, so the fault is
@@ -253,11 +307,19 @@ async function handleAgentChat({ connection, properties, context }) {
           { ...logIds, stack: stackFramesForLog(error) },
           'Agent stream failed: stack.'
         );
+        turnFailed = true;
         writer.write({ type: 'error', errorText: writer.onError(error) });
       }
-      // Ensure the title (if any) is written before the stream closes.
-      if (titlePromise) {
-        await titlePromise;
+      // Title the conversation from its first exchange once the reply is complete. A failed
+      // turn gets no title, so a slow or failing model isn't waited on twice; its retry is still
+      // the first exchange and is titled then. The title call runs alongside the onFinish hooks.
+      const replyMessage = (capturedMessages ?? []).findLast((msg) => msg.role === 'assistant');
+      let titlePromise;
+      if (titleEnabled && isFirstExchange && !turnFailed && !isWaitingOnClient(replyMessage)) {
+        titlePromise = writeChatTitle({
+          firstUserText: getMessageText(messages.find((msg) => msg.role === 'user')),
+          replyText: getMessageText(replyMessage),
+        });
       }
       // Call onFinish hooks — awaited so dataParts can be written to stream.
       if (hasOnFinishHooks) {
@@ -265,8 +327,13 @@ async function handleAgentChat({ connection, properties, context }) {
           messages: capturedMessages ?? messages,
           steps,
           toolResults: steps.flatMap((s) => s.toolResults ?? []),
-          finishReason: usageAccumulator.getFinishReason(),
-          isAborted: false,
+          // An aborted turn's last step reports the finish reason of the step before it, or
+          // 'stop'; a hook that saves answers must not read the cut-off reply as complete.
+          finishReason: isAborted
+            ? ABORTED_FINISH_REASONS[abortReason]
+            : usageAccumulator.getFinishReason(),
+          isAborted,
+          ...(isAborted ? { abortReason } : {}),
           ...(context.agentContext ?? {}),
           usage: usageAccumulator.usage,
           locale,
@@ -290,6 +357,9 @@ async function handleAgentChat({ connection, properties, context }) {
           }
         }
       }
+      // Before the stream closes, so the data-chat-title part reaches the block and fires its
+      // onTitleGenerated event.
+      await titlePromise;
 
       if (hasMcpClients) {
         await Promise.all(mcpClients.map(({ client }) => client.close().catch(() => {})));

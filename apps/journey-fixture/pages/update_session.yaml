@@ -1,0 +1,37 @@
+id: update_session
+type: Box
+# A page that refreshes the session as it mounts, as an app does to pick up a change to its user,
+# then writes through a request. A headless run re-applies the journey's user for UpdateSession,
+# so the journey runs headless and the write is made as that user
+# (packages/utils/journey-headless/test/fixture/runner.test.mjs).
+requests:
+  - id: save_session_item
+    type: MongoDBInsertOne
+    connectionId: fixture_db
+    properties:
+      doc:
+        kind: session_item
+        written_by:
+          _user: id
+events:
+  onMount:
+    - id: refresh_session
+      type: UpdateSession
+blocks:
+  - id: session_whoami
+    type: Title
+    properties:
+      level: 4
+      content:
+        _string.concat:
+          - 'Open as '
+          - _user: id
+  - id: save_session_button
+    type: Button
+    properties:
+      title: Save
+    events:
+      onClick:
+        - id: save_session_item
+          type: Request
+          params: save_session_item

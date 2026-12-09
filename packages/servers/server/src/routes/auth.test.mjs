@@ -22,6 +22,8 @@ import { vi, afterAll, beforeAll, expect, test } from 'vitest';
 // is exercised on a real @hono/node-server connection: the request the engine
 // receives is rebuilt from @hono/node-server's own request object.
 const echoAuth = {
+  // handleAuthRequest reads the engine's base path to recognise a magic-link verify post.
+  options: { basePath: '/api/auth' },
   handler: async (request) =>
     Response.json({
       method: request.method,

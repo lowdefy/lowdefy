@@ -36,59 +36,16 @@ allowBuilds:
   mongodb-memory-server: false
 
 overrides:
-  # Keep transitive copies on the patched releases the direct dependencies pin.
-  '@hono/node-server@<2': ^2.1.7
-  dompurify: 3.4.17
-  hono: 4.13.18
-  js-yaml@<4: ^3.15.2
-  js-yaml@>=4 <5: ^4.3.2
-  postcss: 8.5.32
-  # Lift transitive copies onto the first release of their major that fixes a security
-  # advisory. Each lower bound is that release; the range stays inside the parent's major.
-  '@azure/identity@>=4 <4.14.1': ^4.14.1
-  '@babel/runtime@>=7 <7.26.10': ^7.26.10
-  '@tootallnate/once@>=2 <2.0.1': ^2.0.1
-  '@xhmikosr/decompress@>=11 <11.1.4': ^11.1.4
-  body-parser@>=2 <2.4.0: ^2.4.0
-  baseline-browser-mapping@>=2 <2.11.0: ^2.11.0
-  brace-expansion@>=1 <1.1.21: ^1.1.21
-  brace-expansion@>=2 <2.1.7: ^2.1.7
-  brace-expansion@>=5 <5.0.12: ^5.0.12
-  braces@>=3 <3.0.3: ^3.0.3
-  browserslist@>=4 <4.28.7: ^4.28.7
-  cross-spawn@>=7 <7.0.5: ^7.0.5
-  crypto-js@>=4 <4.2.0: ^4.2.0
-  diff@>=5 <5.2.2: ^5.2.2
-  es5-ext@>=0.10 <0.10.63: ^0.10.63
-  fast-uri@>=3 <3.1.8: ^3.1.8
-  fast-xml-parser@>=5 <5.12.0: ^5.12.0
-  fflate@>=0.4 <0.4.9: ^0.4.9
-  flatted@>=3 <3.4.2: ^3.4.2
-  follow-redirects@>=1 <1.16.1: ^1.16.1
-  ip-address@>=10 <10.7.1: ^10.7.1
-  jws@>=4 <4.0.1: ^4.0.1
-  mermaid@>=11 <11.16.1: ^11.16.1
-  minimatch@>=3 <3.1.3: ^3.1.3
-  minimatch@>=9 <9.0.7: ^9.0.7
-  node-forge@>=1 <1.4.3: ^1.4.3
-  picomatch@>=2 <2.3.2: ^2.3.2
-  piscina@>=4 <4.9.4: ^4.9.4
-  postcss-selector-parser@>=6.1 <6.1.3: ^6.1.3
-  proxy-addr@>=2 <2.0.8: ^2.0.8
-  qs@>=6 <6.16.0: ^6.16.0
-  source-map-js@>=1 <1.2.2: ^1.2.2
-  undici@>=7 <7.30.1: ^7.30.1
-  word-wrap@>=1 <1.2.4: ^1.2.4
-  zod@>=4 <4.6.6: ^4.6.6
+  # @hono/vite-dev-server 0.26.1, the latest, depends on @hono/node-server ^1.19.11. This lifts
+  # that copy onto the release line the servers pin, which carries the security updates. Remove
+  # it when a @hono/vite-dev-server release depends on @hono/node-server 2.
+  '@hono/node-server@<2': ^2.1.11
   # @lowdefy/build only loads twrnc/create, which never imports react-native. Its react-native
   # peer otherwise pulls in a react-native bound to the build's React 18, a second copy that
   # pnpm's hidden hoist can hand to native test tooling.
   twrnc>react-native: '-'
 
 packageExtensions:
-  echarts-for-react:
-    dependencies:
-      tslib: '*'
   # The preset maps every `react-native` import to require.resolve('react-native') from its own
   # folder but does not declare it, so pnpm resolved it through the hidden hoist to whichever
   # react-native instance won, sometimes one bound to the web packages' React. As a peer it gets
@@ -99,3 +56,6 @@ packageExtensions:
 
 patchedDependencies:
   buffer-equal-constant-time@1.0.1: patches/buffer-equal-constant-time@1.0.1.patch
+  # React Native tests: the native side reports what React Native's Jest preset did, so Animated
+  # runs real animations (code-docs/testing.md, "React Native tests").
+  vitest-native@0.14.1: patches/vitest-native@0.14.1.patch

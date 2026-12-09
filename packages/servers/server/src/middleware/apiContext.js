@@ -35,11 +35,13 @@ import createHandleError from '../../lib/server/log/createHandleError.js';
 import createLogger from '../../lib/server/log/createLogger.js';
 import fileCache from '../../lib/server/fileCache.js';
 import getAuth from '../../lib/server/auth/getAuth.js';
+import getAuthenticationHeaders from '../lib/getAuthenticationHeaders.js';
 import getClientAddress from '../../lib/server/getClientAddress.js';
 import getStrategies from '../../lib/server/auth/getStrategies.js';
 import i18nConfig from '../../lib/build/i18n.js';
 import jsMap from '../../build/plugins/operators/serverJsMap.js';
 import logRequest from '../../lib/server/log/logRequest.js';
+import readMaps from '../../lib/server/log/readMaps.js';
 import loggerConfig from '../../lib/build/logger.js';
 import scrubSecrets from '../../lib/server/scrubSecrets.js';
 import notifications, {
@@ -128,6 +130,9 @@ function apiContext({ clientAddressHeader } = {}) {
       websockets,
     };
     context.handleError = createHandleError({ context });
+    // logClientError resolves a client error's location through it.
+    context.readMaps = () =>
+      readMaps({ buildDirectory: context.buildDirectory, logger: context.logger });
     // Set as soon as the context can sink an error: the auth steps below can throw, and the
     // error handler reads the context back to log a fault with the request id and its location
     // rather than raw.
@@ -159,7 +164,7 @@ function apiContext({ clientAddressHeader } = {}) {
       // resolveAuthentication is the single writer of context.user.
       await resolveAuthentication(context, {
         auth: context.auth,
-        headers: c.req.raw.headers,
+        headers: getAuthenticationHeaders(c),
         strategies: getStrategies({ logger: context.logger }),
         mcp: isMcpPath(c.req.path),
       });

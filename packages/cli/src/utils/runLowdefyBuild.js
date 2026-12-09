@@ -29,7 +29,11 @@ async function runLowdefyBuild({ context, directory, pluginInstallFollows = fals
   if (pluginInstallFollows) env.LOWDEFY_BUILD_PLUGIN_INSTALL_FOLLOWS = 'true';
   try {
     await spawnProcess({
-      args: ['run', 'build:lowdefy'],
+      // installServer keeps the server's installs in step. Its skip leaves
+      // package.json a subset of what is installed, which pnpm's check before
+      // `pnpm run` reads as an outdated lockfile: in CI it fails, elsewhere it
+      // installs and removes the app's plugins.
+      args: ['--config.verify-deps-before-run=false', 'run', 'build:lowdefy'],
       command: context.pnpmCmd,
       stdOutLineHandler: createStdOutLineHandler({ context }),
       processOptions: {
@@ -41,7 +45,7 @@ async function runLowdefyBuild({ context, directory, pluginInstallFollows = fals
     });
   } catch (error) {
     context.logger.info({ spin: 'fail' }, 'Running Lowdefy build.');
-    throw new Error('Lowdefy build failed.');
+    throw new Error('Lowdefy build failed.', { cause: error });
   }
   context.logger.info('Lowdefy build successful.');
 }
