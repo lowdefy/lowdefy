@@ -4830,21 +4830,21 @@
         "connections/AIGateway.yaml",
         "connections/AIGenerateRequests.md"
       ],
-      "hash": "e9c106a186f16118285744146b7828c88b72f59639d9b1c116a216bda9a70617"
+      "hash": "db7eece711b110caab87240cf8712eee91f403bb6d96d2b64e9daa1a76ffa5ad"
     },
     "connections/anthropic": {
       "files": [
         "connections/AIGenerateRequests.md",
         "connections/Anthropic.yaml"
       ],
-      "hash": "4ef0021ef5b65e11b351c586ee997d65b58f4ad67cb381bd0424927ccfa2d92e"
+      "hash": "544716b164eb145bf3d36d62f39a991d98556f56c66e578ee61ba761636f085e"
     },
     "connections/google": {
       "files": [
         "connections/AIGenerateRequests.md",
         "connections/Google.yaml"
       ],
-      "hash": "e128de640a280c50e5fb3d4f00b15d23168c294e24e3a706477524194be39e80"
+      "hash": "b6c89d7e823599bf8d3d5195c9b83dc03748647c3d6bb0ffea06edf4706a281b"
     },
     "connections/mcp": {
       "files": [
@@ -4857,7 +4857,7 @@
         "connections/AIGenerateRequests.md",
         "connections/OpenAI.yaml"
       ],
-      "hash": "d65681cc7ce6b06e1126e3ddcbf25be9790e758685682f453a2921feb099afe8"
+      "hash": "3eab8163eb0969c79dcbf3463b68e09007e8fa0b575122594e659a7164143576"
     },
     "connections/amazonredshift": {
       "files": [

@@ -21,7 +21,7 @@ import { serialize, deserialize } from '../serialize.js';
 import requestMetas from '../requestMetas.js';
 import schema from './schema.js';
 
-async function MongodbFind({ request, connection, signal, tenant }) {
+async function MongodbFind({ request, connection, tenant }) {
   const deserializedRequest = deserialize(request);
   const { options } = deserializedRequest;
   let { query } = deserializedRequest;
@@ -31,11 +31,10 @@ async function MongodbFind({ request, connection, signal, tenant }) {
   const { collection } = await getCollection({ connection });
   let res;
   try {
-    // The request's signal stops the find when nobody waits for it any more.
-    const cursor = await collection.find(query, { ...options, signal });
+    const cursor = await collection.find(query, options);
     res = await cursor.toArray();
   } catch (error) {
-    throw mapMongoError(error, { connection, requestType: 'MongoDBFind', signal });
+    throw mapMongoError(error, { connection, requestType: 'MongoDBFind' });
   }
   return serialize(res);
 }
