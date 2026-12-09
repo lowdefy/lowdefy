@@ -121,7 +121,7 @@ function getApiRequests() {
     });
   return [...methods.entries()].map(([routePath, known]) => {
     const own = [...known].filter((method) => method !== 'ALL');
-    return { method: own[0] ?? 'POST', path: routePath, url: routePath.replace('*', 'x') };
+    return { method: own[0] ?? 'POST', path: routePath, url: routePath.replaceAll('*', 'x') };
   });
 }
 

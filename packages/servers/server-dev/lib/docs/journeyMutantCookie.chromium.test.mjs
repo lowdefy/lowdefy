@@ -47,12 +47,22 @@ function pageHtml(pageId) {
   </script></body></html>`;
 }
 
+// The pages the tests open. A request names one of them, and the page served is built from
+// the name in this list, never from the request's own text.
+const PAGE_IDS = ['journey', 'bystander'];
+
 const received = [];
 
 const server = http.createServer((req, res) => {
-  const [, pageId] = req.url.match(/^\/(?:api\/(?:page|request)\/)?([a-z]+)/) ?? [];
+  const [, requested] = req.url.match(/^\/(?:api\/(?:page|request)\/)?([a-z]+)/) ?? [];
+  const pageId = PAGE_IDS.find((id) => id === requested);
   received.push({ url: req.url, pageId, cookie: req.headers.cookie });
   if (!req.url.startsWith('/api/')) {
+    if (pageId === undefined) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(pageHtml(pageId));
     return;

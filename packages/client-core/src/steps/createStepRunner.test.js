@@ -225,9 +225,22 @@ test('a select step matches the option label, or the value of an option without 
   expect(state.priority).toBe('none');
 });
 
+// Reads a label's text as a host would. Removing a tag can join the text around it into a new
+// tag, so tags are removed until none is left.
+function stripTags(label) {
+  let text = label;
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text;
+}
+
 test("a select step matches the text the host reads from an option's label", async () => {
-  const stripTags = ({ label }) => label.replace(/<[^>]*>/g, '').replace('&amp;', '&');
-  const { run, state } = createRunner({ readLabelText: stripTags });
+  const { run, state } = createRunner({
+    readLabelText: ({ label }) => stripTags(label).replace('&amp;', '&'),
+  });
   await run({ select: { blockId: 'space', value: 'Sales & Ops' } });
   expect(state.space).toBe('sales');
   await run({ select: { blockId: 'space', value: 'No space' } });
@@ -236,7 +249,7 @@ test("a select step matches the text the host reads from an option's label", asy
 
 test('a select step waits for a host that reads label text asynchronously', async () => {
   const { run, state } = createRunner({
-    readLabelText: async ({ label }) => label.replace(/<[^>]*>/g, ''),
+    readLabelText: async ({ label }) => stripTags(label),
   });
   await run({ select: { blockId: 'space', value: 'No space' } });
   expect(state.space).toBe(null);
@@ -244,7 +257,7 @@ test('a select step waits for a host that reads label text asynchronously', asyn
 
 test('optionLabels and readOptionTexts read the options a select matches', async () => {
   const { optionLabels, readOptionTexts } = createRunner({
-    readLabelText: ({ label }) => label.replace(/<[^>]*>/g, ''),
+    readLabelText: ({ label }) => stripTags(label),
   });
   expect(optionLabels('priority')).toEqual(['Low', 'High', 'none']);
   expect(await readOptionTexts('space')).toEqual(['No space', 'Sales &amp; Ops']);
