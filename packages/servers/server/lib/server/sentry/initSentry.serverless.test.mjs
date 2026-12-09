@@ -201,7 +201,13 @@ test('a serverless request that captures nothing leaves nothing for the flush to
     await new Promise((resolve) => server.close(resolve));
   }
   expect(await sentrySdk.current.flush(2000)).toBe(true);
-  expect(envelopes).toEqual([]);
+  // The SDK counts each request in a session aggregate, which the flush sends when the
+  // response closed before it and leaves for later when it had not, so that item is not
+  // part of what this test checks.
+  const sentItemTypes = envelopes
+    .flatMap(([, items]) => items.map(([header]) => header.type))
+    .filter((itemType) => itemType !== 'sessions');
+  expect(sentItemTypes).toEqual([]);
 });
 
 test('an error thrown in a serverless route is captured once, with its own user and Lowdefy tags, and no cookie, body, address or marked credential', async () => {

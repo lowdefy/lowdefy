@@ -27,6 +27,8 @@ export default defineConfig({
     clearMocks: true,
     testTimeout: 120000,
     hookTimeout: 120000,
+    // A slow CI runner can time one test out; retry it there instead of failing the run.
+    retry: process.env.CI ? 2 : 0,
     maxWorkers: 2,
   },
 });

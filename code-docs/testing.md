@@ -747,11 +747,17 @@ A new push to a pull request cancels its run in progress.
 **Complete path** (`.github/workflows/test-complete.yml`): the unit tests (`pnpm build`, the
 dependency check and every package's tests, not stopping at the first failing package) on
 ubuntu with Node 26 (Lowdefy servers are deployed on Linux, so CI runs no Windows
-jobs); `pnpm test:mongodb` (`test-mongodb.yml`); the journey fixture suites (`test:fixture` in
-`@lowdefy/server-dev` and `lowdefy`, which must pass tests, not skip them for want of
-Chromium) and, in the same job, the endpoint test harness's fixture suite (`test:fixture` in
-`@lowdefy/test-utils`); and every block e2e suite (`test-block-e2e.yml`). No coverage is
-collected: jest's coverage and its Codecov upload were dropped with the move to vitest.
+jobs), split over three runners by `scripts/ci-test-shard.mjs`; `pnpm test:mongodb`
+(`test-mongodb.yml`); the journey fixture suites (`test:fixture` in `@lowdefy/server-dev` and
+`lowdefy`, which must pass tests, not skip them for want of Chromium) and the endpoint test
+harness's fixture suite (`test:fixture` in `@lowdefy/test-utils`), each on a runner of its own
+with the `@lowdefy/server-dev` suite split over three by vitest's `--shard`; and every block e2e
+suite (`test-block-e2e.yml`). No coverage is collected: jest's coverage and its Codecov upload
+were dropped with the move to vitest.
+
+When `CI` is set, the block e2e suites (Playwright `retries`) and the three `test:fixture` suites (vitest
+`retry`) run a failed test up to two more times, so one test timing out on a slow runner does
+not fail the run. Locally a test runs once.
 
 A release runs the complete path twice: on the Release pull request from `develop` into `main`
 (every push), and on the publish push. `release.yaml` decides from the pushed commit's

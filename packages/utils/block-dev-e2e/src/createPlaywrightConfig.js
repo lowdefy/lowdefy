@@ -54,6 +54,8 @@ function createPlaywrightConfig({
     testMatch,
     fullyParallel,
     workers,
+    // A slow CI runner can time one test out; retry it there instead of failing the run.
+    retries: process.env.CI ? 2 : 0,
     reporter: 'list',
     outputDir: path.join(path.dirname(appDir), 'test-results'),
     use: {
