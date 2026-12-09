@@ -1,5 +1,147 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- ef4987f: fix(deps): Update mongodb to 7.8.0
+
+  Updates the MongoDB driver to 7.8.0, which fixes a security issue in how host names returned by
+  `mongodb+srv://` lookups are verified, closes in-use connections on every server when a client
+  closes, and fixes `insertedIds` for unordered bulk writes that mix inserts with other operations.
+  The driver no longer connects to MongoDB 4.2 or older servers (end of life since 2023); 4.4 is
+  now the minimum. The `timeoutMS` client option is deprecated and no longer has any effect; use
+  `serverSelectionTimeoutMS`, `socketTimeoutMS` or `maxTimeMS` instead.
+
+- a532a2a: feat(connection-mongodb): Read and write MongoDB Decimal128 values exactly
+
+  The new `_decimal` operator writes a decimal in a MongoDB request: `_decimal: '19.99'`. MongoDB stores or compares a real Decimal128 anywhere in a request (a document, a filter, an update or a pipeline), so `$sum`, `$inc` and `$add` are exact: `0.1` plus `0.2` is `0.3`. A decimal read from MongoDB reaches the request response, a routine's `_step` and the page as the marker `{ '~dec': '19.99' }`, the way an ObjectId reaches them as `{ _oid: '<hex>' }`. The marker can be sent back unchanged, or passed through `_decimal`.
+
+  The value is always a string and never passes through a JavaScript number. A number given to `_decimal` (`_decimal: 19.99` unquoted in YAML) fails with an error that says to quote it, instead of returning a rounded value. The connection's change log and the walled client that plugins use keep decimals too, and a journey data set fixture can seed one with `{ '~dec': '12.50' }`. A journey's `expect: { db }` reads a stored decimal as `{ '~dec': '0.30' }` as well, and its `match` takes the fixture markers (`{ '~dec' }`, `{ _oid }` and `{ '~d' }`), so it can find a document by an exact decimal, an ObjectId or a date.
+
+  **Breaking:** if your app already reads Decimal128 fields, they used to arrive as `{ $numberDecimal: '19.99' }`, a form that could not be written back. They now arrive as `{ '~dec': '19.99' }`: change any `$numberDecimal` you read in config to `~dec`.
+
+### Minor Changes
+
+- 1537d7d: feat(connection-mongodb): `changeLog.exclude` keeps named fields out of change log records
+
+  A MongoDB change log record copies the update and the before and after documents, so a secret a collection must hold, such as a credential hash or an OAuth token, was copied into the log collection, where it lived as long as the log did. A connection can now set `changeLog.exclude`, a list of field paths: every record a write logs has `"[excluded]"` in place of those fields' values in `before`, `after`, the inserted documents, each update operator or pipeline stage, and a `MongoDBTableChanges` changeset. A dot path names a nested field, a path through an array names the field in each element, and an update key at or under a path (`tokens.refresh.value`, `sessions.$.token`) is excluded too. In an update pipeline, `$mergeObjects` and `$literal` documents are walked and any other expression that sets a field above a path is excluded whole. `_enrich` or `_enrich.<columnKey>` excludes enrichment cell values, and the walled client's `findOneAndUpdate` records are covered too. The record still shows which fields a write set, who made it and when. The filter and the request payload are logged as they are. Without `exclude`, records are as before.
+
+  ```yaml
+  connections:
+    - id: users
+      type: MongoDBCollection
+      properties:
+        databaseUri:
+          _secret: MONGODB_URI
+        collection: users
+        write: true
+        changeLog:
+          collection: log-changes
+          exclude:
+            - pin_hash
+            - tokens.refresh
+  ```
+
+### Patch Changes
+
+- cab6b19: fix(connection-mongodb): The change log records bulk writes and aggregations that write
+
+  A MongoDB connection with `changeLog` logged nothing for a `MongoDBBulkWrite` or for a `MongoDBAggregation` whose pipeline writes with `$merge` or `$out`, so those changes left no trace in the log collection. Both now log a record like the other write requests, with the request context, `timestamp`, `type` and `changeLog.meta`. A `MongoDBBulkWrite` logs one record per call, with the operations and the driver response. A `MongoDBAggregation` logs one record when the pipeline has a top-level `$merge` or `$out` stage, with the pipeline and options and no response, since such a stage returns no documents; a read-only aggregation still logs nothing. `changeLog.exclude` applies to both: each bulk operation, and each pipeline stage that sets fields, including `$documents`, the `output` of `$fill`, `$setWindowFields`, `$bucket` and `$bucketAuto`, a `$unionWith`, `$lookup` or `$facet` pipeline and `$merge`'s `whenMatched` pipeline. Stages that set no field from a value they hold (`$match`, `$sort`, `$unwind`, `$graphLookup` and the like) and `let` variables are logged as they are, as an update's filter is, and a stage the change log does not know is logged as `"[excluded]"`. An aggregation run with the `explain` option writes nothing and logs nothing. A bulk write on a tenant connection stamps its record with the organization, as the other writes do, and so does the walled client's `bulkWrite`, which runs the `MongoDBBulkWrite` request.
+
+- 15afc1c: fix(deps): Update better-auth to 1.7.20
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  to 1.7.20. The releases fix revoked sessions staying usable through the cookie cache, password
+  resets consuming the reset link before the new password is saved, MongoDB writes failing on
+  transaction conflicts and paginated MongoDB queries skipping rows, passkey `userVerification:
+"required"` not being enforced, and tighten ID token and OAuth provider checks.
+
+  A banned or otherwise refused magic-link sign-in is now redirected to the same error page better-auth
+  uses for an expired link when the error page URL carries percent-encoded query values; better-auth
+  1.7.8 stopped decoding those values a second time and Lowdefy's redirect now matches it.
+
+- 886d2d4: fix(deps): Update better-auth to 1.7.30
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  from 1.7.20 to 1.7.30. The releases make revoking a session or deleting a user also expire that
+  browser's session cookies, stop session revocation from reporting success when the session
+  survives, reject an expired two-factor challenge before it sends a code or counts a failed attempt,
+  keep a resent two-factor code valid, and return a 401 with a `WWW-Authenticate` challenge instead
+  of a 500 for OAuth access tokens that fail their claim checks.
+
+  A sign-up whose verification email fails to send now still creates the account. The failure is
+  still reported, and the user can ask for a new link with `SendVerificationEmail`.
+
+- e8c75a6: fix(deps): Update change-case to 5.4.4
+
+  change-case 5.4.4 removes a regular expression lookbehind that older browsers do not support, and passes options through every level of nested keys.
+
+- 0aeb66d: chore(deps): Remove runtime dependencies nothing imports
+
+  Each was left behind when its code moved elsewhere. Nothing changes for apps; installs get smaller.
+
+  - `@lowdefy/api`: `nodemailer` (sending moved to `@lowdefy/connection-smtp`) and `@lowdefy/nunjucks`.
+  - `@lowdefy/build`: `ajv` (it uses `@lowdefy/ajv`).
+  - `@lowdefy/operators-js`: `intl-messageformat` (message formatting moved to `@lowdefy/helpers`).
+  - `@lowdefy/operators-diff`: `@lowdefy/helpers`.
+  - `@lowdefy/connection-mongodb`: `saslprep` (the MongoDB driver uses `@mongodb-js/saslprep`).
+  - `@lowdefy/blocks-basic`: `dompurify` (HTML renders through `@lowdefy/block-utils`).
+  - `@lowdefy/blocks-table`: `@lowdefy/nunjucks` (templates load through `@lowdefy/blocks-antd`).
+  - `@lowdefy/plugin-aws`: `@lowdefy/blocks-antd` (it reaches it through `@lowdefy/blocks-files`).
+  - `@lowdefy/server-dev`: `html-to-image` and `tinykeys`, left over from the removed annotation overlay.
+
+- c5cf510: fix(server-dev, server-e2e): A user injected without signing in meets the same authorization gate as production
+
+  In an app with `auth` configured, the dev server and the e2e server now check an injected caller the way the production server checks a caller who signed in. An injected caller is one no sign-in produced: a dev mock user (`auth.dev.mockUser` or `LOWDEFY_DEV_USER`), the `user` of a journey or a dev tool call, a data set user, and on the e2e server the `ldf.user()` cookie user or no user at all. Before, these callers met a looser gate than production's, so a journey or an e2e test could pass on an answer production never gives.
+
+  Three answers change. An app with no `auth` configured is unchanged, and so is a caller who signs in through the app (a journey with `user: none`).
+
+  1. **A signed-out caller is told to authenticate when it asks for a request or endpoint that does not exist, or for an `InternalApi` endpoint.** The answer is a 401 `AuthenticationError` ("Authentication required for ..."), where it was a 500 `ConfigError` ("... does not exist"), so a signed-out caller can not learn which ids exist. On the e2e server this is every test that sets no user. On the dev server it is only a request on a data set that carries no user. If a test expects the 500 or the "does not exist" message, expect the 401, or set a user: a signed-in caller is still told the id does not exist.
+  2. **A signed-out caller on a path that matches no page gets `unauthenticated`, not `not_found`, when the app protects unlisted pages by default.** On the dev server the browser goes to the sign-in page with a `callbackUrl`, where it showed the 404 page; again only for a request on a data set that carries no user. The e2e server answers both outcomes with its redirect to `/404`, so a Playwright test sees no difference.
+  3. **A user that carries `two_factor_enrolled: false` is asked to enrol when `auth.twoFactor.required` is true.** Before, the user was let in. A protected page answers `enrol_required`: the dev server sends the browser to the `auth.authPages.twoFactorEnrol` page, and the e2e server redirects to `/404`, as it does for every page it refuses. A protected request or endpoint answers a 403 `TwoFactorEnrolmentRequiredError`. A user with no `two_factor_enrolled` key passes as before, so most mock users, journey users, data set users and `ldf.user()` objects are unaffected. To act as an enrolled user, remove the key or set it to `true`. Keep `false` only to test the enrolment gate itself. `twoFactorEnrolled` is read as the same key.
+
+  Behind this, three pieces of server behaviour that each server copied now live in one place. They are the seams a test harness needs to run an app's endpoints the way the servers do.
+
+  - `@lowdefy/api` exports `createInjectedApiContext(context, { authJson })`. It builds the API context for a caller no auth engine resolved and takes from the built `auth.json` what the engine would have retained: `context.organization`, so the tenant wall still engages under `auth.organizations.policy: tenant`, and `context.authEnforcement` (the unlisted-page default, the required second factor and its enrolment page), which is what changes the three answers above. The dev and e2e servers set the organization by hand before and never set the enforcement facts; both call the function now. The production server does not use it.
+  - `@lowdefy/errors` exports `expectedAnswers`, the HTTP status, warning line and page text for each expected outcome (`AuthenticationError` 401, `AuthorizationError` 403, `TwoFactorEnrolmentRequiredError` 403, `UserError` 400). The production, dev and e2e servers each held a copy of the table in their error handler and now read this one.
+  - `@lowdefy/connection-mongodb` has a new entry, `@lowdefy/connection-mongodb/clients`, that exports `closeClients`. It closes the driver clients the package keeps open for the life of the process, so a test run can let its worker exit. It was reachable only by file path before.
+
+- c7095bd: fix(connection-mongodb): A text index search in an aggregation runs on a tenant connection
+
+  On a connection scoped by the tenant wall, a `MongoDBAggregation` whose first stage is a `$match` with `$text` failed with "$match with $text is only allowed as the first pipeline stage": the wall put its organization `$match` in front of it. The wall now adds the organization clause to that `$match` (`$and` of the request's match and the `organization_id` equality) and puts nothing before it. The same applies to a `$lookup` or `$unionWith` pipeline that starts with a `$text` match.
+
+  The request needs no `tenant: authored` and does not name `organization_id`. A text index with `organization_id` first, `{ organization_id: 1, title: 'text' }`, is served by the merged match.
+
+- 3120b20: fix: A request that times out stops the work behind it
+
+  When a request passed `config.requestTimeout`, the server answered 504 but the work behind it ran on: MongoDB queries, HTTP calls and the rest of an endpoint's routine, writes included. Now:
+
+  - `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne` and `MongoDBTableQuery` pass the request's signal to the MongoDB driver, which stops the operation on the server.
+  - `AxiosHttp` passes the signal to axios, which aborts the call. A `timeout` the request sets still applies.
+  - A routine runs no step or control after its request times out or the client closes the connection. A step already running, such as a MongoDB write, runs to its end and is not undone.
+  - A request stopped this way is logged once at debug as a cancellation, not as a fault, and is not sent to error tracking. The server's error handler no longer logs it again as a bad request.
+
+  Background, detached and scheduled endpoint runs (synchronous ones included), agent chats and the MCP `afterToolCall` hook run with no request signal and run to the end, as before.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

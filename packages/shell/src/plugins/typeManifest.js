@@ -21,787 +21,787 @@ const typeManifest = {
   actions: {
     AcceptInvitation: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     CallAPI: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     CallMethod: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     ChangePassword: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     CopyToClipboard: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     DisplayMessage: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     EmailOtpSend: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     EmailOtpVerify: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Fetch: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     GeolocationCurrentPosition: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     GetLocalStorage: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     LeaveOrganization: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Link: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     ListOrganizations: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Login: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Logout: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     MagicLinkVerify: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     McpOpenLink: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     McpSendMessage: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     McpUpdateModelContext: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     OAuthConsent: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     OAuthContinue: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     PasskeyDelete: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     PasskeyRegister: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     PasskeySignIn: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     PasskeyUpdate: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     PhoneNumberSendOtp: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     PhoneNumberVerify: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Publish: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     RemoveLocalStorage: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Request: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     RequestPasswordReset: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Reset: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     ResetPassword: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     ResetValidation: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     RevokeOtherSessions: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     ScrollTo: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SendVerificationEmail: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetActiveOrganization: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetDarkMode: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetFocus: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetGlobal: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetLocale: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetLocalStorage: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SetState: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     SignUp: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Subscribe: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Throw: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     TwoFactorDisable: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     TwoFactorEnable: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     TwoFactorGenerateBackupCodes: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     TwoFactorVerify: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Unsubscribe: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     UpdateSession: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Validate: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     Wait: {
       package: '@lowdefy/actions-core',
-      version: 7,
+      version: 8,
     },
     AddCalendarEvent: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     AddContact: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     CancelNotification: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     DiscardQueuedRequest: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     GetCalendarEvents: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     GetRequestQueue: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Haptic: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     KeepAwake: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     PickContact: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     PickFile: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     PickImage: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     ReadNfc: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     RefreshWidgets: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     RequestNotificationPermission: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     RetryRequestQueue: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     ScanCode: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     ScanDocument: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     ScheduleNotification: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     SetBadgeCount: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     SetBrightness: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Share: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Speak: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StartGeofencing: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StartLocationTracking: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StartRecording: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StopGeofencing: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StopLocationTracking: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StopRecording: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StopSpeaking: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     TakePhoto: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     WriteNfc: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
   },
   blocks: {
     ActivityTimeline: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     AgentChat: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Alert: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Avatar: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Box: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Button: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Card: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     ChipSelector: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Composer: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     DateSelector: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Divider: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Empty: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     FileInput: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Icon: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Illustration: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     List: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     ListItem: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Map: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Markdown: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Menu: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     MultipleSelector: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     NumberInput: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     PageDots: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Paragraph: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     QRScanner: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Screen: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     SegmentedControl: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Selector: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Sheet: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     SignaturePad: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Skeleton: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Spinner: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     StatusIcon: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Switch: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Tabs: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Tag: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     TextArea: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     TextInput: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
     Title: {
       package: '@lowdefy/blocks-native',
-      version: 7,
+      version: 8,
     },
   },
   operators: {
     _actions: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _and: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _api: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _app: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _args: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _array: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _base64: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _boolean: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _date: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _decimal: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _divide: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _eq: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _error: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _event: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _event_log: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _function: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _get: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _global: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _gt: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _gte: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _if: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _if_none: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _index: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _input: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _intl: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _js: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _json: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _locale: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _location: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _log: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _lt: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _lte: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _math: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _mcp: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _media: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _menu: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _ne: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _not: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _number: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _object: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _operator: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _or: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _path_params: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _product: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _random: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _regex: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _request: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _request_details: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _state: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _string: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _subtract: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _sum: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _switch: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _t: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _theme: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _type: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _uri: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _url_hash: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _url_query: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _user: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _websocket: {
       package: '@lowdefy/operators-js',
-      version: 7,
+      version: 8,
     },
     _change_case: {
       package: '@lowdefy/operators-change-case',
-      version: 7,
+      version: 8,
     },
     _cron: {
       package: '@lowdefy/operators-cron',
-      version: 7,
+      version: 8,
     },
     _dayjs: {
       package: '@lowdefy/operators-dayjs',
-      version: 7,
+      version: 8,
     },
     _diff: {
       package: '@lowdefy/operators-diff',
-      version: 7,
+      version: 8,
     },
     _mql: {
       package: '@lowdefy/operators-mql',
-      version: 7,
+      version: 8,
     },
     _nunjucks: {
       package: '@lowdefy/operators-nunjucks',
-      version: 7,
+      version: 8,
     },
     _uuid: {
       package: '@lowdefy/operators-uuid',
-      version: 7,
+      version: 8,
     },
     _yaml: {
       package: '@lowdefy/operators-yaml',
-      version: 7,
+      version: 8,
     },
   },
 };

@@ -1,5 +1,28 @@
 # @lowdefy/block-dev-e2e
 
+## 8.0.0
+
+### Major Changes
+
+- 7f41199: feat!: Remove `@lowdefy/block-dev`
+
+  `@lowdefy/block-dev`, the vitest helpers for unit testing block plugins (`runRenderTests`, `runMockRenderTests`, `runMockMethodTests`, `runBlockSchemaTests`, `mockBlock`, `stubBlockProps`), is no longer published. No Lowdefy package used it, and in Lowdefy 7 it could not be imported at all: it imported `createIcon` from `@lowdefy/block-utils`, which had moved to `@lowdefy/client`.
+
+  Lowdefy tests its blocks in a browser with Playwright instead, through `@lowdefy/block-dev-e2e`: each block package builds and serves a small Lowdefy app of example pages, and the tests drive the blocks on those pages. `@lowdefy/block-dev-e2e` expects the Lowdefy monorepo's layout, so for a block plugin in its own repository, write a small app that uses the plugin and test it with `@lowdefy/e2e-utils`. Remove `@lowdefy/block-dev` from your plugin's devDependencies; there is no replacement for its schema and snapshot unit tests.
+
+### Patch Changes
+
+- c40df22: chore(block-dev-e2e): Retry a failed block e2e test in CI
+
+  When `CI` is set, a failed test runs up to two more times, so one test timing out on a slow runner does not fail the run. Locally a test runs once.
+
+- Updated dependencies [ec1d635]
+- Updated dependencies [24acba6]
+- Updated dependencies [65aec29]
+- Updated dependencies [dbe199f]
+- Updated dependencies [b1281ee]
+  - @lowdefy/e2e-utils@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

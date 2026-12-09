@@ -1,5 +1,67 @@
 # Change Log
 
+## 8.0.0
+
+### Patch Changes
+
+- 46b2bd4: fix(deps): Update axios to 1.21.1
+
+  Updates `axios` to 1.21.1, which moves `follow-redirects` to 1.16.2 to fix a CVE where custom
+  credentials could follow redirects to another host, and fixes proxy TLS options, HTTP/2 session
+  reuse after GOAWAY and data URL parsing. `AxiosHttp` request results are unchanged.
+
+- 886d2d4: fix(deps): Update axios to 1.22.0
+
+  Updates `axios` from 1.21.1 to 1.22.0, which moves `follow-redirects` to 1.16.3, fails a negative
+  `timeout` as a timeout instead of crashing the request, and cancels a response stream that goes
+  over `maxContentLength`. An `AxiosHttp` request with no `url` and no `baseURL` now fails with
+  `ERR_INVALID_URL` before anything is sent.
+
+- 3120b20: fix: A request that times out stops the work behind it
+
+  When a request passed `config.requestTimeout`, the server answered 504 but the work behind it ran on: MongoDB queries, HTTP calls and the rest of an endpoint's routine, writes included. Now:
+
+  - `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne` and `MongoDBTableQuery` pass the request's signal to the MongoDB driver, which stops the operation on the server.
+  - `AxiosHttp` passes the signal to axios, which aborts the call. A `timeout` the request sets still applies.
+  - A routine runs no step or control after its request times out or the client closes the connection. A step already running, such as a MongoDB write, runs to its end and is not undone.
+  - A request stopped this way is logged once at debug as a cancellation, not as a fault, and is not sent to error tracking. The server's error handler no longer logs it again as a bad request.
+
+  Background, detached and scheduled endpoint runs (synchronous ones included), agent chats and the MCP `afterToolCall` hook run with no request signal and run to the end, as before.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [e101c64]
+- Updated dependencies [0541574]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [787fbde]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [42c44d0]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/node-utils@8.0.0
+
 ## 7.4.0
 
 ### Minor Changes
@@ -284,7 +346,6 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

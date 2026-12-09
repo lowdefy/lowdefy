@@ -1,5 +1,412 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 5699860: feat(deps)!: Update better-sqlite3 to 13.0.3
+
+  The SQLite driver used by the Knex connection (`client: sqlite` or `client: better-sqlite3`) moves from 12 to 13. It now uses Node's stable native API and ships its compiled binaries inside the package, so installing it no longer downloads or compiles a native module.
+
+  **32-bit ARM Linux is no longer supported for SQLite.** better-sqlite3 13 ships binaries for Linux (glibc and musl), macOS and Windows, on x64 and arm64. 12.x also shipped binaries for 32-bit ARM Linux (`linux-arm` and `linuxmusl-arm`, for example a Raspberry Pi on a 32-bit OS). On those machines the install still succeeds, but a SQLite request fails when it first opens the database. Other databases on the Knex connection are not affected.
+
+  The `pnpm-workspace.yaml` the CLI writes into the server directory now marks better-sqlite3 as an ignored build (`allowBuilds: better-sqlite3: false`, and in `ignoredBuiltDependencies`) instead of an allowed one. The package sets `gypfile: false`, but pnpm before 11.28 still gives it a `node-gyp rebuild` install script because it contains a `binding.gyp`. Allowed, that script fails the install where node-gyp is not installed (pnpm 10); left out, pnpm 11 before 11.28 fails the install with `ERR_PNPM_IGNORED_BUILDS`. If your app lives in a pnpm workspace that allows better-sqlite3's build, set it to `false` there too.
+
+- 66ba80f: feat(cli)!: Journey files take `serial`, and refuse unknown top-level keys
+
+  A journey file can mark a journey `serial: true`: it then runs with no other journey in flight once browser journeys run side by side. Mark a data-set journey that depends on something outside its data session, such as the clock, a file or an outside service that is not stubbed.
+
+  **A journey file with an unknown top-level key now fails.** Until now a misspelt key such as `seriel: true` or `pageid: orders` was ignored without a word. The journey is now refused as an invalid file, naming the key and listing the keys a journey takes; the run's other journeys still run. Rename or remove the key to fix it.
+
+- eb0963e: chore!: Node.js 26 is now the minimum supported version.
+
+  **Breaking:** Lowdefy no longer supports Node.js 24. Upgrade to Node.js 26 or newer before
+  upgrading Lowdefy.
+
+  - The CLI and the servers declare `"node": ">=26"` in `engines`, and the CLI refuses to start on
+    a Node.js version below 26.
+  - `lowdefy init-docker` generates a Dockerfile on `node:26-slim`. Apps with a Dockerfile generated
+    by an earlier version should change their `FROM node:24-slim` lines to `node:26-slim`.
+  - The Vercel build output declares the `nodejs26.x` function runtime. Set the Vercel project's
+    Node.js version to 26.x so the install and build steps run on it too.
+
+- e743c66: feat(cli): `lowdefy test` runs journeys headless by default; browser journeys only when asked
+
+  **Breaking (v8):** a plain `lowdefy test`, and `lowdefy_run_tests` with no mode, now run only the journeys that need no browser. A journey that needs a browser is listed `BROWSER-ONLY` and not run. CI that relied on a bare `lowdefy test` running browser journeys must pass `--thorough`. So it can't go green without them by accident, a run in CI (the `CI` variable set, as GitHub Actions and GitLab set it) given none of `--headless`, `--thorough` and `--browser` exits 1 when it skips a browser journey, naming the count and both ways out.
+
+  - `--thorough` runs each journey headless when it can and in the browser when it can't, and runs a journey found to need a browser partway through in the browser too, from step 1. The mixed run without `--thorough` is gone.
+  - `--browser` is unchanged. `--headless` is the default spelled out and still accepted. Two of `--browser`, `--thorough` and `--headless` are refused. `--build` no longer needs `--headless`; `--build` with `--thorough` or `--browser` is refused.
+  - After the summary, a run that left journeys browser-only names each with its file and the step that needs a browser, and prints `lowdefy test --thorough <files>`, with `--config-directory` when the app is not the working directory (on `lowdefy_run_tests`, the call with `thorough: true` and `paths`). The exit code stays 0, except in CI as below.
+  - A journey `.lowdefy/test/headless-run.json` records as browser-only, for the same journey and build, is listed without being run up to its browser step again (`found by an earlier run, not run again`). `--thorough` sends it straight to the browser. On the dev server the record keys on the server's build and the app's config files, so an edit to any config file runs it again; on `--build` it keys on the build's `buildId`, so each new `lowdefy build` runs it again.
+  - In CI, a run given no mode flag that left a journey browser-only exits 1: pass `--thorough` to run the browser journeys, or `--headless` to say on purpose that they don't run there. `--build` with no mode flag counts as a plain run, so CI on the production build runs `lowdefy test --headless --build`, which is unchanged. `CI` set to `false` or `0` counts as unset. A journey with a hold, release or call as system step, which no run takes to the browser, doesn't count. Outside CI nothing changes, and `lowdefy_run_tests` never applies it.
+  - A typed `--concurrency` (or `concurrency` on `lowdefy_run_tests`) is refused on a headless run: pass `--thorough` or `--browser` with it.
+  - A plain `lowdefy test` runs nothing in a browser, so it records no `journey` traces; `--thorough` records the journeys it ran there and `--browser` the whole suite.
+  - On a `--thorough` run each result line ends with where the journey ran, `[headless]` or `[browser]`, and the run prints one summary. The browser part takes the journey run slots and `--concurrency`; headless journeys go one at a time.
+  - A headless run on the dev server takes its worktree's journey run slot, so two runs in one app folder no longer share a server the first one stops. It takes no machine-wide slot, so it never waits behind browser runs in other worktrees.
+  - `lowdefy_run_tests` follows the same default and takes `browser` and `thorough` beside `headless`.
+  - `headless-run.json` entries carry `hash` and `configHashes`, the journey and build they were taken on. A run of some journeys keeps the records of the others.
+  - `openTestApp` returns the build's `buildId`.
+  - The agent rules, journey skills, `lowdefy_run_tests` and `lowdefy_run_journey` tool text say to run journeys headless and to use `--thorough` or `--browser` only when a person asks, or when the change is something only a browser shows.
+
+### Minor Changes
+
+- 0aec27b: feat(cli): `lowdefy test` checks the committed access table
+
+  Every `lowdefy test` run that reads the production build (`--headless --build`, `--access` and `--update-access`) compares the app's access table with a committed `tests/access.yaml` before any journey runs, and fails on any changed cell, naming it, for example `endpoints.billing-run-approve.technician: deny → allow`. Paths, `--filter`, `--tag` and `--tier` choose journeys only: the whole table is checked every time.
+
+  - `lowdefy test --access` runs only the check. `lowdefy test --update-access` rewrites the file from the build. With no file, it first writes a `tests/data/roles.yaml` data set with one user per declared role and a `no-role` user, when the app has none.
+  - Either flag refuses journey paths and the other test options, naming the command meant.
+  - A production-build run of an app with auth and no `tests/access.yaml` warns with the command that writes it: `lowdefy build --no-client-build && lowdefy test --update-access`.
+  - `lowdefy journeys variants` no longer writes role refusal variants.
+
+- 2c3c99f: Headless journeys: `lowdefy test --headless --build` runs the journeys that need no browser in Node, on the app's production build, for CI.
+
+  - A journey's steps decide whether it needs a browser: blocks targeted by `blockId` and checks on state, visibility, calls, errors, URLs, status codes and the database run headless; `text`, `title` and `effect` checks, screenshots, emails and page-text targets need a browser. A headless run lists every other journey as `BROWSER-ONLY`, with the step that needs a browser, and neither passes nor fails it.
+  - The page's own event chains run on the client engine, with the build's client plugins and no rendering, and its requests and endpoint calls run in the same process on the journey's data set and user, with the payloads the page's config builds. A missing or stale build is refused.
+  - Journeys gain `call` and `request` steps that call an endpoint or a page request directly, as the journey's user or another data set user, `expect: { status }`, `expect: { db }` (what the data set's database holds), and `payload` and `response` on `expect: { calls }`. A journey of only calls needs no `pageId`, so negative endpoint tests are journeys too.
+  - New package `@lowdefy/journey-headless`: the headless runner and its production build host.
+  - Lint rule L8 names journeys that need a browser only because a target reads the page on a block it already names by `blockId`.
+  - `lowdefy journeys harden --headless` runs each journey that needs no browser, and its mutant runs, headless on the dev server, and the rest in the browser.
+  - `lowdefy journeys variants` replays a headless journey's variants headless, and writes page-less forms: a `role` variant that requests the page's requests as a refused user and expects `403`, and a `tenant` variant that sends the page's writes as another organization's user and checks the named rows are unchanged. No `role` refused variant is written when the app keeps an access table snapshot.
+  - The phone shell's step runner moves to `@lowdefy/client-core`. A step no longer waits on its event, only on the capped settle, so a long debounce does not hold it, and `select` on a checkbox group ticks the option.
+  - The dev server runs headless journeys too, with no build: `lowdefy test --headless`.
+  - `lowdefy agent-setup` rules: logic, permissions and writes are checked with headless journeys ending in `expect: { db }`, and negative cases with page-less journeys; endpoint tests keep what YAML cannot say.
+
+- dbe199f: feat(journey): Journeys target `ClickableHtml` elements by event and `data-id`
+
+  A journey names a `ClickableHtml` element as `{ blockId, control: <its data-event>, rowKey: <its data-id> }`, or by `control` alone when it has no `data-id`, so clicks on the rows and buttons of a `ClickableHtml` list no longer need `containing`, `text` or `nth` and run headless:
+
+  ```yaml
+  - click: { blockId: issue_cards, control: onOpenIssue, rowKey: issue-17 }
+  - click: { blockId: pairs_list, control: onMerge, rowKey: pair-1 }
+  - click: { blockId: pairs_list, control: ok } # the confirm dataEvents asks for
+  - expect: { hidden: { blockId: pairs_list, control: onMerge, rowKey: pair-1 } }
+  ```
+
+  - `ClickableHtml` marks each element whose event its `dataEvents` lists with the journey control marks, popover content included, and marks the confirm it asks as its `ok` and `cancel` controls. The marks are left out of the event object.
+  - In the browser the runner finds the one visible marked element, opening the popover that holds it first. Headless, a `ClickableHtml` stand-in reads the block's rendered `html` and fires the event with the event object the browser builds, after the confirm when one is asked.
+  - `expect.visible` and `expect.hidden` take `control`, alone or with `rowKey`. A grid's cell control stays a browser check there.
+  - No match, or several, fails and names what was found.
+  - The recorder writes the target for a click on a marked element that no other visible element shares marks with.
+  - Lint L8 suggests, for a click that reads the page, the control its newest measured browser run clicked (`exercised.controls`).
+
+- c89fc17: feat(cli): A journey that fails beside others is rerun alone before it is reported
+
+  A browser journey that fails while another journey is in flight is run again alone before `lowdefy test` or `lowdefy_run_tests` reports it, also when memory pressure has brought the run to one journey at a time meanwhile. Passing alone, it is reported as a PASS that names its first failure, the closing line counts it (`48 passed (3 after an alone rerun)`), and the run takes one fewer journey at a time. Failing alone, it is reported with the alone run's failure. `.lowdefy/test/results.json` keeps `contended` and `contendedFailure`, and the `lowdefy_run_tests` answer counts these journeys as `contended`.
+
+- f4dd947: feat(cli): `lowdefy test --concurrency` runs browser journeys side by side
+
+  `lowdefy test --concurrency <n>` and the `lowdefy_run_tests` agent tool's `concurrency` keep up to `n` browser journeys in flight (1 to 3). `LOWDEFY_JOURNEY_CONCURRENCY` sets it for both; an empty value counts as unset. The default stays 1.
+
+  - Journeys on a data set run side by side. Journeys with no data set, or marked `serial: true`, run alone after them.
+  - Results and result files keep selection order. The output prints the journeys that ran side by side first, then the ones that ran alone. This order applies at the default of 1 too, so a suite that mixes data-set journeys and journeys with no data set now prints the data-set ones first.
+  - The run goes one at a time under `--repeat` above 1 and while the operating system reports memory pressure. Headless runs always go one at a time, and `--concurrency` with `--headless` or `--access` is refused.
+  - At 2 or more, a screenshot or state inspection from another session can wait several journeys for a browser slot, since every browser operation on the machine shares three.
+  - A journey whose run throws now fails that journey, and the run goes on. The error's stack is kept in `.lowdefy/test/results.json` and printed once in the output.
+
+  The development server's journey route reports `durationMs`, counted from when the journey got a browser, and `waitedMs`, its wait for one. `lowdefy test` shows the journey's own time, and its POST time against an older server.
+
+- ff2ae35: feat: A page shown as an MCP App view reaches its app for everything that assumed the app's origin. Usage logging posts to the app's `/api/usage` with the view's bearer session and keeps its machine id in the view host's store. Client errors post to `/api/client-error` with the bearer and no cookie. The websocket connects to the app's `wss://` address and offers two subprotocols, `lowdefy.view` and the base64url-encoded session token; a connection that never opened, or that the server closed for a caller change, mints a new session before it reconnects. The `AgentChat` block streams through a new block method, `methods.fetchApi(path, init)`, which signs the call with the view's session and sends it again after a 401. The default logos of `PageHeaderMenu`, `PageSiderMenu`, `PageSidebarLayout` and `MobileMenu` load from a new block prop, `apiBase`, which is the app's origin and `basePath` in a view and `basePath` on the web. A request or endpoint call refused because the connection is read-only (`view_write_required`) shows the server's message asking the person to reconnect with write access; it is not reported as an error and the page is not loaded again. On the web and in a native shell every call is sent as before.
+- 6c8978d: feat: The web client runs a page as an MCP App view. The production server builds a second client entry, `client/view.jsx`, for an app whose `mcp` block has a view, and `/api/view/boot` names it to the view's loader. The entry takes its root config from `/api/view/root`, its user from `/api/user` and its page from `/api/page`, all on the app's origin with a bearer session it mints through the host; the auth client is not loaded in a view. `@lowdefy/client` gains `createViewHost`, a client host with the session token in memory only, in-memory stores and a `window.location` that is the view's address on the app's origin, and `createViewRouter`, a router that keeps its location itself. A 401 mints a new session and sends the call once more without reloading the page or losing its state; a second 401 shows the view's fallback. When the app is redeployed the view shows a button that loads the new build, and when the app answers as another caller the view fetches the user and page again. The view's frame is never reloaded. `Client` takes its host as a prop; without one it builds the browser host as before. For an app with a view, the page HTML now links the stylesheets of the chunks its entry shares with the view entry.
+- 3dfed6a: feat: The production server serves MCP App views. For an app whose `mcp` block has a view, the routes a view calls (`/api/view/boot`, `/api/view/root`, `/api/page`, `/api/request`, `/api/endpoints`, `/api/agent`, `/api/user`, `/api/client-error` and `/api/usage`) answer the view host's exact origin with CORS headers: the preflight is answered, the response names the one origin the request came from, and credentials are never allowed, so no cookie crosses. No other route and no other origin gets a CORS header, and an app without a view sends none. A view session is refused with a 403 on every `/api` route that is not one of those or `/api/websocket`, so a route added later is closed to views until it is listed. `GET /api/view/boot` is public and answers `{ buildId, js, css }` for the view entry of the current build; `GET /api/view/root` answers the root config for a view session's user. `/api/client-error` admits a view's origin only with a view session. The websocket accepts a view's origin with a view session, sent as a subprotocol, and `isWebSocketOriginAllowed` takes the view origins to accept. Hashed assets and public files send `Access-Control-Allow-Origin: *` for an app with a view, from the Node server and in the `lowdefy vercel-output` routes.
+- 787fbde: feat(plugin-posthog): Production clicks keep a control's block and key
+
+  Click masking now keeps two more element attributes: `data-lf-block` and `data-lf-control`, which Lowdefy puts on a block's own controls (a modal's OK button, a menu item, a grid cell button). They hold the block id and the control's key, such as `deleteModal` and `ok`. A menu item's key is its link `id`, so build link ids from config, not from data. `data-lf-row-key` is still removed, because a row key can be a record's id. An autocaptured click on such a control also sends `lowdefy_control`, the control's key, and no `lowdefy_text`. `lowdefy journeys pull posthog` reads it, so a production click on a control compiles to the same `{ blockId, control }` step a dev recording does, and a journey that clicks it covers that production use. A cell control keeps its displayed `row`. `targetFromElementsChain`'s `marks` option is replaced by `rowKey: false`, which reads control marks and leaves out `row_key`.
+
+### Patch Changes
+
+- 43128de: fix(api): Stop sign-in response time from revealing which addresses are members
+
+  An invite-only app answers a sign-in request for an unknown address with the same "check your email" response and sends nothing, so nobody can probe which addresses have accounts. But a real send waited on the mail server, taking about two seconds, while a refused address answered in a few milliseconds, so response time gave the answer away. The magic-link and one-time-code sends now run in the background, and both cases answer at the same speed. `createApp` takes a `runInBackground` option for the host to keep the process alive for the send, and the Vercel entry passes Vercel's `waitUntil` so the send finishes after the response. A refused address now writes one `auth_email_send_refused` log line carrying a hash of the address and its domain, so a mistyped or wrong-domain address can be found in the logs.
+
+- 3489dad: fix(cli): Deploy output ships only the gzipped error maps
+
+  `lowdefy vercel-output` and `lowdefy docker-output` now copy the build folder without `keyMap.json` and `refMap.json`, and ship `keyMap.json.gz` and `refMap.json.gz`, which the production server reads to name the YAML file and line of an error. On a large app the plain maps could push the Vercel function past its 250 MB limit. A deploy script that deletes the plain maps (`find .vercel/output/functions -type f \( -name keyMap.json -o -name refMap.json \) -delete`) no longer needs to, and does no harm if left in: it matches only the plain names, so error locations are kept.
+
+- cd65a9c: fix(deps): Update commander to 15.1.0
+
+  Commander 15 is ESM only and needs Node 22.12 (the CLI already needs Node 24). The CLI's options parse the same way: its only option with both a positive and a negative form, `journeys coverage --group` / `--no-group`, declares the positive form first, which leaves the default unset in both versions. Error messages now name excess command arguments.
+
+- 46b2bd4: fix(deps): Update axios to 1.21.1
+
+  Updates `axios` to 1.21.1, which moves `follow-redirects` to 1.16.2 to fix a CVE where custom
+  credentials could follow redirects to another host, and fixes proxy TLS options, HTTP/2 session
+  reuse after GOAWAY and data URL parsing. `AxiosHttp` request results are unchanged.
+
+- 46d5617: chore(deps): Replace axios with fetch in the CLI
+
+  Every HTTP request the CLI makes (npm registry lookups and downloads, telemetry and error reports, and the calls `lowdefy test` and `lowdefy journeys` make to the dev server and PostHog) goes through one `httpFetch` helper built on Node's `fetch`. `axios` is no longer a dependency of `lowdefy`. `@lowdefy/connection-axios-http` keeps axios, since its config exposes axios options.
+
+  Requests now time out, where most had no limit before:
+
+  - The version check at start-up, telemetry and error reports: 5 seconds. A slow or unreachable registry now gives "Failed to check for latest Lowdefy version." after 5 seconds instead of holding up the command.
+  - npm package lookups that `lowdefy upgrade` and the server download need: 30 seconds.
+  - Tarball downloads and journey runs: no timeout. A timeout would cut off a slow download mid-file, and the dev server bounds each journey step itself.
+  - Listing mutants for `lowdefy journeys harden`: 5 minutes. The existing limits stay: 2 seconds for the dev server ping, 5 seconds for build status, 60 seconds for page config and PostHog queries.
+
+  Error messages are unchanged. A network failure still names its cause (`connect ECONNREFUSED 127.0.0.1:3000`), not fetch's bare "fetch failed".
+
+- 9049b80: chore(deps): Replace dotenv with Node's .env parser
+
+  The CLI and the dev server load the app's `.env` with Node's built-in parser (`util.parseEnv`, the parser `process.loadEnvFile` uses), through a new `loadDotEnvFile` helper in `@lowdefy/node-utils`. `dotenv` is no longer a dependency of `lowdefy` or `@lowdefy/server-dev`.
+
+  What stays the same: a missing `.env` is ignored; a variable already set in the shell is not overwritten (and the dev server still takes changed values when you edit `.env` while it runs); comments, quotes, `export`, multi-line values and `\n` escapes in double quotes parse as before; a line that is not a variable is skipped, not an error. A `.env` saved with a byte order mark (as some Windows editors do) still loads its first variable.
+
+  What changes:
+
+  - A `KEY: value` line (a colon instead of `=`) is skipped. dotenv read it as a variable; Node's parser does not. Use `KEY=value`.
+  - A `.env` that exists but cannot be read (no read permission, or a directory named `.env`) stops `lowdefy` with the read error. dotenv skipped it silently.
+
+  `process.loadEnvFile` itself is not used, because it cannot overwrite a variable the dev server loaded earlier, and it loses the first variable of a file that starts with a byte order mark.
+
+- fb2d780: chore(deps): Replace uuid with crypto.randomUUID in the CLI and servers
+
+  The CLI's app id and the servers' request ids now come from `randomUUID` in `node:crypto`, which gives the same version 4 UUID that `uuid` did. `uuid` is no longer a dependency of `lowdefy`, `@lowdefy/server`, `@lowdefy/server-dev` or `@lowdefy/server-e2e`. `@lowdefy/operators-uuid` keeps it for the `_uuid` operator's v1, v3 and v5.
+
+  The usage logger's machine id is made in the browser, where `crypto.randomUUID` exists only on HTTPS or localhost. An app served over plain HTTP on any other host has no `crypto.randomUUID` (issue #1932, the reason the browser moved to `uuid` in the first place), so the machine id is built from `crypto.getRandomValues`, which works on every origin, and keeps the same version 4 format.
+
+- 33d2691: The dev server answers sooner after each config edit, and `lowdefy_build_status` answers are shorter.
+
+  - A page build no longer walks the whole key and ref maps to find the entries it added. Each entry is logged as it is added, which takes about 0.8 s off every page build of a large app.
+  - File watchers wait 150 ms (was 500 ms) for a save to finish before they build. A save of 200 files still builds once.
+  - `lowdefy_build_status` with `wait: true` waits 200 ms instead of its 1 s grace for an unseen edit when the server has just processed one.
+  - Through `lowdefy mcp`, `lowdefy_build_status` lists a build warning in full only when it is new or changed since the session's last answer for that app. The rest come as a count, `build.warningsUnchanged`. Errors always come in full. Pass `all: true` to list every warning.
+
+- bf4d22e: fix(deps): Update dotenv to 18.0.10
+
+  The CLI and dev server now pass dotenv's `quiet` option, so loading an app's `.env` file stays silent (dotenv 17 started logging each load by default; the `silent` option they passed before was never a dotenv option). dotenv 18 drops `.env.vault` decryption with `DOTENV_KEY` and preloading, neither of which Lowdefy used or documented.
+
+- 192c9e8: docs(docs, cli): Endpoint tests are documented, and the agent rules say when to use them
+
+  A new docs page, Endpoint Tests, covers `@lowdefy/test-utils`: the script an app runs, `openTestApp`, sessions, stubs, `sunk`, the access table, what endpoint tests do not cover, and why a config edit needs a build first. Every code sample on the page runs in the package's fixture suite.
+
+  The rules `lowdefy agent-setup` writes now tell agents to:
+
+  - Prove logic, permissions and writes while editing by calling the request or endpoint on the dev server, with `lowdefy_run_request` or `lowdefy_run_endpoint` and `user` and `data`. Never through a journey.
+  - Keep each check as a journey that needs no browser: blocks targeted by `blockId`, checked with `expect.state`, `expect.calls` or `expect: { db }`, and a journey with no `pageId` and `call` or `request` steps for what a page would never send.
+  - Add or update an endpoint test, where the app has them, for what a journey cannot say (table-driven cases, stubbed services, races, cron routines), and run them once before calling the change done. They read a build, so they are not for the edit loop.
+  - Check who reaches which page and endpoint with the committed `tests/access.yaml`, and say in the pull request which cells changed, and why.
+
+  Each journey skill carries the same rule. `journeys-autopilot` writes no refusal journeys for page and role reach, and a control that writes data gets one journey that asserts what it stored with `expect: { db }`. `lowdefy journeys variants` writes no role refusal variants.
+
+  Rerun `npx lowdefy@<app version> agent-setup` to get the new text.
+
+- 56ec57d: fix(cli): A `lowdefy test --headless --build` run can set test values for secrets
+
+  A journey on the production build read `test-secret-<NAME>` for every secret, with no way to set one, so it could not exercise logic that compares a secret with data. A `LOWDEFY_TEST_SECRET_<NAME>` set in the environment of the command now replaces the stand-in for every journey of the run:
+
+  ```
+  LOWDEFY_TEST_SECRET_ORG_ID=org-a lowdefy test --headless --build
+  ```
+
+  A secret with no test value keeps `test-secret-<NAME>`. The app's real secrets, `LOWDEFY_SECRET_*` from the shell, CI or `.env`, never reach a test run. Sunk request records redact every secret value of 8 or more characters, so `expect.sunk` and a stub's `match` cannot match a secret value that is also a data-set id.
+
+- 485d522: feat(test-utils, journey-headless): The test host records a detached `CallApi` instead of failing it
+
+  On a production build (`lowdefy test --headless --build` and endpoint tests), a `CallApi` with `detached: true` failed for want of `CRON_SECRET`, so a routine that made one outside a `:try` failed its journey or test.
+
+  - The test host now takes a detached call itself: it records the target endpoint and the payload the step built, and never runs the target. The routine carries on as on a server.
+  - An endpoint test's answer lists them as `answer.detached`, `[{ endpointId, payload }]`.
+  - A headless journey records each as a call to its target endpoint, on the person whose call made it, so `expect: { calls: { endpoint, count, payload } }` checks it. The dev server's headless host records it the same way and never runs the target either. A browser journey's detached calls are still sent, so a browser run needs `CRON_SECRET` as any server does.
+  - Servers are unchanged: a detached call still needs `CRON_SECRET` and still fails without it. `@lowdefy/api` reads an optional `context.sendDetached`, which only the test hosts set.
+  - The tenant call variant (`lowdefy journeys variants`) does not replay a recorded detached call: the page never sent it.
+
+- 00205de: fix(server-dev, cli): A headless journey on the dev server reads test secrets, as on a build
+
+  A headless journey on the dev server read the `LOWDEFY_SECRET_*` the server held, while `lowdefy test --headless --build` reads stand-ins, so the same journey could pass on the build and fail locally: a webhook signed with a stand-in answered 401, and a real secret equal to a data-set id redacted sunk records.
+
+  - A headless journey on the dev server now reads `test-secret-<NAME>` for every secret the dev build names, with `LOWDEFY_TEST_SECRET_<NAME>` over them, as on a build. The dev server's own routes and browser journeys keep the app's secrets, such as the auth secret.
+  - `lowdefy test` sends its `LOWDEFY_TEST_SECRET_*` with each headless journey, so they apply on a dev server it started and on one already running. `POST /lowdefy-docs/journey` takes them as `secrets`, for a headless journey only.
+  - This holds for a headless journey with no data set too: a connection that needs a real secret, such as the app's database URI, reads the stand-in and fails, as it does on a build. Give the journey a data set.
+  - A `CallApi` with `detached: true` is recorded and its endpoint never runs, as on a build. The dev server used to send it, so its target ran on the app's secrets and added writes and outside calls (an enrichment worker's lookups) that a build run never makes. A browser journey's detached calls are still sent.
+  - The headless scrub also redacts the `CRON_SECRET` and `BETTER_AUTH_SECRET` the dev server holds.
+  - `@lowdefy/test-utils/secrets` exports `createTestSecrets` and `readBuildSecretNames`, which takes an optional `cache` for a build that changes while it is read.
+
+- a16e0fd: fix(journey-headless): A method on a block the headless runner does not stand in for leaves the journey to the browser
+
+  A headless page loads no block component, so a block from the app's own plugin registered none of its methods, and a `CallMethod` on it failed the journey with "Failed to call method". The journey now stops there and is listed as browser-only, naming the block, its type and the method. When the page's open reaches one, from `onMount`, the journey is listed browser-only `on open`, and so is a browser-only action there (`SetFocus`, `Logout`), which failed the open before. A method a stand-in block (Modal, Drawer, Table, AgGrid and the rest) does not have still fails.
+
+- b2393dc: feat(journey-headless): Headless `expect: { text }` reads the text blocks draw
+
+  - An `expect: { text: { blockId, contains } }` runs headless. It reads the text a browser's check reads in the block from each block type's text model: `Html`, `ClickableHtml`, `DangerousHtml`, `Title`, `Paragraph`, the Markdown blocks, `Button`, `Tag`, `Alert`, `Card`, `Descriptions`, `Statistic`, `Divider`, `Label`, `Modal` and `Drawer`, with `Box`, `Span`, `List`, `Flex`, `Icon` and `Img` drawing none of their own. A block inside the checked one counts while it is shown, in the areas its component draws; a `Modal` or `Drawer` inside it is drawn in its own portal and does not.
+  - The check passes once the text is drawn as written. While no layout could show it, it waits and fails at the timeout with the browser's message. It goes to the browser at run time, naming why, when the block holds a block with no text model (a grid, an input, a `DropdownMenu`, a plugin block), or the text may show in a way the run cannot read (across elements a layout may break, under a hiding or case class, in text an html enhancer writes, behind an ellipsis, or a `Modal`'s footer labels in an app with i18n locales).
+  - A plugin block's meta can declare `headlessText`, the paths of the properties it draws as text. Any other value fails the build, naming the block type.
+  - `classifyJourney` lists `expect.text` as needing a browser only with `text`, `containing`, `row`, `rowKey`, `column` or `nth` beside its `blockId`.
+
+- 30be5db: feat(journey-headless): Headless text and containing targets inside ClickableHtml
+
+  - A `click`, `expect.visible` or `expect.hidden` by `text` or `containing` (with `nth`) runs headless when what it names is in a `ClickableHtml` block's html, its open popover or its open confirm. `text` matches an interactive control whose whole text is the text, as Playwright's exact match does; `containing` matches the innermost element whose text holds it, ignoring case, as the browser runner does.
+  - One match, or the `nth`, fires its `data-event` with its `data-*` event object, opens its confirm, or opens or closes its popover. Several matches with no `nth` fail, naming them.
+  - The step goes to the browser at run time, naming why, when no `ClickableHtml` shows the text, another block may show it too (any block with no text model counts), a block around the `ClickableHtml` may answer the click too, the match sits behind an open popup's mask, or the answer depends on layout, on text an html enhancer writes, on a link, or on the confirm's labels in an app with i18n locales.
+  - `classifyJourney` no longer lists these steps as needing a browser; `fill`, `select` and `open` by text, `row`, and `nth` on its own still do.
+  - Lint L8 keeps recommending the `control` (or `blockId`) target for such a step, which holds when the text changes. A headless run on the dev server records the control a text click landed on, which L8 reads.
+  - While a `ClickableHtml` popover or confirm is open, a headless click on anything but it, or the element that opened it, now goes to the browser, for `control` targets too: antd draws the overlay beside its target, where it may cover what the click aims at. Before, a headless run closed the confirm as a click outside would.
+  - A headless run reads the content of a closed `<details>` in a `ClickableHtml` as hidden.
+
+- e333484: fix(journey-headless): A page's websocket subscriptions succeed headless and get no messages
+
+  A `Subscribe` action on a headless page waited out its 10 second timeout and failed the journey with "Subscribe to ... timed out." as an app error, and a page's subscribe-on-mount subscriptions never opened headless, so every step's settle waited out its cap. Headless, a page's subscriptions now open as they do in the browser (on mount, or with `Subscribe`) and each succeeds straight away: `onSubscribe` runs and the channel reads connected. No message ever arrives, so a journey that waits for a live message fails on that wait, and the failure names the subscriptions the page held open. A `Publish` marks the journey browser-only at that point.
+
+  The settle after a step, headless and in the browser, no longer waits on a subscription the page declares and has not opened (`client.subscribeOnMount: false`) or has closed.
+
+- 57d06b3: feat: A `clear` journey step clears an input by its clear (x) button
+
+  `clear: <blockId>` (or a target object with a `blockId`) clicks the clear button of a date picker, selector or text input with `allowClear`, as a person empties it. A `fill` of `''` cannot do this on a date picker: the picker reads no date from empty text and keeps the one it holds, in a browser and headless alike. The browser runner hovers the block and clicks its `.ant-picker-clear`, `.ant-select-clear` or `.ant-input-clear-icon`. The headless runner stores what the block's own clear stores and fires `onChange` and `onClear` in the component's order, on `DateSelector`, `MonthSelector`, `WeekSelector`, `DateTimeSelector`, `DateRangeSelector`, `Selector`, `MultipleSelector`, `TreeSelector`, `TreeMultipleSelector`, `TextInput`, `TextArea` and `PasswordInput`, and drops a date a `fill` left pending in a picker. Both runners fail the step with the same message, naming the block, when it shows no clear button: `allowClear` is off, it holds no value, or it is disabled. The target is a `blockId`, with `row` and `column` for an input in a grid row. The step is checked by the data-set rails as a `fill` is, `lowdefy test` lint rule L2 treats it as an input step, and the journey variant generators count it as an interaction.
+
+- b1281ee: feat(journeys): The recorder writes `rowKey` and `control` targets
+
+  A recorded click on a marked control (a modal's OK button, a dropdown or menu item, a grid cell button) is now a `{ blockId, control }` click step, with `rowKey` for a cell control, so it runs headless. A click in a grid row with its own key is a `{ blockId, rowKey }` step in place of `row`; a row with only a generated key (`__row_<n>`) keeps `row`. `describeElement` and `targetFromElementsChain` add `row_key` and `control` to the targets they describe, the trace record and the session log carry them, and `resolveTargetInDocument` resolves them as the browser runner does. PostHog event properties and the production pull read the chain with `targetFromElementsChain(chain, { rowKey: false })`: a marked control describes as its block's control, with its displayed `row` in a grid and no row key.
+
+- 920764e: fix(cli): Journey variants keep the journey's `stubs` and case table
+
+  `lowdefy journeys variants` dropped a journey's `stubs`, so a variant of a stubbed journey made its outside calls for real and lost its forced failures. A variant of a journey with a `cases` table kept its `_case` placeholders but dropped the table, so it was refused. Variants now keep both, and a case-table variant replays once per row. The `role`, `tenant`, `empty` and `volume` kinds read each row's user, so a case table gets role variants for the role sets its rows lack, tenant variants for each row and empty and volume variants for its rows' users, each keeping the rows it was made for. A case-table journey with an unknown top-level key is now refused naming the journey, not its first row.
+
+- d897b71: feat(errors): Key map readers for both entry shapes
+
+  `@lowdefy/errors` adds `resolveKeyEntry`, which resolves one key map entry to its config path, ref id, line, parent id and `~ignoreBuildChecks` value, and `createKeyPathResolver`, which does the same for scans over the whole map and resolves each entry once. Both read today's entries and a shorter entry shape, `{ s, p, r?, l?, i? }`, that stores each entry's own path segment and leaves out a ref id it shares with its parent. Error locations, `~ignoreBuildChecks` suppression, the JIT page registry, the dev server's find-config tool and config mutants now read the key map only through them, so a build can write the shorter shape next. Build output does not change.
+
+- 66eae24: fix(api): Let desktop MCP clients register themselves
+
+  With `auth.oauthProvider.dynamicClientRegistration` on, a desktop MCP client that registered a loopback redirect URI such as `http://127.0.0.1:43211/callback` without stating an `application_type` was refused with `invalid_redirect_uri`, so it could not sign in. The authorization server now reads the client type from its redirect URIs: a loopback `http` address or a private-use scheme registers as a native client, and anything else registers as a web client, which still needs `https`.
+
+- 7fb9381: fix(mcp): Stop an ended view and show the fallback when a view waits too long.
+
+  A view that ends now unmounts its page and closes its websocket, so nothing keeps running behind the fallback. A view whose host has not connected, whose app has not answered or that has had no tool result after 20 seconds shows the fallback with a line saying the page is slow, and loads the page if what was missing still comes. Sentry is not started in a view: a view may call only the app's origin and those in `mcp.viewSources`.
+
+- 87fc649: chore(deps): Security improvements for the server, build and CLI dependencies
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `hono` 4.13.14 to 4.13.23 and `@hono/node-server` 2.1.3 to 2.1.11 in the production, dev and e2e servers.
+  - `tar` 7.5.21 to 8.1.2 in the build and the CLI. Version 8 has a new API, so GitHub module tarballs (`extractTarball`) and server tarballs from npm (`fetchNpmTarball`) are now unpacked with `extract()`. The CLI still unpacks in strict mode, and both extract the same files as before.
+  - `glob` 14.0.5 to 14.0.6 in `@lowdefy/ai-utils`.
+  - `next` 15.5.28 to 15.5.29 for the website.
+
+- c423e15: fix(deps): Update semver to 7.8.6
+
+  Brings prerelease range fixes and faster range parsing.
+
+- 7832cb0: feat(deps): Update the Sentry SDKs to 11.12.0
+
+  Updates `@sentry/browser`, `@sentry/node` and `@sentry/vite-plugin` to 11.12.0. `@sentry/node-core` is gone: a server that reports errors only (the default on Vercel) now runs `@sentry/node` with tracing off. What changes in your Sentry data:
+
+  - **Spans stream.** Each request's spans are sent as they end, not collected into one transaction event, so the server sends no transaction events. Alerts, saved queries and dashboards built on transactions may need to move to spans. A server request's span is named by its method and route as Lowdefy registers it (`POST /api/endpoints/*`), with its path and query in `url.path` and `url.query`. Lowdefy scrubs spans as they stream, so it always streams them: `SENTRY_TRACE_LIFECYCLE=static` has no effect. Health check requests (`/api/lowdefy-health`) are not traced.
+  - **No cookies.** Sentry 11 sends cookies, request and response bodies and the user's IP address by default. Lowdefy keeps all of them off, on the server and in the browser. For cookies this is stricter than before: with Sentry 10, server error events carried the request's cookies, the session cookie among them, unless your Sentry project's data scrubbing removed them. If you used Sentry with an earlier Lowdefy version, check those events. Request headers and query parameters that carry the client's address are filtered too, and so is the `Referer` header.
+  - **Stack traces and grouping are unchanged.** Captured messages still carry no stack trace, so existing issues keep grouping as before. Each server error is still captured once, with Lowdefy's tags.
+  - **Browser sessions** that end in an unhandled error are recorded as `unhandled` instead of `crashed` in release health.
+  - **Safari 15** is the oldest browser the Sentry browser SDK supports.
+
+  The server build no longer installs `@sentry/cli`; the CLI drops it from the build-script lists it writes into the server's `pnpm-workspace.yaml`.
+
+- 2c00198: fix(cli): Install the server again when its lockfile changed
+
+  A Vercel or CI build that restored the server's `node_modules` from its cache skipped both server installs, while pnpm installed on its own before `pnpm run build:lowdefy` with the reset `package.json`: it removed the app's plugins and wrote a lockfile without them, and the next `pnpm run build:client` failed with `ERR_PNPM_OUTDATED_LOCKFILE`. Each install now records a hash of the lockfile it wrote, and no install is skipped once the lockfile has changed or gone. `lowdefy build` and `lowdefy emails` run `build:lowdefy` without pnpm's check before `pnpm run`, and their second install skips only on an exact match, so the lockfile always matches the final `package.json`. A rebuild with unchanged plugins still installs nothing. A server installed by an earlier version installs once more, since its install state has no lockfile hash.
+
+- 2788345: perf(cli): Skip server installs the last install already satisfies
+
+  `lowdefy build` and `lowdefy emails` reset the server's `package.json` before each build, so for an app using plugins outside the server's base list every rebuild ran two installs: the first removed the app's plugins and the second put them back. Each install now records what it installed in `node_modules/.lowdefy-install-state.json`, and these commands skip an install when every dependency in `package.json` is already installed at the same spec and the install settings (`pnpm-workspace.yaml`, `.npmrc` and the rest of `package.json`) are unchanged. A rebuild with unchanged plugins runs no server install. Workspace plugins the server links to still install once on every `lowdefy build` and `lowdefy emails`, since a CI or Vercel build can restore the server's `node_modules` from its cache onto a fresh checkout whose plugins have no build output. `lowdefy dev` and `lowdefy test` install them only when the server installs, as before. A new or changed plugin still installs, and a plugin the app stopped using is pruned at the next install. `installIfPackageJsonChanged` takes the new `skipIfInstalled` option; without it, behaviour is unchanged.
+
+- 77639ff: fix(deps): Update tar to 7.5.22
+
+  Allows a falsy `transform` option.
+
+- 67dc206: `lowdefy test` and `lowdefy_run_tests` hash the dev server's build much faster. The hash reads only the artifacts it covers (no longer `keyMap.json` or `refMap.json`), keeps each artifact's hash in `.lowdefy/test/build-hashes.json` by path, size and modified time, and rereads only what the build wrote since. `lowdefy test` also hashes the end of a run once instead of twice. The build hash changes value once with this release, so records written by an earlier version count as taken on other config, once: `headless-run.json`'s remembered browser-only journeys run headless again, and `lowdefy journeys harden --page` keeps every journey in its baseline until the next `lowdefy test` writes `exercised.json` again.
+- 08b7f9f: fix(deps): Update uuid to 14.0.3
+
+  Fixes v1 timestamp overflow and node id multicast bit, and the default v7 sequence.
+
+- fbc931f: chore(deps): Dependency security updates for v8
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `dompurify` 3.4.17 to 3.5.1 in `@lowdefy/block-utils`, `@lowdefy/blocks-markdown` and `@lowdefy/journey-headless`, and for the website.
+  - `tar` 8.1.2 to 8.1.5 in the build and the CLI.
+  - `@vercel/nft` 1.11.1 to 1.11.22 in the CLI, which moves its `glob` to 14.0.7 or later.
+  - `ws` 8.22.2 to 8.23.1 in the production, dev and e2e servers.
+  - Transitive `cross-spawn` (7.1.1), `fast-xml-parser` (5.12.1), `minimatch` 11 (11.0.10), `node-forge` (1.4.4), `tar` 7 (7.5.24), `terser` (5.51.3) and `ws` 7 (7.5.14) are lifted to these releases or later through workspace overrides.
+
+- c896426: fix(deps): Update @vercel/nft to 1.11.1
+
+  Resolves package import wildcard trailers and avoids quadratic analysis time on large files when tracing a Vercel build's server files.
+
+- 42c44d0: fix(deps): Update yaml to 2.9.1
+
+  Limits recursive merge-key aliases, which a crafted YAML file could use to make parsing very slow.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [5e32903]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [09895fd]
+- Updated dependencies [ca820be]
+- Updated dependencies [8a32878]
+- Updated dependencies [485d522]
+- Updated dependencies [6c6e38a]
+- Updated dependencies [00205de]
+- Updated dependencies [26a1bcc]
+- Updated dependencies [1c97334]
+- Updated dependencies [8a32878]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [a16e0fd]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [9b79bf3]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [8a32878]
+- Updated dependencies [e333484]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [e101c64]
+- Updated dependencies [8e329e1]
+- Updated dependencies [53c3274]
+- Updated dependencies [32fa2aa]
+- Updated dependencies [8b296e0]
+- Updated dependencies [b1c303c]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [b72c393]
+- Updated dependencies [386242c]
+- Updated dependencies [e101c64]
+- Updated dependencies [a9d7dac]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [6e7934c]
+- Updated dependencies [a23ff21]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [e743c66]
+- Updated dependencies [cd30edb]
+- Updated dependencies [92aac37]
+- Updated dependencies [9feb6d5]
+- Updated dependencies [fbc931f]
+- Updated dependencies [42c44d0]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/ajv@8.0.0
+  - @lowdefy/journey-headless@8.0.0
+  - @lowdefy/test-utils@8.0.0
+  - @lowdefy/logger@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

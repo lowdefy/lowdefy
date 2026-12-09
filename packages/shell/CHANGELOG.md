@@ -1,5 +1,192 @@
 # @lowdefy/shell
 
+## 8.0.0
+
+### Major Changes
+
+- 774dee2: feat!: Remove the _jsonata operator
+
+  `@lowdefy/operators-jsonata` and its `_jsonata` operator are no longer published or installed by default, on the web or in the native shell. JSONata 2 evaluates expressions asynchronously, and Lowdefy operators run synchronously, so the operator could not move off JSONata 1.8. Use `_js` instead.
+
+  An app that still uses `_jsonata` builds, in dev and prod, with a warning at the config location of each use:
+
+  ```
+  Operator type "_jsonata" was used but is not defined. Did you mean "_json"?
+  ```
+
+  The `_json` suggestion is a near-spelling match, not a replacement. At runtime the `_jsonata` object is not evaluated: Lowdefy leaves an unknown operator in place as plain data, so the property receives the `{ _jsonata: … }` object instead of a result. Treat the warning as a broken expression.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `remove-jsonata`, rewrites each `_jsonata` use (object, positional and `_jsonata.evaluate` forms, on client and server) to `_js` with equivalent JavaScript, passing `on` and `bindings` through `args`. It handles JSONata's sequence results, where a path that matches one item returns that item rather than a one-item list, removes `@lowdefy/operators-jsonata` from `plugins`, reports what it cannot translate confidently, and finishes with a build. To migrate by hand:
+
+  1. Search the config for `_jsonata` and remove `@lowdefy/operators-jsonata` from `plugins` if it is listed.
+  2. Rewrite each use to the object form of `_js`, passing the `on` data (and `bindings`, merged over it) in `args`:
+
+     ```yaml
+     # Before
+     _jsonata:
+       on:
+         _request: get_orders
+       expr: $sum(total)
+     # After
+     _js:
+       fn: |
+         return (args.orders ?? []).reduce((sum, order) => sum + (order?.total ?? 0), 0);
+       args:
+         orders:
+           _request: get_orders
+     ```
+
+  3. Check results that come from a path over an array (`users.name`, `items[$ > 3]`): `_jsonata` returned the bare value when one item matched and nothing when none did. Return the array where the config expects a list.
+  4. Run `lowdefy build` and check its output for the `_jsonata` warning, which does not fail the build.
+
+### Patch Changes
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- ca2a98c: fix(deps): Update Expo to 58.0.23 and React Native to 0.88.1, with nativeVersion 6
+
+  The shell moves to `expo` 58.0.23, React Native 0.88.1 and the Expo SDK 58 module releases that go with it (`expo-router` 58.0.30, `expo-updates` 58.0.21, `expo-notifications` 58.1.8, `expo-location` 58.0.21, `expo-task-manager` 58.0.14, `expo-web-browser` 58.0.8, `@expo/ui` 58.0.28 and the other `expo-*` modules), `react-native-screens` 4.30.1, `react-native-safe-area-context` 5.11.1 and `react-native-nfc-manager` 4.2.0. They fix, among others, a startup crash on Android from a truncated over-the-air update asset, `fetch` and timers hanging in Android background tasks, background location stopping after an app update, auth sessions not opening the browser on Android when App Links cover the same domain, and the status bar ignoring style changes in apps built with the iOS 27 SDK.
+
+  The shell's native code changed, so its runtime version moves to nativeVersion 6. Every shell needs a new native build before it takes over-the-air updates from this release.
+
+- 17c6c8f: fix(deps): Update expo-sharing to 58.0.23 and keep files shared into the app
+
+  expo-sharing 58.0.23 stores each file shared into the app in a folder of its own, so two files with the same name no longer replace each other, and `clearSharedPayloads()` now deletes those files straight away. The shell cleared the payloads before the share page and `onShare` read the files, so it now copies each shared file into its own cache folder first and passes the copies on. The copies are deleted the next time the app opens. Text and link shares, and Lowdefy Dev's share injection, are unchanged.
+
+  expo-sharing is native code, so this rides on the same nativeVersion 6 bump as the Expo 58.0.23 update in this release.
+
+- ed5200e: fix(server-dev): A page that polls with a Wait no longer holds journeys and screenshots
+
+  A page with an event that sleeps in a `Wait` and then runs again, such as a clock that waits a minute, reads a request and calls itself, always has one event running. The dev server's headless tools treat a page as settled only when no event is running, so a journey on such a page waited out the whole 15 s page open and 5 s more after every click, fill or select, and reported `ready: false` with "Page did not settle". A screenshot or state read of the page waited 15 s too.
+
+  The engine now records on an event that it is only waiting, and until when (`waitingUntil` on the event, set by the `Wait` action through a new `wait` action method). Each headless wait skips an event whose `Wait` ends after the time that wait itself would give up, because it could never have outlasted it. A `Wait` that ends sooner, such as a pause before a request in a click handler, still holds the page as before, so journeys do not assert earlier than they did. A page `onInitAsync` or app `onInitAsync` that sleeps the same way is treated the same. The native shell's journey steps follow the same rule.
+
+  Action plugins that sleep can call `methods.wait({ ms })` instead of their own timer to get the same treatment.
+
+- bf97c93: feat!: Keep the magic-link token out of URLs the server receives
+
+  With `auth.authPages.magicLink` set, the sign-in email links to the landing page with the token and callback destinations in the URL fragment (`/magic-link#token=…&callbackURL=…`) instead of the URL query. A browser never sends the fragment, so the token no longer lands in the server's request logs, a host's firewall logs or log drains, or `Referer` headers. `MagicLinkVerify` reads its defaults from the fragment, falling back to the URL query so links emailed before the upgrade keep working. It clears the fragment from the address bar and browser history, then posts the token in a form to `POST /api/auth/magic-link/verify` rather than navigating to Better Auth's `GET` verify URL. A second click while that post is in flight sends nothing, and a landing page the browser restores on Back can post again. The server refuses that post unless its `Origin` is the request's own host, the first `X-Forwarded-Host` or the pinned base URL (`BETTER_AUTH_URL` or the environment's `url`); a null `Origin` passes only with `Sec-Fetch-Site: same-origin`, as a same-origin post sends under `Referrer-Policy: no-referrer`. A refused post is redirected to the app's `auth.authPages.error` page with `?error=INVALID_ORIGIN`. Otherwise the server hands Better Auth its own `GET` verify request, so sign-in, errors and redirects work as before. Better Auth's `GET` verify route stays for apps with no landing page.
+
+  **Breaking:** with `auth.authPages.magicLink` set, new sign-in emails carry the token in the URL fragment, not the query, and `MagicLinkVerify` signs in by posting to `POST /api/auth/magic-link/verify`. A landing page that reads `_url_query: token` (to show its button, or to pass the token itself) no longer sees the token in new links. `MagicLinkVerify` runs only in a web browser: on the mobile app's own screens it throws, as sign-in there goes through the sign-in sheet, where the landing page runs in a browser.
+
+  The new client operator `_url_hash` reads the URL fragment, parsed as a query string, with the same arguments as `_url_query`. A landing page that shows its button only when `_url_query: token` is set should read `_if_none: [{ _url_hash: token }, { _url_query: token }]` instead, so new links and links emailed before the upgrade both show it.
+
+- 800ae4e: fix: An endpoint call from a page shown as an MCP App view carries its bundle's build id, so the server refuses a view still running an earlier build, as it does a browser tab. The exemption was keyed on the bearer transport, which a view shares with a native shell; the shell's host now states it with `callsEndpointsAcrossBuilds`, and its endpoint calls carry no build id as before. A view's websocket no longer mints a session for every failed connect: it mints when it holds none, when the held session has reached its expiry, or after the server closed the socket for a caller change, and at most three times in fifteen minutes for a session that has not expired.
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+- c93eacb: fix: calls from a tab on an earlier build run, and the tab moves onto the new build at its next page navigation
+
+  Until now a deploy refused every request and endpoint call from a page loaded
+  before it, and the tab reloaded onto the new build. The reload threw away
+  everything the page held: a production app lost completed phone interviews
+  whenever a release went out during working hours.
+
+  - A request or endpoint call from an earlier build now runs and returns its
+    normal result. Each response names the server's build, and the tab moves onto
+    it with a full page load at its next navigation to another page, not in the
+    middle of an action.
+  - In the mobile shell, a newer build named by a response is synced (the root
+    and changed pages) when the user next moves to another screen. A page that a
+    mounted screen shows keeps its version until that screen is closed, so a
+    form under another screen keeps what was entered.
+  - A call to a request or endpoint the new build no longer has is still refused
+    (409, or 401 when signed out on an app with auth), and the tab reloads once
+    onto the new build.
+  - Payload checks belong to the request or endpoint. An endpoint should validate
+    the payload fields it relies on, with a `payloadSchema` or a `ValidateSchema`
+    step, as it already must for webhooks and other callers that send no build.
+    A payload from an earlier build that the `payloadSchema` refuses gets the
+    same error as any page call, and the page keeps what the user entered.
+  - A breaking change to a request or endpoint that open pages call, such as a
+    long form's submit, needs a planned release: stop the app, or release when
+    nobody has the page open.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [f86a795]
+- Updated dependencies [886d2d4]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [be1c705]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [0dc0788]
+- Updated dependencies [39f7cd7]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [7af27ed]
+- Updated dependencies [09895fd]
+- Updated dependencies [26a1bcc]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [e333484]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [ed5200e]
+- Updated dependencies [e101c64]
+- Updated dependencies [d897b71]
+- Updated dependencies [1985d0a]
+- Updated dependencies [bf97c93]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [ff2ae35]
+- Updated dependencies [5490e6e]
+- Updated dependencies [800ae4e]
+- Updated dependencies [0541574]
+- Updated dependencies [e72534e]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [c93eacb]
+- Updated dependencies [1776271]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [ca2a98c]
+- Updated dependencies [0aeb66d]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [08b7f9f]
+- Updated dependencies [42c44d0]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/blocks-native@8.0.0
+  - @lowdefy/operators-change-case@8.0.0
+  - @lowdefy/operators-cron@8.0.0
+  - @lowdefy/operators-dayjs@8.0.0
+  - @lowdefy/operators-mql@8.0.0
+  - @lowdefy/operators-diff@8.0.0
+  - @lowdefy/engine@8.0.0
+  - @lowdefy/client-core@8.0.0
+  - @lowdefy/operators-js@8.0.0
+  - @lowdefy/actions-core@8.0.0
+  - @lowdefy/operators-uuid@8.0.0
+  - @lowdefy/operators-yaml@8.0.0
+  - @lowdefy/client-native@8.0.0
+  - @lowdefy/operators-nunjucks@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

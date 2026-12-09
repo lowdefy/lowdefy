@@ -1,5 +1,81 @@
 # @lowdefy/blocks-antd-x
 
+## 8.0.0
+
+### Major Changes
+
+- 6e86919: fix(deps): Update antd to 6.7.0
+
+  antd 6.7.0 brings keyboard and screen reader improvements to DatePicker, Select, Pagination, Collapse and Table row selection, and fixes Tooltip text shifting after it opens, Statistic showing exponential notation for very small or large numbers, and Dropdown and Tree scrolling unexpectedly on focus. `@rc-component/motion` 1.3.3 and `react-virtuoso` 4.18.21 in `@lowdefy/blocks-antd` are bug-fix releases. An app theme that sets the Alert component token `borderRadius` to round the alert box should set `containerBorderRadius` instead, which antd 6.7 uses for the container.
+
+  The date and time pickers' footer markup changed: the Today/Now and OK controls are now plain buttons carrying the `ant-picker-now` and `ant-picker-ok` classes, in a `div.ant-picker-ranges` instead of `li` items in a `ul`. The DateTimeSelector e2e helper in `@lowdefy/blocks-antd/e2e` now clicks `.ant-picker-ok` directly. App styles or e2e tests that target `.ant-picker-ok button`, `.ant-picker-now-btn` or `.ant-picker-ranges li` need the same change.
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- ff2ae35: feat: A page shown as an MCP App view reaches its app for everything that assumed the app's origin. Usage logging posts to the app's `/api/usage` with the view's bearer session and keeps its machine id in the view host's store. Client errors post to `/api/client-error` with the bearer and no cookie. The websocket connects to the app's `wss://` address and offers two subprotocols, `lowdefy.view` and the base64url-encoded session token; a connection that never opened, or that the server closed for a caller change, mints a new session before it reconnects. The `AgentChat` block streams through a new block method, `methods.fetchApi(path, init)`, which signs the call with the view's session and sends it again after a 401. The default logos of `PageHeaderMenu`, `PageSiderMenu`, `PageSidebarLayout` and `MobileMenu` load from a new block prop, `apiBase`, which is the app's origin and `basePath` in a view and `basePath` on the web. A request or endpoint call refused because the connection is read-only (`view_write_required`) shows the server's message asking the person to reconnect with write access; it is not reported as an error and the page is not loaded again. On the web and in a native shell every call is sent as before.
+
+### Patch Changes
+
+- f86a795: fix(deps): Update the AI SDK to ai 7.0.169
+
+  Updates `ai` to 7.0.169, `@ai-sdk/react` to 4.0.173, `@ai-sdk/mcp` to 2.0.96, `@ai-sdk/anthropic` to 4.0.102, `@ai-sdk/gateway` to 4.0.142, `@ai-sdk/google` to 4.0.117 and `@ai-sdk/openai` to 4.0.114. The releases fix tool approvals that could run a tool twice, chat stream resumption and cancellation when a client disconnects, streamed Google text and tool-call ordering, OpenAI refusals that came back as empty text, and keep credentials out of telemetry. They add new model ids, including Claude Sonnet 5.5, Haiku 5.5 and Fable 5.2. The AI SDK now reads an array passed as a decision's state as a list of state parts, so a `Decide` request on the evaluation backend with an array `state` now sends it as one JSON value, as before. Lowdefy moves off the AI SDK names it deprecated (`experimental_evaluate`, `evaluationModel` and `Experimental_StdioMCPTransport`).
+
+- 886d2d4: fix(deps): Update the AI SDK to ai 7.1.1
+
+  Updates `ai` to 7.1.1, `@ai-sdk/react` to 4.0.196, `@ai-sdk/mcp` to 2.0.110, `@ai-sdk/anthropic` to
+  4.0.115, `@ai-sdk/gateway` to 4.0.163, `@ai-sdk/google` to 4.0.133 and `@ai-sdk/openai` to 4.0.130.
+  The releases bound the memory used to validate chat messages sent by the client, stop CPU spikes
+  when streaming long arrays, fix resumed Anthropic streams that carry server tool results and
+  streamed Google function call arguments, and add new model ids. A failed tool call still shows the
+  user the same error message as before.
+
+- 50501fe: fix(deps): Update @ant-design/x and @ant-design/x-markdown to 2.10.0
+
+  The AgentChat and AgentConversations blocks get keyboard access to clickable prompts (Tab to focus, Enter or Space to choose) and less re-highlighting of unchanged code blocks while a reply streams. With `renderLatex` on, amounts such as `$5 and $10` in a message no longer render as a formula: single-dollar math now follows Pandoc's rules, so `$x$` still renders and `$ x $` does not. Markdown rendering moves to marked 16.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [dd3163c]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [b2393dc]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [fbc931f]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/blocks-files@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

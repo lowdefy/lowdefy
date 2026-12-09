@@ -1,5 +1,67 @@
 # @lowdefy/email-templates
 
+## 8.0.0
+
+### Major Changes
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Patch Changes
+
+- 89a1c19: fix(deps): Update markdown-it to 15.0.3
+
+  markdown-it 15 fixes several inputs that took quadratic time to parse (multiline reference definitions, unclosed HTML comments, mismatched smart quotes), and follows CommonMark more closely for code spans made only of spaces and backslashes in link destinations. Email templates use it with linkify and raw HTML off, so its breaking changes (linkify-it 6, removed internal subpath exports) do not affect them, and emails render the same.
+
+- 271b892: fix(deps): Update @react-email/render to 2.3.1
+
+  @react-email/render 2.3.1 puts each table cell on its own line in the plain-text version of an email, so content laid out in rows and columns no longer runs together, and loads prettier only when pretty output is asked for.
+
+- fae5d80: fix(deps): Remove the deprecated @react-email/components package
+
+  `@lowdefy/email-templates` no longer depends on `@react-email/components`, which react-email has deprecated in favour of its `react-email` package (which also carries its CLI and preview server). The twelve components the built-in email templates use (`Body`, `Button`, `Container`, `Head`, `Heading`, `Hr`, `Html`, `Img`, `Link`, `Preview`, `Section`, `Text`) are now part of the package, copied from react-email 6.11.11 with the MIT licence notice kept. Emails are still rendered by `@react-email/render`. This removes 32 packages from the package's dependencies, including Tailwind and Prism.
+
+  Coming from react-email 6.11.11, the built-in emails pick up these upstream fixes in their HTML. The plain-text version of every email is unchanged.
+
+  - The email body has `dir="ltr"` and `lang="en"` set, for screen readers.
+  - The preview text is also written as the document `<title>`, and is cut at 200 characters instead of 150, with matching hidden padding so Gmail does not pull body text into the inbox preview. The padding no longer contains the direction marks U+200E and U+200F, which spam filters such as rspamd score as hidden text.
+  - The content container's padding is set on its inner table cell instead of the table, so it applies in Outlook desktop and Klaviyo.
+  - The Outlook spacer on buttons sets `mso-text-raise` with a `px` unit; without one, Outlook ignored it.
+  - The footer divider keeps its colour and sets its other borders to transparent.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [b63da6b]
+- Updated dependencies [b3534f6]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/nunjucks@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

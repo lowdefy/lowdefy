@@ -1,5 +1,45 @@
 # @lowdefy/errors
 
+## 8.0.0
+
+### Minor Changes
+
+- 93b8cc6: feat(build): Production server builds also write gzipped error maps
+
+  `build()` takes a `writeCompressedMaps` option. When it is set, the build also writes `keyMap.json.gz` and `refMap.json.gz` beside `keyMap.json` and `refMap.json`, so a deploy can ship much smaller maps and still name the YAML file and line of a production error. The production and e2e server build scripts set it. Dev, journeys scope and test builds write nothing new, and the plain maps are unchanged.
+
+  `refMap.json.gz` is `refMap.json` gzipped. `keyMap.json.gz` holds the key map in columns, which a server can keep in a fraction of the memory: on a large app with 1.16 million keys it is 3.3 MB (10.4 MB for `keyMap.json` gzipped), and a server that loads it holds about 48 MB instead of 151 MB and loads it in about 70 ms instead of 500 ms. `@lowdefy/errors` adds `encodeColumnarKeyMap`, which writes the columns, and `createColumnarKeyMap`, which reads them back as a key map that `resolveConfigLocation`, `resolveKeyEntry`, `createKeyPathResolver` and `shouldSuppressBuildCheck` take in place of a plain one.
+
+- d897b71: feat(errors): Key map readers for both entry shapes
+
+  `@lowdefy/errors` adds `resolveKeyEntry`, which resolves one key map entry to its config path, ref id, line, parent id and `~ignoreBuildChecks` value, and `createKeyPathResolver`, which does the same for scans over the whole map and resolves each entry once. Both read today's entries and a shorter entry shape, `{ s, p, r?, l?, i? }`, that stores each entry's own path segment and leaves out a ref id it shares with its parent. Error locations, `~ignoreBuildChecks` suppression, the JIT page registry, the dev server's find-config tool and config mutants now read the key map only through them, so a build can write the shorter shape next. Build output does not change.
+
+### Patch Changes
+
+- 492c97c: perf(build): Config builds spend less time extracting `_js`, walking refs and writing the key map
+
+  Three costs a CPU profile of a large app's config build showed. Build output is unchanged.
+
+  - Extracting `_js` no longer copies every page, request, endpoint and connection through a JSON round trip to swap each `_js` source for its hash. The build walks the config and replaces only the `_js` operators, the nodes above them, and nodes that have no key yet. A `target: both` page is walked once instead of twice.
+  - The ref walker asks, for every node it visits, whether the node is a module entry's `vars` or `connections`. It now runs the two patterns only for paths under `modules`.
+  - `keyMap.json` is written with `JSON.stringify` instead of the serializer, whose replacer ran for every value of a million entries and had nothing to add. Entries that list ignored checks still go through the serializer, so the file is the same byte for byte. `encodeColumnarKeyMap` in `@lowdefy/errors` reads each key map entry once instead of twice and builds its error text only when it throws.
+
+- c5cf510: fix(server-dev, server-e2e): A user injected without signing in meets the same authorization gate as production
+
+  In an app with `auth` configured, the dev server and the e2e server now check an injected caller the way the production server checks a caller who signed in. An injected caller is one no sign-in produced: a dev mock user (`auth.dev.mockUser` or `LOWDEFY_DEV_USER`), the `user` of a journey or a dev tool call, a data set user, and on the e2e server the `ldf.user()` cookie user or no user at all. Before, these callers met a looser gate than production's, so a journey or an e2e test could pass on an answer production never gives.
+
+  Three answers change. An app with no `auth` configured is unchanged, and so is a caller who signs in through the app (a journey with `user: none`).
+
+  1. **A signed-out caller is told to authenticate when it asks for a request or endpoint that does not exist, or for an `InternalApi` endpoint.** The answer is a 401 `AuthenticationError` ("Authentication required for ..."), where it was a 500 `ConfigError` ("... does not exist"), so a signed-out caller can not learn which ids exist. On the e2e server this is every test that sets no user. On the dev server it is only a request on a data set that carries no user. If a test expects the 500 or the "does not exist" message, expect the 401, or set a user: a signed-in caller is still told the id does not exist.
+  2. **A signed-out caller on a path that matches no page gets `unauthenticated`, not `not_found`, when the app protects unlisted pages by default.** On the dev server the browser goes to the sign-in page with a `callbackUrl`, where it showed the 404 page; again only for a request on a data set that carries no user. The e2e server answers both outcomes with its redirect to `/404`, so a Playwright test sees no difference.
+  3. **A user that carries `two_factor_enrolled: false` is asked to enrol when `auth.twoFactor.required` is true.** Before, the user was let in. A protected page answers `enrol_required`: the dev server sends the browser to the `auth.authPages.twoFactorEnrol` page, and the e2e server redirects to `/404`, as it does for every page it refuses. A protected request or endpoint answers a 403 `TwoFactorEnrolmentRequiredError`. A user with no `two_factor_enrolled` key passes as before, so most mock users, journey users, data set users and `ldf.user()` objects are unaffected. To act as an enrolled user, remove the key or set it to `true`. Keep `false` only to test the enrolment gate itself. `twoFactorEnrolled` is read as the same key.
+
+  Behind this, three pieces of server behaviour that each server copied now live in one place. They are the seams a test harness needs to run an app's endpoints the way the servers do.
+
+  - `@lowdefy/api` exports `createInjectedApiContext(context, { authJson })`. It builds the API context for a caller no auth engine resolved and takes from the built `auth.json` what the engine would have retained: `context.organization`, so the tenant wall still engages under `auth.organizations.policy: tenant`, and `context.authEnforcement` (the unlisted-page default, the required second factor and its enrolment page), which is what changes the three answers above. The dev and e2e servers set the organization by hand before and never set the enforcement facts; both call the function now. The production server does not use it.
+  - `@lowdefy/errors` exports `expectedAnswers`, the HTTP status, warning line and page text for each expected outcome (`AuthenticationError` 401, `AuthorizationError` 403, `TwoFactorEnrolmentRequiredError` 403, `UserError` 400). The production, dev and e2e servers each held a copy of the table in their error handler and now read this one.
+  - `@lowdefy/connection-mongodb` has a new entry, `@lowdefy/connection-mongodb/clients`, that exports `closeClients`. It closes the driver clients the package keeps open for the life of the process, so a test run can let its worker exit. It was reachable only by file path before.
+
 ## 7.4.0
 
 ## 7.3.0

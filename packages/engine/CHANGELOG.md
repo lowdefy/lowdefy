@@ -1,5 +1,109 @@
 # Change Log
 
+## 8.0.0
+
+### Minor Changes
+
+- b1281ee: feat(journeys): The recorder writes `rowKey` and `control` targets
+
+  A recorded click on a marked control (a modal's OK button, a dropdown or menu item, a grid cell button) is now a `{ blockId, control }` click step, with `rowKey` for a cell control, so it runs headless. A click in a grid row with its own key is a `{ blockId, rowKey }` step in place of `row`; a row with only a generated key (`__row_<n>`) keeps `row`. `describeElement` and `targetFromElementsChain` add `row_key` and `control` to the targets they describe, the trace record and the session log carry them, and `resolveTargetInDocument` resolves them as the browser runner does. PostHog event properties and the production pull read the chain with `targetFromElementsChain(chain, { rowKey: false })`: a marked control describes as its block's control, with its displayed `row` in a grid and no row key.
+
+- abdf6c8: feat: Add the `_mcp` operator and the `McpSendMessage` and `McpOpenLink` actions
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell that it is, and act on the host.
+
+  - `_mcp: embedded` is `true` inside a host, so a layout can drop its own menu and header there. `_mcp: displayMode` is `inline`, `fullscreen` or `pip`, and a block that reads it updates when the host changes the display mode. Both are `null` outside a host.
+  - `McpSendMessage` sends the host a message, as if the person had typed it.
+  - `McpOpenLink` asks the host to open a link in the browser: an `http` or `https` URL, or a page of the app at its own address.
+
+  Both actions fail when the host refuses, so `catch` actions run, and when the page is not inside a host.
+
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+- 787fbde: feat(plugin-posthog): Production clicks keep a control's block and key
+
+  Click masking now keeps two more element attributes: `data-lf-block` and `data-lf-control`, which Lowdefy puts on a block's own controls (a modal's OK button, a menu item, a grid cell button). They hold the block id and the control's key, such as `deleteModal` and `ok`. A menu item's key is its link `id`, so build link ids from config, not from data. `data-lf-row-key` is still removed, because a row key can be a record's id. An autocaptured click on such a control also sends `lowdefy_control`, the control's key, and no `lowdefy_text`. `lowdefy journeys pull posthog` reads it, so a production click on a control compiles to the same `{ blockId, control }` step a dev recording does, and a journey that clicks it covers that production use. A cell control keeps its displayed `row`. `targetFromElementsChain`'s `marks` option is replaced by `rowKey: false`, which reads control marks and leaves out `row_key`.
+
+### Patch Changes
+
+- 7af27ed: perf(engine): Copy a page's block config once, not once per nested container
+
+  The engine deep-copied a container's slot config every time it built the slots under it, so a page copied each block's config once for every container above it, and again for every list row.
+
+  - Each page context, and the app context, now copies its config once, when it is created. Nested containers and list rows read that copy and build their own slot objects to hold their blocks, so no block writes into config another block reads.
+  - Page instances of one page still each copy the config they were fetched with.
+  - Rows of a list now share their blocks' config, so an operator tree compiled for one row serves every row.
+
+- 09895fd: fix(engine): Freeze shared block config in dev and in tests
+
+  Every container and list row of a page reads one copy of its block config, so a block or plugin that wrote into its own config would change it for every other row and container on the page. On the dev and e2e servers, in headless journeys and in the engine's tests that copy is now frozen, so such a write throws where it happens instead. Production builds don't freeze it, so they pay nothing.
+
+- dbe199f: feat(journey): Journeys target `ClickableHtml` elements by event and `data-id`
+
+  A journey names a `ClickableHtml` element as `{ blockId, control: <its data-event>, rowKey: <its data-id> }`, or by `control` alone when it has no `data-id`, so clicks on the rows and buttons of a `ClickableHtml` list no longer need `containing`, `text` or `nth` and run headless:
+
+  ```yaml
+  - click: { blockId: issue_cards, control: onOpenIssue, rowKey: issue-17 }
+  - click: { blockId: pairs_list, control: onMerge, rowKey: pair-1 }
+  - click: { blockId: pairs_list, control: ok } # the confirm dataEvents asks for
+  - expect: { hidden: { blockId: pairs_list, control: onMerge, rowKey: pair-1 } }
+  ```
+
+  - `ClickableHtml` marks each element whose event its `dataEvents` lists with the journey control marks, popover content included, and marks the confirm it asks as its `ok` and `cancel` controls. The marks are left out of the event object.
+  - In the browser the runner finds the one visible marked element, opening the popover that holds it first. Headless, a `ClickableHtml` stand-in reads the block's rendered `html` and fires the event with the event object the browser builds, after the confirm when one is asked.
+  - `expect.visible` and `expect.hidden` take `control`, alone or with `rowKey`. A grid's cell control stays a browser check there.
+  - No match, or several, fails and names what was found.
+  - The recorder writes the target for a click on a marked element that no other visible element shares marks with.
+  - Lint L8 suggests, for a click that reads the page, the control its newest measured browser run clicked (`exercised.controls`).
+
+- ed5200e: fix(server-dev): A page that polls with a Wait no longer holds journeys and screenshots
+
+  A page with an event that sleeps in a `Wait` and then runs again, such as a clock that waits a minute, reads a request and calls itself, always has one event running. The dev server's headless tools treat a page as settled only when no event is running, so a journey on such a page waited out the whole 15 s page open and 5 s more after every click, fill or select, and reported `ready: false` with "Page did not settle". A screenshot or state read of the page waited 15 s too.
+
+  The engine now records on an event that it is only waiting, and until when (`waitingUntil` on the event, set by the `Wait` action through a new `wait` action method). Each headless wait skips an event whose `Wait` ends after the time that wait itself would give up, because it could never have outlasted it. A `Wait` that ends sooner, such as a pause before a request in a click handler, still holds the page as before, so journeys do not assert earlier than they did. A page `onInitAsync` or app `onInitAsync` that sleeps the same way is treated the same. The native shell's journey steps follow the same rule.
+
+  Action plugins that sleep can call `methods.wait({ ms })` instead of their own timer to get the same treatment.
+
+- bf97c93: feat!: Keep the magic-link token out of URLs the server receives
+
+  With `auth.authPages.magicLink` set, the sign-in email links to the landing page with the token and callback destinations in the URL fragment (`/magic-link#token=…&callbackURL=…`) instead of the URL query. A browser never sends the fragment, so the token no longer lands in the server's request logs, a host's firewall logs or log drains, or `Referer` headers. `MagicLinkVerify` reads its defaults from the fragment, falling back to the URL query so links emailed before the upgrade keep working. It clears the fragment from the address bar and browser history, then posts the token in a form to `POST /api/auth/magic-link/verify` rather than navigating to Better Auth's `GET` verify URL. A second click while that post is in flight sends nothing, and a landing page the browser restores on Back can post again. The server refuses that post unless its `Origin` is the request's own host, the first `X-Forwarded-Host` or the pinned base URL (`BETTER_AUTH_URL` or the environment's `url`); a null `Origin` passes only with `Sec-Fetch-Site: same-origin`, as a same-origin post sends under `Referrer-Policy: no-referrer`. A refused post is redirected to the app's `auth.authPages.error` page with `?error=INVALID_ORIGIN`. Otherwise the server hands Better Auth its own `GET` verify request, so sign-in, errors and redirects work as before. Better Auth's `GET` verify route stays for apps with no landing page.
+
+  **Breaking:** with `auth.authPages.magicLink` set, new sign-in emails carry the token in the URL fragment, not the query, and `MagicLinkVerify` signs in by posting to `POST /api/auth/magic-link/verify`. A landing page that reads `_url_query: token` (to show its button, or to pass the token itself) no longer sees the token in new links. `MagicLinkVerify` runs only in a web browser: on the mobile app's own screens it throws, as sign-in there goes through the sign-in sheet, where the landing page runs in a browser.
+
+  The new client operator `_url_hash` reads the URL fragment, parsed as a query string, with the same arguments as `_url_query`. A landing page that shows its button only when `_url_query: token` is set should read `_if_none: [{ _url_hash: token }, { _url_query: token }]` instead, so new links and links emailed before the upgrade both show it.
+
+- 1776271: feat(client-core,engine): `onSubscribe` says whether it is a resubscribe
+
+  A page's `onSubscribe` fires for its own subscribe, after every reconnect and when a channel's source is back after an outage, but it could not tell these apart. A page that reloads in `onSubscribe` to catch up on what it missed had to skip the first one itself, with a flag in state that every page reset in `onMount`. `onSubscribe` now gets `_event: resubscribed`: `false` for the page's own subscribe (on mount or a `Subscribe` action, including one with a new payload), and `true` after a reconnect or an outage. Skip the reload when it is `false`, since the page has just loaded its data.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [5490e6e]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/operators@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -934,7 +1038,6 @@ login.error.cause.code` always fell through to the default branch; it now reads 
 - f430f02dde: Rename `areas` to `slots` throughout the framework.
 
   ### Breaking Changes
-
   - **`areas` renamed to `slots`**: All block area definitions use `slots` instead of `areas`. The build pipeline auto-migrates `areas` to `slots` with a deprecation warning in dev mode (error in production).
   - **Engine internals**: `Areas.js` renamed to `Slots.js`. Block instances expose `.slots` instead of `.areas`.
   - **Layout internals**: `layoutParamsToArea` renamed to `layoutParamsToSlot`.
@@ -943,7 +1046,6 @@ login.error.cause.code` always fell through to the default branch; it now reads 
 - 29eb199c7f: Restructure block metadata from component static properties to dedicated `meta.js` files.
 
   ### Breaking Changes
-
   - **`schema.js` renamed to `meta.js`**: Block definitions moved from `schema.js` to `meta.js`. The `meta.js` files export `category`, `icons`, `valueType`, `cssKeys`, `events`, and `properties` (JSON Schema).
   - **`schemas.js` barrel renamed to `metas.js`**: Block packages export `./metas` instead of `./schemas`.
   - **`.meta` removed from components**: Block components no longer have a `.meta` static property. Metadata is loaded from the `blockMetas.json` build artifact at runtime.
@@ -953,7 +1055,6 @@ login.error.cause.code` always fell through to the default branch; it now reads 
 - f430f02dde: Replace the Less/Emotion styling system with unified `style` and `class` properties using `.` prefixed CSS slot keys.
 
   ### Breaking Changes
-
   - **Less removed**: `.less` files are no longer supported. All styling uses CSS, CSS Modules, or Tailwind utilities.
   - **`makeCssClass` removed**: Blocks no longer call `methods.makeCssClass()`. They receive `classNames` and `styles` objects as props, keyed by CSS slot names (`element`, `icon`, `header`, `body`, etc.).
   - **`mediaToCssObject` removed** from `@lowdefy/block-utils`.

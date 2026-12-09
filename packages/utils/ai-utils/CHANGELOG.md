@@ -1,5 +1,101 @@
 # @lowdefy/ai-utils
 
+## 8.0.0
+
+### Patch Changes
+
+- 5b799a4: fix(api): Agents and sub-agents evaluate their properties for each chat, not once per server
+
+  An agent's properties are evaluated when a chat starts, so `instructions` can read the caller through `_user`, `_payload` (such as `sharedState` or `urlQuery`) or a `_nunjucks` template built from them. The evaluated properties were written back onto the agent config the server caches and shares between requests, so the first chat on a server process fixed those values for every later chat on it: a later user got an agent whose instructions held the first user's name, company or page state. An agent's MCP connections were affected the same way, so an MCP header or URL built from `_user` kept the first caller's value, and so were sub-agents' MCP connections. The values only reset when the server process restarted.
+
+  Each chat and each `CallAgent` step now evaluates the agent's properties and MCP connections for its own caller, and the cached config stays as the build wrote it.
+
+  Sub-agents are now loaded the same way. Before, a sub-agent's properties were never evaluated, so `instructions: { _nunjucks: … }` reached the model as an object and `model: { _secret: … }` failed, and provider settings such as `thinking`, `effort`, `reasoningEffort`, `thinkingConfig` and the AI Gateway routing options were ignored. A sub-agent now gets its properties evaluated for the same caller as the agent it serves, and its provider settings mapped into `providerOptions`. The Anthropic, OpenAI, Google and AI Gateway agent types do this mapping in a new `prepareProperties` function the API runs for every agent, and no longer write `providerOptions` onto the properties they are given.
+
+  A sub-agent's MCP clients also stay open for the whole chat and close with the agent's own. Before, they were closed after the first call to the sub-agent, so a second call in the same chat ran with closed clients, and they were never closed when the model did not call the sub-agent. When a chat fails while its tools are being set up, for example because the caller is not authorized for a sub-agent, the MCP clients it had already opened are now closed. Before, they stayed open, so each such chat left an MCP connection or stdio process behind.
+
+- 4b9ca6f: fix(ai-utils): Show an error when an agent's timeout stops a chat turn
+
+  When an agent's own `timeout` (`totalMs`, `stepMs`, `chunkMs` or a number) stopped a chat turn, the reply stopped mid-sentence and looked complete: the AI SDK ends a timed-out stream cleanly, so no error reached the chat, nothing was logged, and the `onFinish` hooks got the cut-off reply with `isAborted: false` and `finishReason: 'stop'`. An app that saves answers in `onFinish` stored the fragment as a real answer.
+
+  The chat now ends with an error saying the answer took too long (translation key `agent.runtime.timedOut`), which fires `AgentChat`'s `onError`, and the server logs the stop with the agent and conversation ids and the step count. The `onFinish` payload carries `isAborted: true`, the new `abortReason` (`timeout`, or `client` when the caller's request stopped the turn) and a `finishReason` of `error` for a timeout and `other` for a client stop. A chat turn still runs to its end when its client goes away, so it reports only `timeout`, and a client that goes away is shown no error.
+
+- f86a795: fix(deps): Update the AI SDK to ai 7.0.169
+
+  Updates `ai` to 7.0.169, `@ai-sdk/react` to 4.0.173, `@ai-sdk/mcp` to 2.0.96, `@ai-sdk/anthropic` to 4.0.102, `@ai-sdk/gateway` to 4.0.142, `@ai-sdk/google` to 4.0.117 and `@ai-sdk/openai` to 4.0.114. The releases fix tool approvals that could run a tool twice, chat stream resumption and cancellation when a client disconnects, streamed Google text and tool-call ordering, OpenAI refusals that came back as empty text, and keep credentials out of telemetry. They add new model ids, including Claude Sonnet 5.5, Haiku 5.5 and Fable 5.2. The AI SDK now reads an array passed as a decision's state as a list of state parts, so a `Decide` request on the evaluation backend with an array `state` now sends it as one JSON value, as before. Lowdefy moves off the AI SDK names it deprecated (`experimental_evaluate`, `evaluationModel` and `Experimental_StdioMCPTransport`).
+
+- 886d2d4: fix(deps): Update the AI SDK to ai 7.1.1
+
+  Updates `ai` to 7.1.1, `@ai-sdk/react` to 4.0.196, `@ai-sdk/mcp` to 2.0.110, `@ai-sdk/anthropic` to
+  4.0.115, `@ai-sdk/gateway` to 4.0.163, `@ai-sdk/google` to 4.0.133 and `@ai-sdk/openai` to 4.0.130.
+  The releases bound the memory used to validate chat messages sent by the client, stop CPU spikes
+  when streaming long arrays, fix resumed Anthropic streams that carry server tool results and
+  streamed Google function call arguments, and add new model ids. A failed tool call still shows the
+  user the same error message as before.
+
+- 059275f: fix(deps): Update glob to 14.0.4 in @lowdefy/ai-utils
+
+  The file system tools an AI agent can use to list and search files now use glob 14 and minimatch 11. This fixes two security advisories: a glob pattern from the model can no longer slow the server down with catastrophic backtracking, and a cancelled search stops reading directories instead of carrying on after its timeout. Matching follows minimatch 11, which is closer to Bash in some edge cases.
+
+- 886d2d4: fix(deps): Update undici to 8.14.1
+
+  Updates `undici`, which downloads files for AI file inputs and `AwsS3PutObject` copies from a URL
+  while refusing private addresses, from 8.12.4 to 8.14.1, a security release.
+
+- 4b8ec78: fix(deps): Update undici to 8.12.4
+
+  Updates `undici`, which downloads files for AI file inputs and `AwsS3PutObject` copies from a URL
+  while refusing private addresses, from 7.30.1 to 8.12.4, which includes two security releases.
+  undici 8 offers HTTP/2 by default; these downloads stay on HTTP/1.1 as before.
+
+- 87fc649: chore(deps): Security improvements for the server, build and CLI dependencies
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `hono` 4.13.14 to 4.13.23 and `@hono/node-server` 2.1.3 to 2.1.11 in the production, dev and e2e servers.
+  - `tar` 7.5.21 to 8.1.2 in the build and the CLI. Version 8 has a new API, so GitHub module tarballs (`extractTarball`) and server tarballs from npm (`fetchNpmTarball`) are now unpacked with `extract()`. The CLI still unpacks in strict mode, and both extract the same files as before.
+  - `glob` 14.0.5 to 14.0.6 in `@lowdefy/ai-utils`.
+  - `next` 15.5.28 to 15.5.29 for the website.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [e101c64]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [42c44d0]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Minor Changes
