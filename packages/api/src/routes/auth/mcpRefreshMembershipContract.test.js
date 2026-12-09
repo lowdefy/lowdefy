@@ -89,7 +89,7 @@ async function createSeededAuth() {
       websockets: { roles: {} },
       organizations: { policy: 'pinned', org: 'default', signup: 'invite-only' },
       roles: [],
-      oauthProvider: { consentPage: '/oauth/consent' },
+      oauthProvider: { clients: [], consentPage: '/oauth/consent' },
     },
     getAuth: () => auth,
     logger: createLogger(),

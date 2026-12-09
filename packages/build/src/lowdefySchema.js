@@ -954,6 +954,68 @@ export default {
             '~ignoreBuildChecks': {},
             '~r': {},
             '~l': {},
+            clients: {
+              type: 'array',
+              description:
+                'MCP clients registered by the app. Each identifies by its fixed "id", set as the client ID in the MCP client. For clients that cannot serve a client ID metadata document.',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['id', 'name', 'redirectUris'],
+                properties: {
+                  '~r': {},
+                  '~l': {},
+                  id: {
+                    type: 'string',
+                    pattern: '^[A-Za-z0-9._-]+$',
+                    description: 'The client ID the MCP client presents.',
+                    errorMessage: {
+                      type: 'Auth "oauthProvider.clients.id" should be a string.',
+                      pattern:
+                        'Auth "oauthProvider.clients.id" should contain only letters, numbers, ".", "_" and "-".',
+                    },
+                  },
+                  name: {
+                    type: 'string',
+                    description: 'The client name shown to the user on the consent page.',
+                    errorMessage: {
+                      type: 'Auth "oauthProvider.clients.name" should be a string.',
+                    },
+                  },
+                  redirectUris: {
+                    type: 'array',
+                    minItems: 1,
+                    description:
+                      'The redirect URIs the client may return to. An https URI, or an http URI on a loopback address, where any port is accepted.',
+                    items: {
+                      type: 'string',
+                      errorMessage: {
+                        type: 'Auth "oauthProvider.clients.redirectUris" should be an array of strings.',
+                      },
+                    },
+                    errorMessage: {
+                      type: 'Auth "oauthProvider.clients.redirectUris" should be an array.',
+                      minItems:
+                        'Auth "oauthProvider.clients.redirectUris" should have at least one redirect URI.',
+                    },
+                  },
+                },
+                errorMessage: {
+                  type: 'Auth "oauthProvider.clients" should be an array of objects.',
+                  required: {
+                    id: 'Auth "oauthProvider.clients" should have required property "id".',
+                    name: 'Auth "oauthProvider.clients" should have required property "name".',
+                    redirectUris:
+                      'Auth "oauthProvider.clients" should have required property "redirectUris".',
+                  },
+                  additionalProperties:
+                    'Auth "oauthProvider.clients" contains an unknown property. The known properties are "id", "name" and "redirectUris".',
+                },
+              },
+              errorMessage: {
+                type: 'Auth "oauthProvider.clients" should be an array.',
+              },
+            },
             consentPage: {
               type: 'string',
               description:
@@ -965,7 +1027,7 @@ export default {
             dynamicClientRegistration: {
               type: 'boolean',
               description:
-                'Allow unregistered MCP clients to self-register (RFC 7591). Off by default; pre-registered clients are the primary path.',
+                'Allow unregistered MCP clients to self-register (RFC 7591). Off by default; clients identify by a client ID metadata document or are named in "clients".',
               errorMessage: {
                 type: 'Auth "oauthProvider.dynamicClientRegistration" should be a boolean.',
               },
@@ -985,7 +1047,7 @@ export default {
               consentPage: 'Auth "oauthProvider" should have required property "consentPage".',
             },
             additionalProperties:
-              'Auth "oauthProvider" contains an unknown property. The known properties are "consentPage", "postLoginPage" and "dynamicClientRegistration".',
+              'Auth "oauthProvider" contains an unknown property. The known properties are "clients", "consentPage", "postLoginPage" and "dynamicClientRegistration".',
           },
         },
         passkey: {

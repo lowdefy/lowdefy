@@ -1338,6 +1338,86 @@ test('validateAuthConfig passes a valid oauthProvider block', () => {
   expect(() => validateAuthConfig({ components, context })).not.toThrow();
 });
 
+function createOauthClientsComponents(clients) {
+  return {
+    auth: {
+      secret: validSecret,
+      database: validDatabase,
+      emailAndPassword: { enabled: true },
+      oauthProvider: { consentPage: '/oauth/consent', clients },
+    },
+  };
+}
+
+test('validateAuthConfig passes oauthProvider.clients with https and loopback redirect URIs', () => {
+  const components = createOauthClientsComponents([
+    {
+      id: 'desktop-client',
+      name: 'Desktop Client',
+      redirectUris: ['http://127.0.0.1/callback', 'http://localhost:3000/cb', 'http://[::1]/cb'],
+    },
+    { id: 'web.client_2', name: 'Web Client', redirectUris: ['https://client.example.com/cb'] },
+  ]);
+  expect(() => validateAuthConfig({ components, context })).not.toThrow();
+});
+
+test('validateAuthConfig throws when an oauthProvider client has no redirectUris', () => {
+  const components = createOauthClientsComponents([{ id: 'desktop-client', name: 'Desktop' }]);
+  expect(() => validateAuthConfig({ components, context })).toThrow(
+    'Auth "oauthProvider.clients" should have required property "redirectUris".'
+  );
+});
+
+test('validateAuthConfig throws when an oauthProvider client has an empty redirectUris', () => {
+  const components = createOauthClientsComponents([
+    { id: 'desktop-client', name: 'Desktop', redirectUris: [] },
+  ]);
+  expect(() => validateAuthConfig({ components, context })).toThrow(
+    'Auth "oauthProvider.clients.redirectUris" should have at least one redirect URI.'
+  );
+});
+
+test('validateAuthConfig throws when an oauthProvider client id is a URL', () => {
+  const components = createOauthClientsComponents([
+    {
+      id: 'https://client.example.com/metadata.json',
+      name: 'Web Client',
+      redirectUris: ['https://client.example.com/cb'],
+    },
+  ]);
+  expect(() => validateAuthConfig({ components, context })).toThrow(
+    'Auth "oauthProvider.clients.id" should contain only letters, numbers, ".", "_" and "-".'
+  );
+});
+
+test('validateAuthConfig throws when two oauthProvider clients share an id', () => {
+  const components = createOauthClientsComponents([
+    { id: 'desktop-client', name: 'One', redirectUris: ['http://127.0.0.1/callback'] },
+    { id: 'desktop-client', name: 'Two', redirectUris: ['http://127.0.0.1/cb'] },
+  ]);
+  expect(() => validateAuthConfig({ components, context })).toThrow(
+    'Duplicate auth "oauthProvider.clients" id "desktop-client".'
+  );
+});
+
+test.each([
+  ['an http URI on a public host', 'http://client.example.com/callback'],
+  ['a custom scheme', 'myapp://callback'],
+  ['a URI with a fragment', 'https://client.example.com/callback#token'],
+  ['a URI with credentials', 'https://user:pass@client.example.com/callback'],
+  ['a string that is not a URI', 'callback'],
+])(
+  'validateAuthConfig throws when an oauthProvider client redirect URI is %s',
+  (_, redirectUri) => {
+    const components = createOauthClientsComponents([
+      { id: 'desktop-client', name: 'Desktop', redirectUris: [redirectUri] },
+    ]);
+    expect(() => validateAuthConfig({ components, context })).toThrow(
+      `Auth "oauthProvider.clients" redirect URI "${redirectUri}" of client "desktop-client" is not allowed.`
+    );
+  }
+);
+
 test('validateAuthConfig throws when oauthProvider has no consentPage', () => {
   const components = {
     auth: {
@@ -1390,7 +1470,7 @@ test('validateAuthConfig throws when oauthProvider contains an unknown property'
     },
   };
   expect(() => validateAuthConfig({ components, context })).toThrow(
-    'Auth "oauthProvider" contains an unknown property. The known properties are "consentPage", "postLoginPage" and "dynamicClientRegistration".'
+    'Auth "oauthProvider" contains an unknown property. The known properties are "clients", "consentPage", "postLoginPage" and "dynamicClientRegistration".'
   );
 });
 

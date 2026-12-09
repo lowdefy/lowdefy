@@ -33,9 +33,39 @@ auth:
 
 - **`consentPage`** *(required)* — the Lowdefy page id of your consent screen. The authorization flow redirects the signed-in user here to approve or deny the client. The engine builds the redirect as `${origin}${basePath}${consentPage}`, joined with no separator, so **the leading slash is required**.
 - **`postLoginPage`** — the page where a signed-in user chooses which organization the authorization acts in. It is shown after login and before consent. It is **required under `organizations.policy: tenant`** (the build fails without it) and is skipped under `pinned`, where there is only ever one organization to act in.
-- **`dynamicClientRegistration`** — allow unregistered MCP clients to self-register per RFC 7591. Off by default; pre-registered clients are the primary path. Turn it on for public assistants you cannot pre-register.
+- **`clients`** — MCP clients the app registers by a fixed client ID. See [How a client identifies itself](#how-a-client-identifies-itself) below.
+- **`dynamicClientRegistration`** — allow unregistered MCP clients to self-register per RFC 7591. Off by default. Turn it on for public assistants that neither serve a client ID metadata document nor can be named in `clients`.
 
 Both page ids are validated at build time the same way: the page must exist, and it must not be public-listed in a way that would let it render without a session — the flow only ever reaches them for a signed-in user.
+
+## How a client identifies itself
+
+An MCP client has to tell the authorization server who it is before a user can approve it. There are three ways, and the first two keep the server closed to clients you did not expect:
+
+| Path | The client's `client_id` | Configuration |
+| --- | --- | --- |
+| Client ID metadata document | An `https` URL the client publishes, serving its own metadata. | None. Always on. |
+| Registered client | A fixed id you choose and the user types into the client. | `auth.oauthProvider.clients` |
+| Dynamic registration (RFC 7591) | An id the server issues to any client that asks. | `dynamicClientRegistration: true` |
+
+Most hosted assistants publish a metadata document and need no configuration. Use `clients` for a client that does not, typically a desktop app that asks for a client ID when the server offers no registration endpoint:
+
+```yaml
+auth:
+  oauthProvider:
+    consentPage: /oauth-consent
+    clients:
+      - id: desktop-client
+        name: Desktop Client
+        redirectUris:
+          - http://127.0.0.1/callback
+```
+
+- **`id`** *(required)* — the client ID the user enters in the MCP client. Letters, numbers, `.`, `_` and `-`.
+- **`name`** *(required)* — the name the consent page shows the user.
+- **`redirectUris`** *(required)* — where the client receives the authorization code. Each is an `https` URI, or an `http` URI on a loopback address (`127.0.0.1`, `[::1]` or `localhost`). A loopback URI is matched without its port, so a desktop client that listens on a different port at every sign-in needs one entry. The rest of the URI must match exactly.
+
+A registered client is a public client: it has no secret and must use PKCE. The app config is the registry. A client is accepted while it is listed, a change to its name or redirect URIs applies at the next sign-in, and a client taken out of the list can start no new authorization and refresh no token. The id is not a credential. Access is still decided by the user signing in and approving the client on the consent page, and a redirect URI the client did not register is refused.
 
 ## Exposing tools, and their scopes
 
@@ -141,7 +171,7 @@ The build has a matching guard from the other direction: a protected or role-gat
 
 ## The authorization flow, end to end
 
-1. The assistant reads `/.well-known/oauth-protected-resource/api/mcp`, finds the authorization server, and (if it is not pre-registered and `dynamicClientRegistration` is on) registers itself.
+1. The assistant reads `/.well-known/oauth-protected-resource/api/mcp`, finds the authorization server, and (if it has no client ID of its own and `dynamicClientRegistration` is on) registers itself.
 2. It opens a browser to the authorization endpoint. The user signs in through your normal sign-in page.
 3. **Under `tenant`,** the flow redirects to `postLoginPage`. The user picks the organization to work in; the page sets it active and continues the authorization. **Under `pinned`,** this step is skipped.
 4. The flow redirects to `consentPage`. The user approves the client and the requested scopes — or, if they have already consented for this client in this organization, consent is skipped.

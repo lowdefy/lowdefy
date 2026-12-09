@@ -128,7 +128,7 @@ async function setup({ cookieCache = false, mobile, views = true } = {}) {
     account: { accountLinking: { enabled: true, trustedProviders: [] } },
     rateLimit: { enabled: false, window: 60, max: 100 },
     authPages: { signIn: '/login', error: '/auth/error' },
-    oauthProvider: { consentPage: '/consent' },
+    oauthProvider: { clients: [], consentPage: '/consent' },
     api: { roles: {} },
     pages: { roles: {} },
     websockets: { roles: {} },

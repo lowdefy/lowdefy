@@ -1999,6 +1999,7 @@ describe('oauthProvider authorization server plugins', () => {
   function createOAuthProviderAuthJson(oauthProviderOverrides = {}) {
     return createAuthJson({
       oauthProvider: {
+        clients: [],
         consentPage: '/oauth/consent',
         dynamicClientRegistration: false,
         ...oauthProviderOverrides,
@@ -2124,6 +2125,7 @@ describe('oauthProvider authorization server plugins', () => {
       authJson: createAuthJson({
         organizations: { policy: 'tenant', signup: 'open', create: 'auto' },
         oauthProvider: {
+          clients: [],
           consentPage: '/oauth/consent',
           postLoginPage: '/oauth/select-organization',
           dynamicClientRegistration: false,

@@ -134,9 +134,10 @@ function setAuthDefaults({ components }) {
     setDefault(auth.passkey, 'enabled', true);
   }
 
-  // Dynamic client registration is the opt-in fallback for unregistered MCP
-  // clients - pre-registered clients are the primary path, so default off.
+  // Dynamic client registration is the opt-in fallback for MCP clients that
+  // neither serve a CIMD document nor are named in "clients", so default off.
   if (!type.isNone(auth.oauthProvider)) {
+    setDefault(auth.oauthProvider, 'clients', []);
     setDefault(auth.oauthProvider, 'dynamicClientRegistration', false);
   }
 

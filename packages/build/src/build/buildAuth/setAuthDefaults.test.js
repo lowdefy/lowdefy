@@ -398,7 +398,7 @@ test('setAuthDefaults keeps explicit phoneNumber values', () => {
   });
 });
 
-test('setAuthDefaults defaults oauthProvider.dynamicClientRegistration to false', () => {
+test('setAuthDefaults defaults oauthProvider.clients to none and dynamicClientRegistration to false', () => {
   const components = {
     auth: {
       configured: true,
@@ -407,6 +407,7 @@ test('setAuthDefaults defaults oauthProvider.dynamicClientRegistration to false'
   };
   const res = setAuthDefaults({ components });
   expect(res.auth.oauthProvider).toEqual({
+    clients: [],
     consentPage: '/oauth/consent',
     dynamicClientRegistration: false,
   });
@@ -421,6 +422,7 @@ test('setAuthDefaults keeps an explicit oauthProvider.dynamicClientRegistration'
   };
   const res = setAuthDefaults({ components });
   expect(res.auth.oauthProvider).toEqual({
+    clients: [],
     consentPage: '/oauth/consent',
     dynamicClientRegistration: true,
   });

@@ -44,6 +44,7 @@ import buildOrganizationPlugin from './organizations/buildOrganizationPlugin.js'
 import buildOauthPostLogin from './buildOauthPostLogin.js';
 import buildPhoneNumberPlugin from './buildPhoneNumberPlugin.js';
 import buildProviders from './buildProviders.js';
+import buildRegisteredClientsPlugin from './buildRegisteredClientsPlugin.js';
 import buildViewSessionGatePlugin from './view/buildViewSessionGatePlugin.js';
 import buildRequestHooks from './requestHooks/buildRequestHooks.js';
 import createAuthLogger from './createAuthLogger.js';
@@ -658,6 +659,10 @@ function getBetterAuthConfig({
       // client discovery on the oauth-provider and advertises
       // client_id_metadata_document_supported in the AS metadata.
       cimd({ fetchClientMetadataResource }),
+      // The clients the app config names (auth.oauthProvider.clients) - the
+      // path for an MCP client that cannot serve a CIMD document and is
+      // given a fixed client_id instead.
+      buildRegisteredClientsPlugin({ clients: authConfig.oauthProvider.clients }),
       // Member tokens - the long-lived bearer a script sends to /api/mcp in
       // place of an OAuth access token. Only meaningful beside the AS: without
       // it the route authenticates nobody.

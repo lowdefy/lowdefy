@@ -21,6 +21,7 @@ import lowdefySchema from '../../lowdefySchema.js';
 import getAuthKeys from './getAuthKeys.js';
 import isAuthConfigured from './isAuthConfigured.js';
 import validateMutualExclusivity from './validateMutualExclusivity.js';
+import validateOauthProviderClients from './validateOauthProviderClients.js';
 
 function validateSchema({ components }) {
   const { valid, errors } = validate({
@@ -273,6 +274,10 @@ function validateAuthConfig({ components }) {
       'Auth "oauthProvider.postLoginPage" is required when "organizations.policy" is "tenant". Set the page where a user chooses the organization an MCP authorization acts in.',
       { configKey: auth.oauthProvider['~k'] ?? configKey }
     );
+  }
+
+  if (!type.isNone(auth.oauthProvider)) {
+    validateOauthProviderClients({ components });
   }
 
   validateMutualExclusivity({ components, entity: 'api' });

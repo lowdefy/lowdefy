@@ -59,7 +59,7 @@ function createLogger() {
   };
 }
 
-function createAuth({ dynamicClientRegistration = false } = {}) {
+function createAuth({ clients = [], dynamicClientRegistration = false } = {}) {
   const options = getBetterAuthConfig({
     mcpJson: mcpJsonWithoutViews,
     appMeta: { name: 'Test App', slug: 'test-app' },
@@ -94,7 +94,7 @@ function createAuth({ dynamicClientRegistration = false } = {}) {
       websockets: { roles: {} },
       organizations: { policy: 'pinned', org: 'default', signup: 'invite-only' },
       roles: [],
-      oauthProvider: { consentPage: '/oauth/consent', dynamicClientRegistration },
+      oauthProvider: { clients, consentPage: '/oauth/consent', dynamicClientRegistration },
     },
     getAuth: () => ({}),
     logger: createLogger(),
@@ -166,4 +166,105 @@ test('advertises the registration endpoint only when dynamicClientRegistration i
   );
   const metadata = await response.json();
   expect(metadata.registration_endpoint).toBe(`${ORIGIN}/api/auth/oauth2/register`);
+});
+
+// A client named in auth.oauthProvider.clients, as a desktop MCP client that
+// listens on a loopback port of its own choosing would be registered.
+const registeredClient = {
+  id: 'desktop-client',
+  name: 'Desktop Client',
+  redirectUris: ['http://127.0.0.1/callback'],
+};
+
+function createAuthorizeRequest({ clientId, redirectUri }) {
+  const url = new URL(`${ORIGIN}/api/auth/oauth2/authorize`);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('client_id', clientId);
+  url.searchParams.set('redirect_uri', redirectUri);
+  url.searchParams.set('scope', 'mcp:read offline_access');
+  url.searchParams.set('state', 'state-value');
+  url.searchParams.set('code_challenge', 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  url.searchParams.set('code_challenge_method', 'S256');
+  return new Request(url);
+}
+
+async function getPublicClient({ auth, clientId }) {
+  const response = await auth.handler(
+    new Request(`${ORIGIN}/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`)
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+test('a client named in oauthProvider.clients starts an authorization on any loopback port', async () => {
+  const auth = createAuth({ clients: [registeredClient] });
+  const response = await auth.handler(
+    createAuthorizeRequest({
+      clientId: 'desktop-client',
+      redirectUri: 'http://127.0.0.1:43817/callback',
+    })
+  );
+  // No session yet, so a client the server accepts is sent to sign in.
+  expect(response.status).toBe(302);
+  const location = new URL(response.headers.get('location'));
+  expect(`${location.origin}${location.pathname}`).toBe(`${ORIGIN}/login`);
+  expect(location.searchParams.get('client_id')).toBe('desktop-client');
+});
+
+test('a client named in oauthProvider.clients is refused a redirect URI it did not register', async () => {
+  const auth = createAuth({ clients: [registeredClient] });
+  const response = await auth.handler(
+    createAuthorizeRequest({
+      clientId: 'desktop-client',
+      redirectUri: 'http://127.0.0.1:43817/other',
+    })
+  );
+  const location = new URL(response.headers.get('location'));
+  expect(location.pathname).not.toBe('/login');
+  expect(location.searchParams.get('error')).toBe('invalid_redirect');
+});
+
+test('a client id not named in oauthProvider.clients is refused', async () => {
+  const auth = createAuth({ clients: [registeredClient] });
+  const response = await auth.handler(
+    createAuthorizeRequest({
+      clientId: 'unknown-client',
+      redirectUri: 'http://127.0.0.1:43817/callback',
+    })
+  );
+  const location = new URL(response.headers.get('location'));
+  expect(location.pathname).not.toBe('/login');
+  expect(location.searchParams.get('error')).toBe('invalid_client');
+});
+
+test('a registered client is stored once as a public client owned by the app config', async () => {
+  const auth = createAuth({ clients: [registeredClient] });
+  await auth.handler(
+    createAuthorizeRequest({
+      clientId: 'desktop-client',
+      redirectUri: 'http://127.0.0.1:43817/callback',
+    })
+  );
+  const { adapter } = await auth.$context;
+  const stored = await adapter.findOne({
+    model: 'oauthClient',
+    where: [{ field: 'clientId', value: 'desktop-client' }],
+  });
+  expect(stored.name).toBe('Desktop Client');
+  expect(stored.redirectUris).toEqual(['http://127.0.0.1/callback']);
+  expect(stored.tokenEndpointAuthMethod).toBe('none');
+  expect(stored.clientSecret ?? null).toBeNull();
+  expect(stored.clientDiscoveryId).toBe('lowdefy-registered-client');
+
+  // An unchanged client is read, not written again, on the next lookup.
+  await auth.handler(
+    createAuthorizeRequest({
+      clientId: 'desktop-client',
+      redirectUri: 'http://127.0.0.1:50211/callback',
+    })
+  );
+  const storedAgain = await adapter.findOne({
+    model: 'oauthClient',
+    where: [{ field: 'clientId', value: 'desktop-client' }],
+  });
+  expect(storedAgain.updatedAt).toEqual(stored.updatedAt);
 });
