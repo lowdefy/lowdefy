@@ -123,7 +123,7 @@ const devToolDefinitions = {
 
   lowdefy_run_request: {
     description:
-      'Execute a request in dev with a test payload to verify the data shape a page receives. The page is built first when it changed since its last build, so the request that runs is the one in the config now; a page that fails to build is refused with its build errors. Read-only request types always run; write requests are refused unless the app opts in (cli.agentTools.allowWriteRequests in lowdefy.yaml). A response too large to return inline is written in full to responseFile.' +
+      'Execute a request in dev with a test payload to verify the data shape a page receives. The page is built first when it changed since its last build, so the request that runs is the one in the config now; a page that fails to build is refused with its build errors. Read-only request types (checkRead: true) always run; others need a data set (data) or cli.agentTools.allowWriteRequests. A response too large to return inline is written in full to responseFile.' +
       CALLER_NOTE,
     inputSchema: {
       pageId: z.string().describe('The page the request is defined on.'),
@@ -140,7 +140,7 @@ const devToolDefinitions = {
 
   lowdefy_run_endpoint: {
     description:
-      'Execute an Api endpoint routine in dev with a test payload and caller, to verify what it returns, rejects or throws. Needs cli.agentTools.allowWriteRequests, since routines are not classified read-only. A :reject or :throw comes back as data (success: false, status "reject" or "error" with the routine\'s own error). Pass system: true to run it as a cron or detached run does: no user, auth not checked, InternalApi allowed. Nested CallApi steps with detached: true still dispatch over HTTP and need CRON_SECRET on the dev server.' +
+      'Execute an Api endpoint routine in dev with a test payload and caller, to verify what it returns, rejects or throws. Needs a data set (data) or cli.agentTools.allowWriteRequests: routines are not classified read-only. A :reject or :throw comes back as data (success: false, status "reject" or "error" with the routine\'s own error). Pass system: true to run it as a cron or detached run does: no user, auth not checked, InternalApi allowed. Nested CallApi steps with detached: true still dispatch over HTTP and need CRON_SECRET on the dev server.' +
       CALLER_NOTE,
     inputSchema: {
       endpointId: z.string().describe('The Api endpoint id.'),

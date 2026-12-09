@@ -51,6 +51,30 @@ const mockReviewPage = vi.fn();
 vi.doMock('./reviewPage.js', () => ({
   default: mockReviewPage,
 }));
+// A data set caller loads a data set into the dev server's memory store; both
+// are mocked so the test checks which database the request runs on.
+const mockReadDataSet = vi.fn();
+const mockOpenDataSession = vi.fn();
+// readDataSet is mocked, so the plugin connection map it would take is never read.
+vi.doMock('./readConnectionPlugins.js', () => ({ default: async () => ({}) }));
+vi.doMock('@lowdefy/test-utils/dataSets', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getDataStore: async () => ({}),
+  openDataSession: mockOpenDataSession,
+  readDataSet: mockReadDataSet,
+}));
+vi.doMock('./readDevAuthMode.js', () => ({
+  default: () => ({ authConfigured: true, mockUserActive: false }),
+}));
+
+function mockRequestType({ requestType, meta }) {
+  mockReadBuildArtifact.mockImplementation(({ name }) => {
+    if (name === 'plugins/requestSchemas.json') {
+      return { [requestType]: { meta } };
+    }
+    return { type: requestType };
+  });
+}
 
 const { ConfigError, UserError } = await import('@lowdefy/errors');
 const { default: runRequest } = await import('./runRequest.js');
@@ -143,6 +167,48 @@ test('runRequest refuses a write request for an impersonated caller too', async 
 
   expect(result.refused).toBe(true);
   expect(mockCreateLowdefyContext).not.toHaveBeenCalled();
+});
+
+test('runRequest refuses a request type that declares neither a read nor a write, such as an HTTP call', async () => {
+  mockRequestType({ requestType: 'AxiosHttp', meta: { checkRead: false, checkWrite: false } });
+
+  const result = await runRequest({ pageId: 'home', requestId: 'send_message', honoContext });
+
+  expect(result).toEqual({
+    refused: true,
+    reason:
+      'Request type "AxiosHttp" does not declare a read (checkRead: true), so it may write or reach an outside service, and agent write access is disabled.',
+    howToEnable:
+      'Pass "data" to run it on a data set\'s own database, which needs no opt-in, or set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
+  });
+  expect(mockCallRequest).not.toHaveBeenCalled();
+});
+
+test('runRequest runs a write request on a data set without agent write access', async () => {
+  mockRequestType({
+    requestType: 'MongoDBInsertOne',
+    meta: { checkRead: false, checkWrite: true },
+  });
+  const session = { id: 'session1', state: 'open' };
+  const close = vi.fn(async () => {});
+  mockReadDataSet.mockResolvedValue({ name: 'crm', users: { member: { id: 'u_member' } } });
+  mockOpenDataSession.mockResolvedValue({ cookie: 'session1', session, close });
+
+  const result = await runRequest({
+    pageId: 'home',
+    requestId: 'insert_row',
+    user: 'member',
+    data: 'crm',
+    honoContext,
+  });
+
+  expect(result.refused).toBe(false);
+  expect(mockCallRequest).toHaveBeenCalledTimes(1);
+  expect(mockCreateLowdefyContext).toHaveBeenCalledWith(
+    expect.objectContaining({ dataSession: session })
+  );
+  expect(mockIsWriteRequestsAllowed).not.toHaveBeenCalled();
+  expect(close).toHaveBeenCalledTimes(1);
 });
 
 test('runRequest notes stale config when the page changed but the dev server has not rebuilt it', async () => {
