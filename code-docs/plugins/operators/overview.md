@@ -31,7 +31,6 @@ Operators are:
 | [@lowdefy/operators-diff](./diff.md)               | Object diffing         | `_diff`                           |
 | [@lowdefy/operators-uuid](./uuid.md)               | UUID generation        | `_uuid`                           |
 | [@lowdefy/operators-yaml](./yaml.md)               | YAML parsing           | `_yaml_parse`, `_yaml_stringify`  |
-| [@lowdefy/operators-jsonata](./jsonata.md)         | JSONata queries        | `_jsonata`                        |
 
 ## Operator Syntax
 
@@ -118,6 +117,7 @@ These are from `@lowdefy/operators-js`:
 | `_subtract` | Subtract            |
 | `_multiply` | Multiply            |
 | `_divide`   | Divide              |
+| `_decimal`  | Exact decimal       |
 | `_math`     | Math operations     |
 
 ## Runtime Schema Validation

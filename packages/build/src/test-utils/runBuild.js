@@ -86,10 +86,6 @@ const testTypesMap = {
       apiKey: { package: '@lowdefy/plugin-better-auth' },
       jwt: { package: '@lowdefy/plugin-better-auth' },
     },
-    strategies: {
-      apiKey: { package: '@lowdefy/plugin-next-auth' },
-      jwt: { package: '@lowdefy/plugin-next-auth' },
-    },
   },
   operators: {
     client: {
@@ -103,6 +99,7 @@ const testTypesMap = {
     },
     server: {
       _payload: { package: '@lowdefy/operators-js' },
+      _response: { package: '@lowdefy/operators-js' },
       _step: { package: '@lowdefy/operators-js' },
     },
   },

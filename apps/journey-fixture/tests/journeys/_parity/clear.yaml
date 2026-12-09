@@ -1,0 +1,28 @@
+# Parity journeys for the clear step (LDF-1214), on the input_events page. A clear clicks a
+# MonthSelector's clear (x) button: the block stores null and fires onChange, then onClear. A block
+# with allowClear false shows no clear button, so the clear fails at its step in both runners. Each
+# runs in the browser and headless (packages/servers/server-dev/test/journeyFixture/
+# standInParity.test.mjs) and must end with the same state `log`. In a folder starting with "_" so
+# the suite's own runs, and harden, leave it out.
+- name: a clear empties a MonthSelector that holds a month, firing onChange, then onClear
+  pageId: input_events
+  steps:
+    - fill: { blockId: effective_to, value: '2099-12' }
+    - press: Enter
+    - clear: effective_to
+    - expect: { state: { path: effective_to, equals: null } }
+    - expect:
+        state:
+          path: log
+          equals:
+            - event: effective_to.onChange
+              holdsDate: true
+            - event: effective_to.onChange
+              holdsDate: false
+            - event: effective_to.onClear
+- name: a clear of a MonthSelector with allowClear false fails, naming the block
+  pageId: input_events
+  steps:
+    - fill: { blockId: locked_month, value: '2099-12' }
+    - press: Enter
+    - clear: locked_month

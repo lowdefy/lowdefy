@@ -14,8 +14,9 @@
   limitations under the License.
 */
 
-import { Storage } from '@google-cloud/storage';
 import { type } from '@lowdefy/helpers';
+
+import getStorage from './getStorage.js';
 
 function getBucket({ connection }) {
   const { bucket, client_email, private_key, projectId } = connection;
@@ -28,8 +29,7 @@ function getBucket({ connection }) {
   if (!type.isNone(client_email) && !type.isNone(private_key)) {
     config.credentials = { client_email, private_key };
   }
-  const storage = new Storage(config);
-  return storage.bucket(bucket);
+  return getStorage(config).bucket(bucket);
 }
 
 export default getBucket;

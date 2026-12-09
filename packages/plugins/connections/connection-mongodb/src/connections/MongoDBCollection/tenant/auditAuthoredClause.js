@@ -17,10 +17,12 @@
 import { ConfigError } from '@lowdefy/errors';
 import { type } from '@lowdefy/helpers';
 
-// The audit half of `tenant: authored` (amendment-1): the wall never rewrites
-// the inside of a stage, so stages the prepended $match can not scope carry a
-// developer-authored tenant clause instead - and the wall refuses to run the
-// request unless that clause is present, on the tenant field, with a value
+// The audit half of `tenant: authored` (amendment-1): the wall does not
+// rewrite the inside of these stages (its one in-stage merge is a leading
+// $text match, see injectTenantIntoPipeline.js), so stages the prepended
+// $match can not scope carry a developer-authored tenant clause instead - and
+// the wall refuses to run the request unless that clause is present, on the
+// tenant field, with a value
 // strictly equal to the resolved verdict. A mistake is a refused request with
 // the fix in the error message - never an unscoped query, never a silent
 // blank.

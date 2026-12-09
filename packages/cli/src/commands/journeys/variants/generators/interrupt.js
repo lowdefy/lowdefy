@@ -21,7 +21,7 @@ import findSubmitClick from '../findSubmitClick.js';
 import targetName from '../targetName.js';
 import writeCall from '../writeCall.js';
 
-const INTERACTION_STEPS = ['click', 'open', 'press', 'back', 'goto', 'fill', 'select'];
+const INTERACTION_STEPS = ['click', 'open', 'press', 'back', 'goto', 'fill', 'select', 'clear'];
 
 // A full load of the start page, with its path values and query.
 function reloadStep({ journey }) {

@@ -87,6 +87,18 @@ const typeManifest = {
       package: '@lowdefy/actions-core',
       version: 7,
     },
+    McpOpenLink: {
+      package: '@lowdefy/actions-core',
+      version: 7,
+    },
+    McpSendMessage: {
+      package: '@lowdefy/actions-core',
+      version: 7,
+    },
+    McpUpdateModelContext: {
+      package: '@lowdefy/actions-core',
+      version: 7,
+    },
     OAuthConsent: {
       package: '@lowdefy/actions-core',
       version: 7,
@@ -551,6 +563,10 @@ const typeManifest = {
       package: '@lowdefy/operators-js',
       version: 7,
     },
+    _decimal: {
+      package: '@lowdefy/operators-js',
+      version: 7,
+    },
     _divide: {
       package: '@lowdefy/operators-js',
       version: 7,
@@ -640,6 +656,10 @@ const typeManifest = {
       version: 7,
     },
     _math: {
+      package: '@lowdefy/operators-js',
+      version: 7,
+    },
+    _mcp: {
       package: '@lowdefy/operators-js',
       version: 7,
     },
@@ -761,10 +781,6 @@ const typeManifest = {
     },
     _diff: {
       package: '@lowdefy/operators-diff',
-      version: 7,
-    },
-    _jsonata: {
-      package: '@lowdefy/operators-jsonata',
       version: 7,
     },
     _mql: {

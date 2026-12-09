@@ -39,7 +39,9 @@ import isInteractiveControl from './isInteractiveControl.js';
 import isMountEventName from './isMountEventName.js';
 import isTraceId from './isTraceId.js';
 import { isReserved, ReservedKeyError } from './ReservedKeyError.js';
+import isViewSourceOrigin from './isViewSourceOrigin.js';
 import joinPath from './joinPath.js';
+import mcpViewOperators from './mcpViewOperators.js';
 import journeyTargetSelectors from './journeyTargetSelectors.js';
 import LRUCache from './LRUCache.js';
 import mapPlainValues from './mapPlainValues.js';
@@ -55,6 +57,7 @@ import parseRowIndex from './parseRowIndex.js';
 import projectCaughtError from './projectCaughtError.js';
 import rolesHash from './rolesHash.js';
 import serializer from './serializer.js';
+import serializeSelectorValue from './serializeSelectorValue.js';
 import set from './set.js';
 import setKey from './setKey.js';
 import splitPath from './splitPath.js';
@@ -95,7 +98,9 @@ export {
   isMountEventName,
   isTraceId,
   isReserved,
+  isViewSourceOrigin,
   joinPath,
+  mcpViewOperators,
   journeyTargetSelectors,
   LRUCache,
   mapPlainValues,
@@ -112,6 +117,7 @@ export {
   ReservedKeyError,
   rolesHash,
   serializer,
+  serializeSelectorValue,
   set,
   setKey,
   splitPath,

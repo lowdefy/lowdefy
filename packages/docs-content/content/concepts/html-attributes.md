@@ -18,7 +18,7 @@ The attributes work on HTML from anywhere: page config, `_nunjucks` templates, r
 | `data-status="success"` | any element | A status dot before the text. |
 | `data-time="relative"` | `<time datetime>` | A date as relative, date, datetime, time or a dayjs format. |
 | `data-format="currency"` | any element | The element's number as number, currency, percent, compact or bytes. |
-| `data-avatar="Jane Doe"` | any element, `<img>` | Initials in a theme colour; a fallback for a broken image. |
+| `data-avatar="Jane Doe"` | any element, `<img>` | Initials in a theme colour; a fallback for a broken image. `data-avatar-seed` picks the colour from an id. |
 | `data-copy` | any element | A copy button for the element's text or the attribute's value. |
 | `data-truncate="2"` | block element | Clamps text to 1–6 lines, with the full text in a tooltip when it is cut off. |
 | `data-tone="secondary"` | any element | Text in a theme tone: secondary, tertiary, quaternary, success, warning, error or info. |
@@ -74,7 +74,7 @@ Popovers close on a click outside, on Escape, on a second click on the trigger, 
 
 ## Events
 
-In `ClickableHtml`, an element with `data-event="onName"` fires the block event `onName` when clicked, and its default browser action is prevented. The event object holds the element's other `data-*` attributes with snake_case keys, so `data-event="onEdit" data-record-id="42"` gives `{ record_id: "42" }`. Targets that are not links or buttons become keyboard focusable, and Enter or Space clicks them. `Html` fires no events.
+In `ClickableHtml`, an element with `data-event="onName"` fires the block event `onName` when clicked, and its default browser action is prevented. The event object holds the element's other `data-*` attributes with snake_case keys, so `data-event="onEdit" data-id="42" data-record-type="invoice"` gives `{ id: "42", record_type: "invoice" }`. Targets that are not links or buttons become keyboard focusable, and Enter or Space clicks them. A [journey](/config-tests#targets) names the element by its event and its `data-id`: `{ blockId, control: onEdit, rowKey: "42" }`. `Html` fires no events.
 
 The block's `dataEvents` property lists the events its HTML may fire. A `data-event` whose name is not listed does nothing, and a click on it logs a console warning; with no `dataEvents` the HTML fires no events. List an event by name, or as `{ name, confirm }` to make every click on it ask first (see [Confirm before an event](#confirm-before-an-event)):
 
@@ -123,6 +123,8 @@ For a page with a [`path`](/page-paths), give the values of its placeholders in 
 Lowdefy builds the page's URL from its path, so this link opens `/tickets/support/1234` for a page with `path: tickets/{space}/{ticket_id}`. The page reads the values with [`_path_params`](/_path_params). Use single quotes around the attribute so the JSON can use double quotes. When `data-path-params` is not a JSON object, the link is not set and a warning is logged to the browser console. When `data-path-params` is a JSON object as written in your config, the build checks that it gives every placeholder of the page a value. An attribute that only becomes JSON when the HTML renders is checked when the link is set, and a missing value fails with an error naming the page and the placeholder.
 
 The build checks every `data-page-id` it can read in your config, including HTML built by API endpoints, and warns when a page does not exist, with a suggestion for a likely typo. Values built from templates, such as `data-page-id="{{ page }}"`, are not checked. Inside a module, build the page id with `_module.pageId` (for example in a `_string.concat`); the build checks the resolved id.
+
+Each warning points at the object or array whose string holds the link, so `~ignoreBuildChecks: [link-refs]` on that node, or on a parent of it, silences the links under that node and leaves the rest of the endpoint or block checked. Use it for HTML another app shows, such as an event a shared routine writes with a link to a page only the other app has. The key works inside an endpoint a module generates too, when it sits in the config the module was given, and the build takes it off the config, so it never reaches a request.
 
 Use `data-page-id` to write a link. When you already have a whole URL, for example a notification's stored `link` field, `data-link` opens it without reloading the app. The path is relative to the app, like the `Link` action's `url`, so Lowdefy adds the `basePath`. The build does not check `data-link` paths.
 
@@ -205,15 +207,18 @@ The date can be an ISO string, anything dayjs parses, or epoch milliseconds (12 
 
 ## Avatars
 
-`data-avatar` renders a person's initials in a theme colour picked from their name, the same initials and colour as the ag-grid block's `avatar` cells. No image service is called.
+`data-avatar` renders a person's initials in a theme colour picked from their name, the same initials and colour as an `avatar` cell in the ag-grid and Table blocks. No image service is called.
 
 ```html
 <span data-avatar="{{ name }}"></span> {{ name }}
 <img data-avatar="{{ name }}" src="{{ picture }}">
 <span data-avatar="{{ name }}" data-avatar-shape="square"></span>
+<span data-avatar="{{ name }}" data-avatar-seed="{{ _id }}"></span>
 ```
 
 On an `<img>`, the initials replace the image when it has no `src` or fails to load. The avatar is 24px by default; set `style="--lf-avatar-size: 40px; --lf-avatar-font-size: 16px"` to resize it. Next to the visible name the avatar is hidden from screen readers; on its own it is announced by the name.
+
+`data-avatar-seed` picks the colour from an id instead of the name, so a person keeps their colour when their name changes. Given the same id, the avatar has the same colour as an `avatar` cell whose `idField` resolves to it, so a table and the dialog beside it show a person in one colour. The initials and the name screen readers hear still come from `data-avatar`. An empty seed colours by the name. On an `<img>`, the initials that replace a broken image keep the seed.
 
 ## Copy to clipboard
 

@@ -26,6 +26,11 @@ import { ConfigError } from '@lowdefy/errors';
 // operator-composed pipeline is invisible here and passes silently); this
 // check raises the same refusal at build for the common literal case, so
 // `lowdefy build` and CI catch it before deploy.
+//
+// A leading `$match` that holds `$text` is first-stage-only too, but it is
+// not in this list and is never refused here: the wall scopes it
+// mechanically by ANDing the tenant equality into that `$match`
+// (injectTenantIntoPipeline), so the request needs no `tenant: authored`.
 const AUTHORED_ENTRY_STAGES = ['$search', '$searchMeta', '$vectorSearch', '$geoNear'];
 
 function validateTenantPipelineEntry({ config, location, tenantConnectionIds, configKey }) {

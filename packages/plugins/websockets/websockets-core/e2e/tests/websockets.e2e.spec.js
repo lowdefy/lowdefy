@@ -34,9 +34,26 @@ test.describe('Interval source', () => {
       .toBeGreaterThan(count1);
   });
 
-  test('channel state resets and resubscribes after navigating away and back', async ({
+  test('onSubscribe gets resubscribed false on mount and true after a reconnect', async ({
     page,
   }) => {
+    const connections = [];
+    await page.routeWebSocket(/\/api\/websocket/, (ws) => {
+      ws.connectToServer();
+      connections.push(ws);
+    });
+    await navigateToTestPage(page, 'interval');
+    await expect(getBlock(page, 'resubscribed_status')).toHaveText('resubscribed:false');
+
+    // The page's socket drops, as when the platform ends the connection.
+    await connections[0].close();
+    await expect(getBlock(page, 'resubscribed_status')).toHaveText('resubscribed:true', {
+      timeout: 10000,
+    });
+    expect(connections).toHaveLength(2);
+  });
+
+  test('channel state resets and resubscribes after navigating away and back', async ({ page }) => {
     await navigateToTestPage(page, 'interval');
     await expect(getBlock(page, 'last_tick')).not.toHaveText('tick:none', { timeout: 10000 });
     await navigateToTestPage(page, 'chat');
