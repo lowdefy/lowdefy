@@ -59,6 +59,9 @@ const received = [];
 const proxied = [];
 // Each page's script: the URLs it tries on the dev server's port under other hosts.
 const pageTargets = {};
+// The pages the tests open. The page served is built from the name in this list, never from
+// the request's own text.
+const PAGE_IDS = ['first', 'second', 'loopback'];
 
 function devServerHandler(req, res) {
   received.push({ host: req.headers.host, url: req.url });
@@ -75,7 +78,12 @@ function devServerHandler(req, res) {
     res.end('{}');
     return;
   }
-  const pageId = req.url.slice(1);
+  const pageId = PAGE_IDS.find((id) => id === req.url.slice(1));
+  if (pageId === undefined) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
   // The page loads its chunk, tries every other host of the dev server and a site on another
   // port through the proxy, then marks itself ready.
   // The empty icon keeps Chromium from asking for /favicon.ico, which on Linux it does on every

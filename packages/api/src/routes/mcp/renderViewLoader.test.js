@@ -92,7 +92,9 @@ const hostContext = {
 // host's sandbox frame: a window that records what is posted to the host, a
 // document that records what is added to it, and the app's boot route.
 function runLoader({ fetch }) {
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(
+    (match) => match[1]
+  );
   const posted = [];
   const body = createElement('body');
   const root = createElement('div');
