@@ -755,6 +755,24 @@ async function resolveModuleIdOperator(node, ctx) {
   return node;
 }
 
+// Resolves, in place, each var of a ref whose value is an object or an array.
+async function resolveRefVarKeys({ vars, refDef, ctx }) {
+  await Promise.all(
+    Object.keys(vars).map(async (varKey) => {
+      if (type.isObject(vars[varKey]) || type.isArray(vars[varKey])) {
+        // Under prepare (deferModuleRefs), nested module refs inside this ref's
+        // vars become entryRef records too. Extend the path with a reserved
+        // segment so their coordinates are unique (distinct from this ref's own
+        // record) and recognizably nested (slot: null — their placeholder lives
+        // in the prepared body, not in consumerVars).
+        const varCtx =
+          ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars').child(varKey) : ctx;
+        vars[varKey] = await resolve(vars[varKey], varCtx);
+      }
+    })
+  );
+}
+
 // Steps 1–7: scope-dependent prepare — resolves path/vars/key, normalises module
 // paths, updates refMap, and checks for package-root escapes and circular refs.
 // Returns the fully-resolved refDef; all side-effects (unresolvedRefVars, refMap)
@@ -786,28 +804,20 @@ async function prepareRef(node, ctx) {
     const varCtx = ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars') : ctx;
     refDef.vars = (await resolve(refDef.vars, varCtx)) ?? {};
   } else if (type.isObject(refDef.vars) && !type.isUndefined(refDef.vars._var)) {
-    // A _var at the root of vars passes the parent's var as the whole vars
-    // object (vars: { _var: config }). Ref vars are spread and merged as an
-    // object, so a var that is not a plain object (null, a string, an array)
-    // passes no vars.
+    // A _var at the root of vars passes the parent's var as the vars object
+    // (vars: { _var: config }). Keys beside it, such as the consumer vars a
+    // module component injects into its file _ref, are merged over it. Ref
+    // vars are spread and merged as an object, so a var that is not a plain
+    // object (null, a string, an array) adds no vars.
+    const { _var: rootVarArgs, ...besideVars } = refDef.vars;
+    const rootVarNode = { _var: rootVarArgs };
+    setNonEnumerableProperty(rootVarNode, '~l', refDef.vars['~l']);
     const varCtx = ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars') : ctx;
-    const resolvedVars = await resolve(refDef.vars, varCtx);
-    refDef.vars = type.isObject(resolvedVars) ? resolvedVars : {};
+    const rootVar = await resolve(rootVarNode, varCtx);
+    await resolveRefVarKeys({ vars: besideVars, refDef, ctx });
+    refDef.vars = { ...(type.isObject(rootVar) ? rootVar : {}), ...besideVars };
   } else {
-    await Promise.all(
-      varKeys.map(async (varKey) => {
-        if (type.isObject(refDef.vars[varKey]) || type.isArray(refDef.vars[varKey])) {
-          // Under prepare (deferModuleRefs), nested module refs inside this ref's
-          // vars become entryRef records too. Extend the path with a reserved
-          // segment so their coordinates are unique (distinct from this ref's own
-          // record) and recognizably nested (slot: null — their placeholder lives
-          // in the prepared body, not in consumerVars).
-          const varCtx =
-            ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars').child(varKey) : ctx;
-          refDef.vars[varKey] = await resolve(refDef.vars[varKey], varCtx);
-        }
-      })
-    );
+    await resolveRefVarKeys({ vars: refDef.vars, refDef, ctx });
   }
   if (type.isObject(refDef.key)) {
     refDef.key = await resolve(cloneWithMarkers(refDef.key), ctx);
