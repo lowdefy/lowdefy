@@ -19,6 +19,8 @@ import os from 'os';
 import path from 'path';
 import { vi, afterAll, expect, test } from 'vitest';
 
+import { journeyActorToken } from '../server/auth/journeyActor.js';
+
 // A real screenshot needs an installed browser, which jest can't rely on, so
 // this only covers the error paths: bad input, and chromium.launch failing
 // (the "no browser installed" case). chromium.launch is mocked so the real
@@ -33,10 +35,11 @@ vi.doMock('./installHeadlessShell.js', () => ({ default: () => null }));
 // are mocked so the test checks who the page opens as and on which database.
 const mockReadDataSet = vi.fn();
 const mockOpenDataSession = vi.fn();
-vi.doMock('./dataSets/readDataSet.js', () => ({ default: mockReadDataSet }));
-vi.doMock('./dataSets/getDataStore.js', () => ({ default: async () => ({}) }));
-vi.doMock('./dataSets/openDataSession.js', () => ({
-  default: mockOpenDataSession,
+vi.doMock('@lowdefy/test-utils/dataSets', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getDataStore: async () => ({}),
+  openDataSession: mockOpenDataSession,
+  readDataSet: mockReadDataSet,
 }));
 
 // lib/build/config.js reads build/config.json from process.cwd() at import
@@ -271,9 +274,13 @@ test("screenshotPage renders as a data set user, on the data set's own database"
     expect(mockReadDataSet).toHaveBeenCalledWith(expect.objectContaining({ name: 'crm' }));
     expect(mockOpenDataSession).toHaveBeenCalledWith({
       dataSet: { name: 'crm', users: { member } },
+      logger: expect.anything(),
     });
     const headless = cookies.find((cookie) => cookie.name === 'lowdefy_headless_user');
-    const caller = JSON.parse(Buffer.from(headless.value, 'base64').toString());
+    expect(headless.httpOnly).toBe(true);
+    const [token, payload] = headless.value.split('.');
+    expect(token).toEqual(journeyActorToken);
+    const caller = JSON.parse(Buffer.from(payload, 'base64').toString());
     expect(caller.explicit).toBe(true);
     expect(caller.user).toMatchObject({ id: 'u_member', roles: ['member'] });
     expect(cookies.map((cookie) => cookie.name)).toContain('lowdefy_journey_data');

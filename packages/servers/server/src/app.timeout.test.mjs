@@ -55,7 +55,7 @@ vi.doMock('./routes/mountOauthDiscovery.js', () => ({ default: () => {} }));
 vi.doMock('./routes/request.js', () => ({ default: slowHandler }));
 vi.doMock('./routes/usage.js', () => ({ default: handler }));
 vi.doMock('./routes/user.js', () => ({ default: handler }));
-vi.doMock('./routes/websocket.js', () => ({ default: handler }));
+vi.doMock('./routes/websocket.js', () => ({ default: () => handler }));
 vi.doMock('./routes/wellKnownFallback.js', () => ({ default: handler }));
 vi.doMock('./html/renderPage.js', () => ({
   default: (c) => c.html('<html></html>'),
@@ -78,6 +78,7 @@ vi.doMock('./middleware/sentry.js', () => ({ default: passThrough }));
 vi.doMock('../lib/build/appMeta.js', () => ({ default: { buildId: 'build-1' } }));
 vi.doMock('../lib/build/auth.js', () => ({ default: { configured: false } }));
 vi.doMock('../lib/build/theme.js', () => ({ default: {} }));
+vi.doMock('../lib/build/mcp.js', () => ({ default: { views: { configured: false } } }));
 vi.doMock('../lib/build/config.js', () => ({
   default: { requestTimeout: REQUEST_TIMEOUT_MS },
 }));

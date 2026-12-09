@@ -22,11 +22,21 @@ import getCollectionWriteStage from './getCollectionWriteStage.js';
 import { auditSearchCompound, auditMqlEquality } from './auditAuthoredClause.js';
 
 // Recursive tenant injection over the whole pipeline tree - not a pass over
-// the top-level stage array. The wall has exactly ONE pipeline move:
-// prepending { $match: { <field>: <value> } } at a pipeline entry - the root
-// pipeline and every $lookup/$unionWith sub-pipeline entry, recursing through
-// $facet branches to any depth. It never rewrites the inside of a stage:
-// injected behavior must be obvious from that one documented rule.
+// the top-level stage array. The wall has one pipeline move, with one
+// documented exception: prepending { $match: { <field>: <value> } } at a
+// pipeline entry - the root pipeline and every $lookup/$unionWith
+// sub-pipeline entry, recursing through $facet branches to any depth. Apart
+// from the exception below it never rewrites the inside of a stage: injected
+// behavior must be obvious from the documented rule.
+//
+// The exception is an entry $match that holds $text. MongoDB runs a $text
+// match only as a pipeline's first stage, so nothing can be prepended before
+// it. The wall instead ANDs the tenant equality into that stage -
+// { $match: { $and: [<authored match>, { <field>: <value> }] } } - and
+// prepends nothing. That is the filter the prepend would have given (two
+// $match stages in a row are the $and of their filters) and the shape
+// applyTenantToFilter gives a find, so the author still never writes the
+// tenant and the request needs no `tenant: authored`.
 //
 // Stages the prepend can not scope are the request author's (amendment-1):
 // - First-stage-only entry stages ($search, $searchMeta, $vectorSearch,
@@ -72,6 +82,19 @@ function refusalError({ stageKey, field, position }) {
 ${snippet}
 then declare "tenant: authored" on the request to confirm it owns its organization scoping.`
   );
+}
+
+// Whether a $match body holds a $text operator, at any depth. The scan is
+// key-based and errs toward true: the merge it selects filters exactly as the
+// prepend does, so a match that only looks like a text search is still walled.
+function holdsText(node) {
+  if (type.isArray(node)) {
+    return node.some(holdsText);
+  }
+  if (!type.isObject(node)) {
+    return false;
+  }
+  return Object.entries(node).some(([key, value]) => key === '$text' || holdsText(value));
 }
 
 function injectTenantIntoPipeline({ pipeline, tenant }) {
@@ -183,6 +206,16 @@ function injectTenantIntoPipeline({ pipeline, tenant }) {
       // No prepend before (invalid - the stage must be first) and no trailing
       // $match after: the audited authored clause is the enforcement.
       return transformed;
+    }
+    if (type.isObject(first) && holdsText(first.$match)) {
+      // A $text match must stay first: AND the tenant equality into it rather
+      // than prepend. transformStage has already refused an authored tenant
+      // field in this $match, and the top-level $and can not be widened by
+      // anything inside the authored half.
+      return [
+        { ...first, $match: { $and: [first.$match, { [field]: value }] } },
+        ...transformed.slice(1),
+      ];
     }
     return [tenantMatch(), ...transformed];
   }

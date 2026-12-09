@@ -61,6 +61,8 @@ vi.doMock('../../build/logger.js', () => ({
 vi.doMock('../auth/getStrategies.js', () => ({
   default: () => [],
 }));
+// An app with no MCP App view: the upgrade's origin check reads no view origins.
+vi.doMock('../../../src/lib/getViewOrigins.js', () => ({ default: () => [] }));
 
 process.env.SENTRY_DSN = 'https://public@o0.ingest.sentry.io/1';
 process.env.LOWDEFY_SECRET_API_KEY = secret;
@@ -76,7 +78,7 @@ const { default: captureSentryError } = await import('./captureSentryError.js');
 const { default: sentryMiddleware } = await import('../../../src/middleware/sentry.js');
 const { default: upgradeIsolationScope } =
   await import('../../../src/middleware/upgradeIsolationScope.js');
-const { default: websocketHandler } = await import('../../../src/routes/websocket.js');
+const { default: createWebsocketHandler } = await import('../../../src/routes/websocket.js');
 const { default: createErrorHandler } = await import('../../../src/middleware/errorHandler.js');
 
 const sentry = await initSentryServer();
@@ -672,7 +674,7 @@ test('concurrent websockets each scrub their errors and spans with their own mar
     });
     return next();
   });
-  app.get('/api/websocket', websocketHandler);
+  app.get('/api/websocket', createWebsocketHandler());
   app.get('/api/websocket', (c) => c.text('Expected a WebSocket upgrade.', 426));
   const wss = new WebSocketServer({ noServer: true });
   const server = serve({

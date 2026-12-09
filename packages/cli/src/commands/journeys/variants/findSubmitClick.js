@@ -21,7 +21,7 @@ import findBlockConfig from './findBlockConfig.js';
 import { targetBlockId } from './stepTarget.js';
 import targetName from './targetName.js';
 
-const INTERACTION_STEPS = ['click', 'open', 'press', 'back', 'goto', 'fill', 'select'];
+const INTERACTION_STEPS = ['click', 'open', 'press', 'back', 'goto', 'fill', 'select', 'clear'];
 const NO_SUBMIT = 'no submit click: no click followed by a wait for a write request';
 
 function waitedRequest({ steps, index }) {

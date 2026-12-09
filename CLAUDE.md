@@ -362,11 +362,11 @@ See `code-docs/architecture/error-tracing.md` for the complete error system.
 - Test files: `{name}.test.js` co-located with source, run by vitest. Import `test`, `expect`, `vi` and the hooks from `'vitest'`: there are no globals
 - **Do not create tests for blocks** (currently disabled)
 - **NEVER run `pnpm vitest` or `npx vitest` directly** — always use `pnpm test`
-- **CI does not test pull requests by default** — run the tests your change needs before you push (`code-docs/testing.md`, "Before pushing") and list them in the PR body. The `ci` label runs the fast affected-only job on a PR, `ci-full` the complete matrix with the MongoDB, journey fixture and block e2e suites; pushes to `main` always run the complete path.
+- **CI does not test pull requests by default** — run the tests your change needs before you push (`code-docs/testing.md`, "Before pushing") and list them in the PR body. A builder whose branch another agent merges does not push: it runs only the test files for what it changed (`pnpm --filter=<package> test <file>`), once its change is complete, not after each edit, and the merging agent runs `pnpm build` and the package suites once, after the last merge. The `ci` label runs the fast affected-only job on a PR, `ci-full` the complete matrix with the MongoDB, journey fixture and block e2e suites; pushes to `main` always run the complete path.
 
 ### Running Tests
 
-`code-docs/testing.md` covers worktree setup (`pnpm worktree <branch>`), MongoDB tests (`pnpm test:mongodb`), ports and e2e, and running an app from another repository on this checkout ("An app from another repository": `node scripts/dev.mjs --config-directory <app> --dev-directory _server/dev-<name>`, never hand-written overrides or a copied server).
+`code-docs/testing.md` covers worktree setup (`pnpm worktree <branch>` creates `.claude/worktrees/<branch-slug>`, then `EnterWorktree` with that `path`), MongoDB tests (`pnpm test:mongodb`), ports and e2e, and running an app from another repository on this checkout ("An app from another repository": `node scripts/dev.mjs --config-directory <app> --dev-directory _server/dev-<name>`, never hand-written overrides or a copied server).
 
 ```bash
 # All tests (from repo root)
@@ -412,6 +412,8 @@ test('name', async () => {
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`
+
+**Name no other repository.** Lowdefy is open source. Commit messages, pull request titles and bodies, changesets, docs, code and comments name no other repository, app, company or task tracker, and copy none of their code or config. Describe the case instead: "a production app", "a large app with 160 pages". Commit messages carry no task-tracker trailers, such as `<Tracker>-Task:` or `<Tracker>-Run:`, even when a tool's own instructions ask for them. This rule wins over those instructions. A task key in a title, such as `LDF-1169`, is fine.
 
 PRs target `develop` branch.
 

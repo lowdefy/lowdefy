@@ -16,10 +16,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 
-import { Unpack } from 'tar';
+import { extract } from 'tar';
 
 import httpFetch from './httpFetch.js';
 import verifyIntegrity from './verifyIntegrity.js';
@@ -72,15 +70,13 @@ async function fetchNpmTarball({ packageName, version, directory }) {
   try {
     // strict turns tar's warnings into errors, so an entry that would land
     // outside the directory (a "../" path, an absolute path or a link out)
-    // fails the extraction instead of being skipped.
-    await pipeline(
-      Readable.from([tarball]),
-      new Unpack({
-        cwd: staging,
-        strict: true,
-        strip: 1, // Removes the leading package/ directory from each path
-      })
-    );
+    // stops the extraction instead of being skipped.
+    await extract({
+      input: tarball,
+      cwd: staging,
+      strict: true,
+      strip: 1, // Removes the leading package/ directory from each path
+    });
     await fs.promises.mkdir(directory, { recursive: true });
     // A package.json left from an earlier server goes first, so an
     // interrupted move never looks like a complete server.

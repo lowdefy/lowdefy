@@ -180,6 +180,23 @@ test('a broadcast error frame passes its message to the subscription onError han
   expect(handlers.onError).toHaveBeenCalledWith('WebSocket: Something went wrong.');
 });
 
+// The server sends the feed's subscribed frame again when its source is back after an
+// outage, so the page's onSubscribe fires and it can fetch what it missed.
+test('a subscribed frame for a feed already subscribed calls onConnected again', async () => {
+  const { client, open, receive } = createTestClient();
+  const handlers = createHandlers();
+  const promise = client.subscribe({ handlers, payload: {}, websocketId: 'chat' });
+  open();
+  receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+  await promise;
+  receive({ type: 'error', websocketId: 'chat', message: 'Something went wrong.' });
+  receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+  expect(handlers.onConnected.mock.calls).toEqual([
+    [{ resubscribed: false }],
+    [{ resubscribed: true }],
+  ]);
+});
+
 test('an error frame without an error payload rejects with its message', async () => {
   const { client, open, receive } = createTestClient();
   const promise = client.publish({ payload: { a: 1 }, websocketId: 'chat' });
@@ -319,7 +336,8 @@ describe('subscribe ack timers', () => {
       { type: 'subscribe', websocketId: 'chat', payload: {}, requestId: 's2' },
     ]);
     receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
-    expect(handlers.onConnected).toHaveBeenCalledTimes(1);
+    // The caller already heard the timeout, so this ack is a resubscribe.
+    expect(handlers.onConnected.mock.calls).toEqual([[{ resubscribed: true }]]);
     receive({ type: 'message', websocketId: 'chat', payload: 'hello' });
     expect(handlers.onMessage).toHaveBeenCalledWith('hello');
 
@@ -731,6 +749,61 @@ describe('subscribe ack timers', () => {
   });
 });
 
+describe('onConnected resubscribed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test('the first ack is not a resubscribe and the ack after a reconnect is', () => {
+    const { client, close, open, receive } = createTestClient();
+    const handlers = createHandlers();
+    client.subscribe({ handlers, payload: {}, websocketId: 'chat' });
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+    expect(handlers.onConnected.mock.calls).toEqual([[{ resubscribed: false }]]);
+
+    close();
+    vi.advanceTimersByTime(0);
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
+    expect(handlers.onConnected.mock.calls).toEqual([
+      [{ resubscribed: false }],
+      [{ resubscribed: true }],
+    ]);
+  });
+
+  test('a first subscribe whose socket closed before its ack is not a resubscribe when acked after the reconnect', () => {
+    const { client, close, open, receive } = createTestClient();
+    const handlers = createHandlers();
+    client.subscribe({ handlers, payload: {}, websocketId: 'chat' });
+    open();
+    close();
+    vi.advanceTimersByTime(0);
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
+    expect(handlers.onConnected.mock.calls).toEqual([[{ resubscribed: false }]]);
+  });
+
+  test('a subscribe with a new payload is acked as not a resubscribe', () => {
+    const { client, open, receive } = createTestClient();
+    const firstHandlers = createHandlers();
+    const secondHandlers = createHandlers();
+    client.subscribe({ handlers: firstHandlers, payload: { id: 1 }, websocketId: 'chat' });
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+
+    client.subscribe({ handlers: secondHandlers, payload: { id: 2 }, websocketId: 'chat' });
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's2' });
+    expect(secondHandlers.onConnected.mock.calls).toEqual([[{ resubscribed: false }]]);
+  });
+});
+
 test('the socket connects to the URL the host gives for the apiBase websocket path', () => {
   const { client, currentSocket } = createTestClient({ apiBase: '/app' });
   client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'feed' });
@@ -781,6 +854,139 @@ describe('auth transport', () => {
     close({ code: 4401 });
     vi.advanceTimersByTime(500);
     expect(currentSocket().args[2]).toEqual({ headers: { Authorization: 'Bearer second.sig' } });
+    vi.useRealTimers();
+  });
+});
+
+describe('a host that signs the handshake with subprotocols', () => {
+  function protocolHost(getToken) {
+    return {
+      websocketProtocols: vi.fn(async ({ renew }) => {
+        const token = await getToken({ renew });
+        return ['lowdefy.view', `lowdefy.view.bearer.${token}`];
+      }),
+    };
+  }
+
+  test('the socket is opened with the URL and the subprotocols the host gives, and no headers', async () => {
+    const host = protocolHost(() => 'first');
+    const { client, currentSocket, sockets } = createTestClient({
+      apiBase: 'https://app.example.com/crm',
+      host: { ...host, websocketUrl: (path) => path.replace(/^http/, 'ws') },
+    });
+    client.connect();
+    expect(sockets).toHaveLength(0);
+    await flushPromises();
+    expect(currentSocket().args).toEqual([
+      'wss://app.example.com/crm/api/websocket',
+      ['lowdefy.view', 'lowdefy.view.bearer.first'],
+    ]);
+    expect(host.websocketProtocols).toHaveBeenCalledWith({ renew: false });
+  });
+
+  test('a subscribe made while the subprotocols are asked for is sent once the socket opens', async () => {
+    const { client, open, sentFrames, sockets } = createTestClient({
+      host: protocolHost(() => 'first'),
+    });
+    const subscribed = track(
+      client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'chat' })
+    );
+    await flushPromises();
+    expect(sockets).toHaveLength(1);
+    const socket = open();
+    expect(sentFrames(socket)).toEqual([
+      { type: 'subscribe', websocketId: 'chat', payload: {}, requestId: 's1' },
+    ]);
+    expect(subscribed.state).toEqual('pending');
+  });
+
+  test('a reconnect after a drop carries the token held then, without asking for a new session', async () => {
+    vi.useFakeTimers();
+    let token = 'first';
+    const host = protocolHost(() => token);
+    const { client, close, currentSocket, open, sockets } = createTestClient({ host });
+    client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'chat' });
+    await vi.advanceTimersByTimeAsync(0);
+    open();
+    token = 'second';
+    close({ code: 1006 });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sockets).toHaveLength(2);
+    expect(currentSocket().args[1]).toEqual(['lowdefy.view', 'lowdefy.view.bearer.second']);
+    expect(host.websocketProtocols).toHaveBeenLastCalledWith({ renew: false });
+    vi.useRealTimers();
+  });
+
+  test('a reconnect after a caller change asks the host for a new session first', async () => {
+    vi.useFakeTimers();
+    const host = protocolHost(({ renew }) => (renew ? 'renewed' : 'first'));
+    const { client, close, currentSocket, open, sockets } = createTestClient({ host });
+    client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'chat' });
+    await vi.advanceTimersByTimeAsync(0);
+    open();
+    close({ code: 4401 });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sockets).toHaveLength(2);
+    expect(host.websocketProtocols).toHaveBeenLastCalledWith({ renew: true });
+    expect(currentSocket().args[1]).toEqual(['lowdefy.view', 'lowdefy.view.bearer.renewed']);
+    // The new session is asked for once: the connect after it opens does not.
+    // This is the second reconnect in a row, so its backoff is up to a second.
+    open();
+    close({ code: 1006 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sockets).toHaveLength(3);
+    expect(host.websocketProtocols).toHaveBeenLastCalledWith({ renew: false });
+    vi.useRealTimers();
+  });
+
+  test('a connection that never opened reconnects without asking for a new session, however often it fails', async () => {
+    vi.useFakeTimers();
+    const host = protocolHost(({ renew }) => (renew ? 'renewed' : 'held'));
+    const { client, close, currentSocket, open, receive, sockets } = createTestClient({ host });
+    client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'chat' });
+    await vi.advanceTimersByTimeAsync(0);
+    // The feed is live, then the app's socket goes away.
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat', requestId: 's1' });
+    close({ code: 1006 });
+    await vi.advanceTimersByTimeAsync(15 * 1000);
+    // Every handshake now fails: the browser reports only a close.
+    for (let attempt = 2; attempt <= 7; attempt += 1) {
+      expect(sockets).toHaveLength(attempt);
+      close({ code: 1006 });
+      await vi.advanceTimersByTimeAsync(15 * 1000);
+    }
+    expect(sockets).toHaveLength(8);
+    expect(currentSocket().args[1]).toEqual(['lowdefy.view', 'lowdefy.view.bearer.held']);
+    expect(host.websocketProtocols).toHaveBeenCalledTimes(8);
+    host.websocketProtocols.mock.calls.forEach(([options]) => {
+      expect(options).toEqual({ renew: false });
+    });
+    vi.useRealTimers();
+  });
+
+  test('a host that cannot sign the handshake is a failed connect, retried with backoff', async () => {
+    vi.useFakeTimers();
+    let fail = true;
+    const host = {
+      websocketProtocols: vi.fn(async () => {
+        if (fail) {
+          throw new Error('No session for you.');
+        }
+        return ['lowdefy.view', 'lowdefy.view.bearer.first'];
+      }),
+    };
+    const handlers = createHandlers();
+    const { client, sockets } = createTestClient({ host });
+    client.subscribe({ handlers, payload: {}, websocketId: 'chat' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sockets).toHaveLength(0);
+    expect(handlers.onDisconnected).toHaveBeenCalledTimes(1);
+    fail = false;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sockets).toHaveLength(1);
+    expect(host.websocketProtocols).toHaveBeenCalledTimes(2);
+    expect(host.websocketProtocols).toHaveBeenLastCalledWith({ renew: false });
     vi.useRealTimers();
   });
 });

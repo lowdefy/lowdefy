@@ -173,6 +173,7 @@ test('operator returns value with ~k present', () => {
           "lowdefyGlobal": {
             "global": true,
           },
+          "mcp": undefined,
           "menus": [
             {
               "menus": true,
@@ -262,6 +263,14 @@ test('undefined operator', () => {
   const parser = new WebParser({ context, operators });
   const res = parser.parse({ actions, args, arrayIndices, event, input, location });
   expect(res.output).toEqual(input);
+  expect(res.errors).toEqual([]);
+});
+
+test('a connection marker such as ~dec or _oid is data, and operators inside it run', () => {
+  const input = { amount: { '~dec': { _test: true } }, id: { _oid: { _test: true } } };
+  const parser = new WebParser({ context, operators });
+  const res = parser.parse({ actions, args, arrayIndices, event, input, location });
+  expect(res.output).toEqual({ amount: { '~dec': 'test' }, id: { _oid: 'test' } });
   expect(res.errors).toEqual([]);
 });
 

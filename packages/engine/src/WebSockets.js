@@ -182,12 +182,12 @@ class WebSockets {
         websocketId,
         payload: serializedPayload,
         handlers: {
-          onConnected: () => {
+          onConnected: ({ resubscribed }) => {
             this.replacing.delete(websocketId);
             channel.connected = true;
             channel.error = null;
             this.context._internal.update();
-            events.triggerEvent({ name: 'onSubscribe', event: {} });
+            events.triggerEvent({ name: 'onSubscribe', event: { resubscribed } });
           },
           onDisconnected: () => {
             channel.connected = false;
