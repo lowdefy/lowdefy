@@ -16,6 +16,8 @@
 
 import * as Sentry from '@sentry/browser';
 
+import sentryHttpDataCollection from '../../sentry/sentryHttpDataCollection.js';
+
 let initialized = false;
 
 function initSentryClient({ sentryDsn, sentryConfig }) {
@@ -39,6 +41,12 @@ function initSentryClient({ sentryDsn, sentryConfig }) {
   Sentry.init({
     dsn: sentryDsn,
     environment: config.environment || process.env.NODE_ENV || 'production',
+    // In the browser, userInfo: false also stops Sentry reading the user's IP address from each
+    // upload.
+    dataCollection: sentryHttpDataCollection,
+    // Sentry 11 attaches a stack trace to captured messages by default, which groups them into
+    // new issues; Lowdefy keeps the grouping it had.
+    attachStacktrace: false,
     tracesSampleRate: config.tracesSampleRate ?? 0.1,
     replaysSessionSampleRate: config.replaysSessionSampleRate ?? 0,
     replaysOnErrorSampleRate: config.replaysOnErrorSampleRate ?? 0.1,

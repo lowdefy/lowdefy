@@ -58,6 +58,7 @@ import requestTimeout from './middleware/requestTimeout.js';
 import sentryMiddleware from './middleware/sentry.js';
 import stampBuildId from './middleware/stampBuildId.js';
 import stampCaller from './middleware/stampCaller.js';
+import upgradeIsolationScope from './middleware/upgradeIsolationScope.js';
 import usageHandler from './routes/usage.js';
 import userHandler from './routes/user.js';
 import viewBootHandler from './routes/viewBoot.js';
@@ -97,13 +98,17 @@ function createApp({
   const logger = createLogger({ server: 'lowdefy' });
 
   // Liveness endpoint for container health checks and orchestrator probes. Registered
-  // before all middleware so probes skip auth, session, request logging, and Sentry.
+  // before all middleware so probes skip auth, session, request logging, and Sentry (Sentry's
+  // own request tracing ignores this path, in initSentryServer).
   app.get('/api/lowdefy-health', (c) => c.json({ status: 'ok' }));
 
   // Each request runs in its own credential scope: what it marks with _credential is scrubbed
   // from every log line written while it is handled.
   app.use('*', (c, next) => runInCredentialScope(next));
 
+  // A WebSocket upgrade gets a Sentry isolation scope of its own before the Sentry middleware
+  // writes to it; every other request already has one.
+  app.use('*', upgradeIsolationScope());
   app.use('*', sentryMiddleware());
 
   // An app with an MCP App view answers the view's origin with CORS headers on the
