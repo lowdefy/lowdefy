@@ -887,25 +887,72 @@ function createAuthMethods(lowdefy, auth) {
   // the chain stops here, like every other navigating method - a step after it
   // would race the page being replaced.
   //
-  // The engine copied the verify URL's whole query onto the landing URL, so the
-  // token and the three destinations are already on this page. The params exist
-  // to override them; each falls back to the query value, and errorCallbackURL
-  // falls back once more to the app's authPages.error, mirroring the default
-  // Login applies when it asks for the link.
+  // The engine wrote the verify URL's whole query into the landing URL's
+  // fragment, so the token and the three destinations are already on this page.
+  // A link emailed before the fragment carried them has them in the page query
+  // instead, so each falls back to that. The params exist to override them, and
+  // errorCallbackURL falls back once more to the app's authPages.error,
+  // mirroring the default Login applies when it asks for the link.
+  //
+  // The token travels in a form post, never in a URL: a browser sends no
+  // fragment, and the server turns the post into BetterAuth's verify request
+  // (handleAuthRequest), so no request log or Referer header holds the token.
+  // The token is cleared from the URL first, so it stays out of browser history.
+  //
+  // Clearing it means a second run cannot read it from the URL again, so the
+  // first run keeps what the link carried (magicLinkParams). A second click
+  // while the post is in flight sends nothing (magicLinkPosted): a second post
+  // would abort the first navigation after the server may already have spent
+  // the token, and the person would land on INVALID_TOKEN although signed in.
+  // A page the browser restores from its back-forward cache can post again,
+  // and the server answers that post as it answers any spent token.
+  let magicLinkParams = null;
+  let magicLinkPosted = false;
+
+  // A URL that carries a token is a new link, so it replaces what an earlier
+  // run kept; a URL without one is this page after a run cleared it.
+  function readMagicLinkParams(win) {
+    const fragment = new URLSearchParams(win.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(win.location.search);
+    if (magicLinkParams === null || fragment.has('token') || query.has('token')) {
+      magicLinkParams = { fragment, query };
+    }
+    return magicLinkParams;
+  }
+
   function magicLinkVerify({ callbackUrl, errorCallbackUrl, newUserCallbackUrl, token } = {}) {
-    const win = lowdefy._internal?.globals?.window;
-    const pageQuery = new URLSearchParams(win?.location?.search ?? '');
-    const verifyToken = type.isString(token) ? token : pageQuery.get('token');
+    const { globals } = lowdefy._internal;
+    const win = globals.window;
+    const doc = globals.document;
+    // The mobile shell signs in through the web sign-in page in a system sheet,
+    // where this runs in a browser. Its own screens have no history to clear
+    // and no form to post.
+    if (type.isNone(win.history) || type.isNone(doc?.createElement)) {
+      throw new Error(
+        'MagicLinkVerify runs only in a web browser. In the mobile app, sign-in goes through the sign-in sheet.'
+      );
+    }
+    // BetterAuth's mount, which AuthConfigured gives the client as
+    // `${basePath}/api/auth`.
+    const url = `${lowdefy.basePath ?? ''}/api/auth/magic-link/verify`;
+    if (magicLinkPosted) {
+      return stopChain({ url });
+    }
+    const { fragment: linkFragment, query: linkQuery } = readMagicLinkParams(win);
+    function readLinkParam(key) {
+      return linkFragment.get(key) ?? linkQuery.get(key);
+    }
+    const verifyToken = type.isString(token) ? token : readLinkParam('token');
     if (!type.isString(verifyToken) || verifyToken === '') {
       throw new Error(
-        'MagicLinkVerify requires a "token" param, or a "token" URL query parameter on the landing page the sign-in email links to.'
+        'MagicLinkVerify requires a "token" param, or a "token" in the URL fragment of the landing page the sign-in email links to.'
       );
     }
     // Every destination here is spent by BetterAuth as a later redirect hop, so
     // "stay put" cannot be honored - the browser has already left.
     assertCallbackUrlNavigable({ callbackUrl, method: 'MagicLinkVerify' });
 
-    const verifyQuery = new URLSearchParams({ token: verifyToken });
+    const fields = new URLSearchParams({ token: verifyToken });
     const params = {
       callbackURL: callbackUrl,
       newUserCallbackURL: newUserCallbackUrl,
@@ -913,12 +960,12 @@ function createAuthMethods(lowdefy, auth) {
     };
     Object.entries(params).forEach(([key, param]) => {
       const explicit = serializeTarget(resolveTarget({ lowdefy, target: param, name: key }));
-      const resolved = type.isNone(explicit) ? pageQuery.get(key) : explicit;
+      const resolved = type.isNone(explicit) ? readLinkParam(key) : explicit;
       if (!type.isNone(resolved)) {
-        verifyQuery.set(key, resolved);
+        fields.set(key, resolved);
       }
     });
-    if (!verifyQuery.has('errorCallbackURL')) {
+    if (!fields.has('errorCallbackURL')) {
       const errorPage = auth.authConfig?.authPages?.error;
       const errorTarget = type.isString(errorPage)
         ? serializeTarget(
@@ -926,14 +973,46 @@ function createAuthMethods(lowdefy, auth) {
           )
         : undefined;
       if (!type.isNone(errorTarget)) {
-        verifyQuery.set('errorCallbackURL', errorTarget);
+        fields.set('errorCallbackURL', errorTarget);
       }
     }
 
-    // The same address the email used to carry: basePath, then BetterAuth's
-    // mount, which AuthConfigured gives the client as `${basePath}/api/auth`.
-    const url = `${lowdefy.basePath ?? ''}/api/auth/magic-link/verify?${verifyQuery.toString()}`;
-    lowdefy._internal.globals.window.location.assign(url);
+    // A link in the older ?token= form carries the token in the query, so it
+    // is dropped there too, which also keeps it out of the post's Referer. A
+    // copy is edited, so a later run still finds the token in what was kept.
+    const keptQuery = new URLSearchParams(linkQuery);
+    keptQuery.delete('token');
+    const search = keptQuery.toString();
+    win.history.replaceState(
+      win.history.state,
+      '',
+      `${win.location.pathname}${search === '' ? '' : `?${search}`}`
+    );
+
+    const form = doc.createElement('form');
+    form.method = 'POST';
+    form.action = url;
+    fields.forEach((value, name) => {
+      const input = doc.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    });
+    doc.body.appendChild(form);
+    magicLinkPosted = true;
+    // A page restored from the back-forward cache keeps this closure, so the
+    // button works again there instead of doing nothing.
+    win.addEventListener(
+      'pageshow',
+      (event) => {
+        if (event.persisted) {
+          magicLinkPosted = false;
+        }
+      },
+      { once: true }
+    );
+    form.submit();
     return stopChain({ url });
   }
 
