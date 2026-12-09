@@ -195,11 +195,26 @@ test('findSessionDocuments needs a connectionId when the session has several dat
       client,
       collection: 'orders',
       match: {},
-      session: createSession({ targets: ['a', 'b'] }),
+      session: createSession({ targets: [shopTarget, auditTarget] }),
     })
   ).rejects.toThrow(
     'The app\'s connections write to 2 databases: name the "connectionId" whose database to read, one of "audit", "orders".'
   );
+});
+
+test('findSessionDocuments reads the one MongoDBCollection database when a plugin type adds databases of its own', async () => {
+  const { asked, client } = createClient([]);
+  // A type that declares { redirect: [...paths] } numbers a database per address it holds;
+  // expect.db cannot name those, so they need no connectionId.
+  const clientTarget = describeTargetKey({ properties: { databaseUri: { _secret: 'CLIENT_A' } } });
+  await findSessionDocuments({
+    buildDirectory,
+    client,
+    collection: 'orders',
+    match: {},
+    session: createSession({ targets: [clientTarget, shopTarget] }),
+  });
+  expect(asked.database).toBe('ld_x_1');
 });
 
 test('findSessionDocuments refuses a connection that is not a MongoDBCollection', async () => {
