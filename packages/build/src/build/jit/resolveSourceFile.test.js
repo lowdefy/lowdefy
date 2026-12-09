@@ -31,7 +31,11 @@ roles:
 `;
 
 async function resolvePage({ unresolvedVars }) {
-  const context = testContext({ readConfigFile: vi.fn(async () => pageContent) });
+  const warn = vi.fn();
+  const context = testContext({
+    readConfigFile: vi.fn(async () => pageContent),
+    logger: { warn },
+  });
   context.refMap = {};
   context.errors = [];
   context.unresolvedRefVars = {};
@@ -40,32 +44,52 @@ async function resolvePage({ unresolvedVars }) {
     buildContext: context,
     label: 'Page "page"',
   });
-  return { content, errors: context.errors };
+  return {
+    content,
+    errors: context.errors.map((error) => error.message),
+    warnings: warn.mock.calls.map(([message]) => message),
+  };
 }
 
-test('resolveSourceFile keeps vars beside a root var that is not set', async () => {
-  const { content, errors } = await resolvePage({
-    unresolvedVars: { _var: 'missing', title: 'Users' },
+test('resolveSourceFile passes the default of a root var as the vars', async () => {
+  const { content, errors, warnings } = await resolvePage({
+    unresolvedVars: { _var: { key: 'config', default: { roles: ['a'], title: 'Users' } } },
   });
   expect(errors).toEqual([]);
-  expect(content).toEqual({ title: 'Users', first: null, roles: 'none' });
-});
-
-test('resolveSourceFile merges vars beside a root var over its default', async () => {
-  const { content, errors } = await resolvePage({
-    unresolvedVars: {
-      _var: { key: 'config', default: { roles: ['a'], title: 'Default' } },
-      title: 'Users',
-    },
-  });
-  expect(errors).toEqual([]);
+  expect(warnings).toEqual([]);
   expect(content).toEqual({ title: 'Users', first: null, roles: ['a'] });
 });
 
-test('resolveSourceFile passes no vars when a root var resolves to an array', async () => {
+test('resolveSourceFile reports keys beside a root var and passes no vars', async () => {
+  const { content, errors } = await resolvePage({
+    unresolvedVars: {
+      _var: { key: 'config', default: { roles: ['a'] } },
+      title: 'Users',
+    },
+  });
+  expect(errors).toEqual([
+    '_var must be the only key in its object, but this one also has "title". _var replaces the whole object, so those keys would be dropped.',
+  ]);
+  expect(content).toEqual({ title: null, first: null, roles: 'none' });
+});
+
+test('resolveSourceFile reports a root var that resolves to an array and passes no vars', async () => {
   const { content, errors } = await resolvePage({
     unresolvedVars: { _var: { key: 'list', default: ['a'] } },
   });
+  expect(errors).toEqual([
+    '_var "list" at the root of _ref vars must be an object, since it becomes the referenced file\'s vars. Received ["a"].',
+  ]);
+  expect(content).toEqual({ title: null, first: null, roles: 'none' });
+});
+
+test('resolveSourceFile warns when a root var is not set and passes no vars', async () => {
+  const { content, errors, warnings } = await resolvePage({
+    unresolvedVars: { _var: 'missing' },
+  });
   expect(errors).toEqual([]);
+  expect(warnings).toEqual([
+    '_var "missing" at the root of _ref vars is not set or is null, so the referenced file gets no vars and each _var in it takes its default.',
+  ]);
   expect(content).toEqual({ title: null, first: null, roles: 'none' });
 });

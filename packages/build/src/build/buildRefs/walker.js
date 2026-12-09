@@ -17,7 +17,7 @@
 import path from 'path';
 
 import { get, ReservedKeyError, type } from '@lowdefy/helpers';
-import { ConfigError } from '@lowdefy/errors';
+import { ConfigError, ConfigWarning } from '@lowdefy/errors';
 import { evaluateOperators } from '@lowdefy/operators';
 import makeRefDefinition from './makeRefDefinition.js';
 import rebaseModuleRefPaths from './rebaseModuleRefPaths.js';
@@ -222,6 +222,27 @@ function tagRefDeep(node, refId) {
 // errors locate by the file being walked and the ~l line addLineNumbers stamped at parse.
 function nodeLocation(node, ctx) {
   return { filePath: ctx.currentFile, lineNumber: node['~l'] };
+}
+
+// _ref and _var replace the whole object they are in, so any other key would
+// be dropped without a word (runtime operators likewise count only as an
+// object's only key). Keys that start with "~" are the build's own markers.
+// Reports the keys as a collected error and returns whether there were any.
+function reportKeysBesideOperator({ node, operator, ctx }) {
+  const besideKeys = Object.keys(node).filter((key) => key !== operator && !key.startsWith('~'));
+  if (besideKeys.length === 0) {
+    return false;
+  }
+  const keyList = besideKeys.map((key) => `"${key}"`).join(', ');
+  const refHint =
+    operator === '_ref' ? ' Ref options such as vars go inside it: _ref: { path, vars }.' : '';
+  ctx.collectError(
+    new ConfigError(
+      `${operator} must be the only key in its object, but this one also has ${keyList}. ${operator} replaces the whole object, so those keys would be dropped.${refHint}`,
+      nodeLocation(node, ctx)
+    )
+  );
+  return true;
 }
 
 // A _build.env read is inlined here, so a name the environment does not set
@@ -767,6 +788,38 @@ async function resolveRefVarKeys({ vars, ctx, recordNestedRefs }) {
   );
 }
 
+// A root _var that does not give the referenced file an object of vars would
+// leave every _var in that file at its default. When that file is an access
+// check, its defaults can mean "no restriction", so the build says so: a value
+// that is not an object is an error, and a var that is not set or is null is a
+// warning. The key is read only to name it; a _var with no string key has
+// already been reported by resolveVar.
+function rootVarToRefVars({ rootVar, vars, ctx }) {
+  if (type.isObject(rootVar)) {
+    return rootVar;
+  }
+  const key = type.isString(vars._var) ? vars._var : vars._var?.key;
+  if (!type.isString(key)) {
+    return {};
+  }
+  if (type.isNone(rootVar)) {
+    ctx.buildContext.handleWarning(
+      new ConfigWarning(
+        `_var "${key}" at the root of _ref vars is not set or is null, so the referenced file gets no vars and each _var in it takes its default.`,
+        nodeLocation(vars, ctx)
+      )
+    );
+    return {};
+  }
+  ctx.collectError(
+    new ConfigError(
+      `_var "${key}" at the root of _ref vars must be an object, since it becomes the referenced file's vars. Received ${JSON.stringify(rootVar)}.`,
+      nodeLocation(vars, ctx)
+    )
+  );
+  return {};
+}
+
 // Resolves a ref's vars in the scope of the file that holds the ref. The full
 // build's walk and the JIT rebuild of a source ref both call this, so a page
 // gets the same vars from either. Mutates and returns vars, or returns the
@@ -786,16 +839,13 @@ async function resolveRefVars({ vars, ctx, recordNestedRefs = false }) {
   }
   if (type.isObject(vars) && !type.isUndefined(vars._var)) {
     // A _var at the root of vars passes the parent's var as the vars object
-    // (vars: { _var: config }). Keys beside it, such as the consumer vars a
-    // module component injects into its file _ref, are merged over it. Ref
-    // vars are spread and merged as an object, so a var that is not a plain
-    // object (null, a string, an array) adds no vars.
-    const { _var: rootVarArgs, ...besideVars } = vars;
-    const rootVarNode = { _var: rootVarArgs };
-    setNonEnumerableProperty(rootVarNode, '~l', vars['~l']);
-    const rootVar = await resolve(rootVarNode, rootCtx);
-    await resolveRefVarKeys({ vars: besideVars, ctx, recordNestedRefs });
-    return { ...(type.isObject(rootVar) ? rootVar : {}), ...besideVars };
+    // (vars: { _var: config }). Keys beside it are reported here, before
+    // resolve, so they are not also reported as a var that is not set.
+    if (reportKeysBesideOperator({ node: vars, operator: '_var', ctx })) {
+      return {};
+    }
+    const rootVar = await resolve(vars, rootCtx);
+    return rootVarToRefVars({ rootVar, vars, ctx });
   }
   await resolveRefVarKeys({ vars, ctx, recordNestedRefs });
   return vars;
@@ -816,8 +866,11 @@ async function prepareRef(node, ctx) {
 
   // 2. Store unresolved vars before resolution mutates them, and clone so
   //    resolution operates on a copy (preserving original.vars for resolver refs).
+  //    A module component's file _ref that is given consumer vars has vars even
+  //    when its author wrote none: findSourceRef reads that from this store.
+  const consumerVars = type.isObject(node._ref) ? node._ref['~consumerVars'] : undefined;
   const varKeys = Object.keys(refDef.vars);
-  if (varKeys.length > 0) {
+  if (varKeys.length > 0 || !type.isUndefined(consumerVars)) {
     ctx.unresolvedRefVars[refDef.id] = refDef.vars;
     refDef.vars = cloneWithMarkers(refDef.vars);
   }
@@ -831,6 +884,9 @@ async function prepareRef(node, ctx) {
     ctx,
     recordNestedRefs: Boolean(ctx.deferModuleRefs && refDef.module),
   });
+  if (!type.isUndefined(consumerVars)) {
+    refDef.vars = { ...refDef.vars, ...consumerVars };
+  }
   if (type.isObject(refDef.key)) {
     refDef.key = await resolve(cloneWithMarkers(refDef.key), ctx);
   }
@@ -933,12 +989,16 @@ async function resolveModuleExportRef(refDef, ctx, { configKey, fromFile }) {
   });
 
   // When component/menu content is a file _ref, the inner ref would create
-  // a fresh var scope and lose the consumer's vars. Inject them into the clone.
-  if (type.isObject(content) && content._ref) {
+  // a fresh var scope and lose the consumer's vars. They are handed to that
+  // ref apart from the vars its author wrote, so a _ref or _var at the root of
+  // those vars stays their only key. prepareRef merges them over the author's
+  // resolved vars, so the consumer's vars win on a clash.
+  if (type.isObject(content) && content._ref && Object.keys(refDef.vars).length > 0) {
+    if (type.isString(content._ref)) {
+      content._ref = { path: content._ref };
+    }
     if (type.isObject(content._ref)) {
-      content._ref.vars = { ...(content._ref.vars ?? {}), ...refDef.vars };
-    } else if (type.isString(content._ref) && Object.keys(refDef.vars).length > 0) {
-      content._ref = { path: content._ref, vars: refDef.vars };
+      setNonEnumerableProperty(content._ref, '~consumerVars', refDef.vars);
     }
   }
 
@@ -1087,7 +1147,20 @@ async function resolve(node, ctx) {
 
   // 3. _ref — top-down (only operator that needs it)
   if (type.isObject(node) && !type.isUndefined(node._ref)) {
+    if (reportKeysBesideOperator({ node, operator: '_ref', ctx })) {
+      return null;
+    }
     return resolveRef(node, ctx);
+  }
+
+  // _var replaces its whole object, so keys beside it are reported before they
+  // are walked. Its substitution waits for its children (step 6).
+  if (
+    type.isObject(node) &&
+    !type.isUndefined(node._var) &&
+    reportKeysBesideOperator({ node, operator: '_var', ctx })
+  ) {
+    return null;
   }
 
   // 4. Array — walk children in parallel
