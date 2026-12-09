@@ -15,22 +15,12 @@
 */
 
 import { handleAgentChat } from '@lowdefy/ai-utils';
+import prepareProperties from './prepareProperties.js';
 import schema from './schema.js';
 
 async function resolver({ connection, properties, context }) {
-  const props = properties.agent.properties;
-  const openai = {};
-  if (props.reasoningEffort) openai.reasoningEffort = props.reasoningEffort;
-  if (props.reasoningSummary) openai.reasoningSummary = props.reasoningSummary;
-
-  if (Object.keys(openai).length > 0) {
-    props.providerOptions = {
-      ...props.providerOptions,
-      openai: { ...props.providerOptions?.openai, ...openai },
-    };
-  }
   return handleAgentChat({ connection, properties, context });
 }
 
-const OpenAIAgent = { schema, resolver };
+const OpenAIAgent = { schema, resolver, prepareProperties };
 export default OpenAIAgent;
