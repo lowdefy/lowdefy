@@ -1769,6 +1769,40 @@ describe('deferModuleRefs record deferral', () => {
     });
   });
 
+  test('a deferred module _ref resolves a var at the root of its vars into the record', async () => {
+    const buildContext = createBuildContext();
+    buildContext.refMap = {};
+    const ctx = new WalkContext({
+      buildContext,
+      refId: 'entry:lowdefy.yaml:0',
+      sourceRefId: null,
+      vars: { config: { roles: ['a'] } },
+      moduleEntry: null,
+      moduleRoot: null,
+      packageRoot: null,
+      path: '',
+      currentFile: 'lowdefy.yaml',
+      refChain: new Set(['lowdefy.yaml']),
+      deferModuleRefs: true,
+      entryId: 'consumer-entry',
+      entrySection: 'consumerVars',
+      operators,
+      env: process.env,
+      dynamicIdentifiers,
+      shouldStop: null,
+    });
+
+    const node = {
+      slot: { _ref: { module: 'my-module', component: 'MyComponent', vars: { _var: 'config' } } },
+    };
+
+    const resolved = await resolve(node, ctx);
+
+    const id = 'consumer-entry:consumerVars.slot';
+    expect(resolved.slot).toEqual({ '~deferred': id });
+    expect(getRecord(buildContext, id).body.vars).toEqual({ roles: ['a'] });
+  });
+
   test('resolving a file _ref with deferModuleRefs true does not produce a placeholder', async () => {
     // A file _ref (no module key) must not be deferred — the refDef.module guard
     // in resolveRef ensures only module refs become records.

@@ -785,6 +785,13 @@ async function prepareRef(node, ctx) {
     // (vars: { _ref: config.yaml }).
     const varCtx = ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars') : ctx;
     refDef.vars = (await resolve(refDef.vars, varCtx)) ?? {};
+  } else if (type.isObject(refDef.vars) && !type.isUndefined(refDef.vars._var)) {
+    // A _var at the root of vars passes the parent's var as the whole vars
+    // object (vars: { _var: config }). Vars are read by key, so a var that is
+    // not an object passes no vars.
+    const varCtx = ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars') : ctx;
+    const resolvedVars = await resolve(refDef.vars, varCtx);
+    refDef.vars = type.isObject(resolvedVars) ? resolvedVars : {};
   } else {
     await Promise.all(
       varKeys.map(async (varKey) => {
