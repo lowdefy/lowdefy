@@ -30,6 +30,14 @@ import types from './types.js';
 
 const shellRoot = path.join(__dirname, '../..');
 
+// The manifest records each plugin package's major version, read here so a release that moves
+// to a new major does not fail these tests.
+const nativeBlocksVersion = Number(
+  JSON.parse(
+    fs.readFileSync(path.join(shellRoot, '../plugins/blocks/blocks-native/package.json'), 'utf8')
+  ).version.split('.')[0]
+);
+
 function createTypeManifest(env = process.env) {
   return JSON.parse(
     execFileSync(process.execPath, [path.join(shellRoot, 'scripts/createTypeManifest.mjs')], {
@@ -88,10 +96,22 @@ test('the type manifest lists every type the shell registers, and no other', () 
   ['actions', 'blocks', 'operators'].forEach((category) => {
     expect(Object.keys(typeManifest[category]).sort()).toEqual(Object.keys(types[category]).sort());
   });
-  expect(typeManifest.blocks.Box).toEqual({ package: '@lowdefy/blocks-native', version: 7 });
-  expect(typeManifest.blocks.Screen).toEqual({ package: '@lowdefy/blocks-native', version: 7 });
-  expect(typeManifest.blocks.TextInput).toEqual({ package: '@lowdefy/blocks-native', version: 7 });
-  expect(typeManifest.blocks.Markdown).toEqual({ package: '@lowdefy/blocks-native', version: 7 });
+  expect(typeManifest.blocks.Box).toEqual({
+    package: '@lowdefy/blocks-native',
+    version: nativeBlocksVersion,
+  });
+  expect(typeManifest.blocks.Screen).toEqual({
+    package: '@lowdefy/blocks-native',
+    version: nativeBlocksVersion,
+  });
+  expect(typeManifest.blocks.TextInput).toEqual({
+    package: '@lowdefy/blocks-native',
+    version: nativeBlocksVersion,
+  });
+  expect(typeManifest.blocks.Markdown).toEqual({
+    package: '@lowdefy/blocks-native',
+    version: nativeBlocksVersion,
+  });
   expect(typeManifest.actions.SetState.package).toBe('@lowdefy/actions-core');
   expect(typeManifest.operators._state.package).toBe('@lowdefy/operators-js');
 });
@@ -144,7 +164,10 @@ test("a shell plugin's native types register and join the manifest, named with i
       expect(manifest.blocks.PrinterTag).toEqual(printer);
       expect(manifest.actions.PrinterPrint).toEqual(printer);
       expect(manifest.blocks.Label).toBeUndefined();
-      expect(manifest.blocks.Tag).toEqual({ package: '@lowdefy/blocks-native', version: 7 });
+      expect(manifest.blocks.Tag).toEqual({
+        package: '@lowdefy/blocks-native',
+        version: nativeBlocksVersion,
+      });
       // The fresh module registry loads them as copies of their own, so they are compared by what
       // they do: the plugin's Label under its prefixed name, the built-in Tag kept.
       expect(
