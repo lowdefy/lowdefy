@@ -787,8 +787,9 @@ async function prepareRef(node, ctx) {
     refDef.vars = (await resolve(refDef.vars, varCtx)) ?? {};
   } else if (type.isObject(refDef.vars) && !type.isUndefined(refDef.vars._var)) {
     // A _var at the root of vars passes the parent's var as the whole vars
-    // object (vars: { _var: config }). Vars are read by key, so a var that is
-    // not an object passes no vars.
+    // object (vars: { _var: config }). Ref vars are spread and merged as an
+    // object, so a var that is not a plain object (null, a string, an array)
+    // passes no vars.
     const varCtx = ctx.deferModuleRefs && refDef.module ? ctx.child('$refvars') : ctx;
     const resolvedVars = await resolve(refDef.vars, varCtx);
     refDef.vars = type.isObject(resolvedVars) ? resolvedVars : {};
