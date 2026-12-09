@@ -25,7 +25,7 @@ import getRefContent from '../buildRefs/getRefContent.js';
 import makeRefDefinition from '../buildRefs/makeRefDefinition.js';
 import rebaseModuleRefPaths from '../buildRefs/rebaseModuleRefPaths.js';
 import runTransformer from '../buildRefs/runTransformer.js';
-import { resolve, WalkContext } from '../buildRefs/walker.js';
+import { resolve, resolveRefVars, WalkContext } from '../buildRefs/walker.js';
 import cloneWithMarkers from '../buildRefs/cloneWithMarkers.js';
 import validateOperatorsDynamic from '../validateOperatorsDynamic.js';
 
@@ -76,7 +76,7 @@ async function resolveSourceFile({ entry, buildContext, label, shouldStop = null
       dynamicIdentifiers,
       shouldStop: null,
     });
-    resolvedVars = await resolve(cloneWithMarkers(unresolvedVars), varCtx);
+    resolvedVars = await resolveRefVars({ vars: cloneWithMarkers(unresolvedVars), ctx: varCtx });
   }
 
   let refDef;
