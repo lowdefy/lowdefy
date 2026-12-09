@@ -1,5 +1,89 @@
 # @lowdefy/codemods
 
+## 8.0.0
+
+### Minor Changes
+
+- 774dee2: feat!: Remove the _jsonata operator
+
+  `@lowdefy/operators-jsonata` and its `_jsonata` operator are no longer published or installed by default, on the web or in the native shell. JSONata 2 evaluates expressions asynchronously, and Lowdefy operators run synchronously, so the operator could not move off JSONata 1.8. Use `_js` instead.
+
+  An app that still uses `_jsonata` builds, in dev and prod, with a warning at the config location of each use:
+
+  ```
+  Operator type "_jsonata" was used but is not defined. Did you mean "_json"?
+  ```
+
+  The `_json` suggestion is a near-spelling match, not a replacement. At runtime the `_jsonata` object is not evaluated: Lowdefy leaves an unknown operator in place as plain data, so the property receives the `{ _jsonata: … }` object instead of a result. Treat the warning as a broken expression.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `remove-jsonata`, rewrites each `_jsonata` use (object, positional and `_jsonata.evaluate` forms, on client and server) to `_js` with equivalent JavaScript, passing `on` and `bindings` through `args`. It handles JSONata's sequence results, where a path that matches one item returns that item rather than a one-item list, removes `@lowdefy/operators-jsonata` from `plugins`, reports what it cannot translate confidently, and finishes with a build. To migrate by hand:
+
+  1. Search the config for `_jsonata` and remove `@lowdefy/operators-jsonata` from `plugins` if it is listed.
+  2. Rewrite each use to the object form of `_js`, passing the `on` data (and `bindings`, merged over it) in `args`:
+
+     ```yaml
+     # Before
+     _jsonata:
+       on:
+         _request: get_orders
+       expr: $sum(total)
+     # After
+     _js:
+       fn: |
+         return (args.orders ?? []).reduce((sum, order) => sum + (order?.total ?? 0), 0);
+       args:
+         orders:
+           _request: get_orders
+     ```
+
+  3. Check results that come from a path over an array (`users.name`, `items[$ > 3]`): `_jsonata` returned the bare value when one item matched and nothing when none did. Return the array where the config expects a list.
+  4. Run `lowdefy build` and check its output for the `_jsonata` warning, which does not fail the build.
+
+- e0879c8: feat!: Remove the react-icons icon set
+
+  `@lowdefy/icons-react-icons`, the icon set that kept every react-icons 5.6.0 icon under its old name (`AiOutlineUser`, `FaWhatsapp`) as a migration aid after Lowdefy 7 moved to Lucide, is no longer published. Lowdefy 8 draws Lucide icons and icons from icon-set plugins only.
+
+  A react-icons name in config now fails the build at its config location with the Lucide name to use, from the same table the Lowdefy 7 upgrade codemod applies:
+
+  ```
+  Icon "react-icons:AiOutlineCreditCard" is a react-icons name. Lowdefy uses Lucide icons. Use "CreditCard". The react-icons icon set (@lowdefy/icons-react-icons) was removed in Lowdefy 8. Run `lowdefy upgrade` to migrate names automatically.
+  ```
+
+  `theme.icons.set: react-icons` fails the build too, with a message that says the set was removed and to run `lowdefy upgrade`.
+
+  To migrate an app that used the set, run `lowdefy upgrade`. Its Lowdefy 8 step, `remove-react-icons-set`, removes the plugin and `set: react-icons`, rewrites react-icons names (qualified and unqualified) with the same table, reports what it cannot fix, and finishes with a build. To migrate by hand:
+
+  1. Remove `@lowdefy/icons-react-icons` from `plugins` and `set: react-icons` from `theme.icons`.
+  2. Run `lowdefy build`. Replace each name it reports with the suggested semantic or Lucide name, or search for one with the dev server's `lowdefy_search_icons` tool or at https://lucide.dev/icons. Qualified names (`react-icons:FaWhatsapp`) need the same change. The build checks names at icon properties only; names inside operators such as `_if` and `_js`, and in plugin code, render the missing-icon glyph instead, so search the config for them too.
+  3. Icon names stored in a database or built at runtime are not checked by the build. Migrate them in the data with the table at https://unpkg.com/@lowdefy/codemods@7/v7-0-0/react-icons-to-lucide.json, and list names only known at runtime in `theme.icons.include`.
+  4. Brand logos that Lucide does not have (`FaWhatsapp`, `SiStripe`) can be kept with an icon-set plugin of your own; see [Icon Sets](https://docs.lowdefy.com/plugins-icon-sets).
+
+- 001ae46: feat!: QRScanner reads codes with BarcodeDetector and takes the native QRScanner config
+
+  The web `QRScanner` no longer uses `html5-qrcode`, which has been unmaintained since April 2023. It reads codes with the browser's `BarcodeDetector` where the browser supports the requested types (Chrome on Android, macOS and ChromeOS), and with the `barcode-detector` ponyfill (zxing-wasm) elsewhere (iPhones, Firefox, Windows and Linux). The ponyfill's WebAssembly decoder is served by the app, never a CDN, and only downloaded by browsers that need it; html5-qrcode's 108 KB (gzip) is gone for every browser.
+
+  Its config now matches the native (mobile app) `QRScanner`:
+
+  - `formatsToSupport` is replaced by `types`, with the native names (`qr`, `ean13`, `code128`, …; `databar`, `databar_expanded` and `maxicode` on web only). `formatsToSupport` never took effect in Lowdefy 7, so every scanner read every format.
+  - The value and the `onScan` event are `{ data, type }` instead of html5-qrcode's `{ decodedText, result }`.
+  - `onScan` fires once per read instead of on every frame a code is in view. A scanner stops after its first read until `reset` is called; `continuous: true` keeps scanning, firing once per code and again for the same code after 2 seconds.
+  - New: `onError` (camera permission denied, no camera, camera in use, page not served over https, camera stopped while scanning; the block also shows the message), `reset` method, `deviceId`, `torch`, and the native block's `height` and `prompt`.
+  - `disableFlip` is removed. `fps` defaults to 10 (was 2).
+
+  An app that turns on `config.security.contentSecurityPolicy`, or sets a `Content-Security-Policy` header some other way, needs `'wasm-unsafe-eval'` in `script-src` for browsers that use the ponyfill: add it under `config.security.contentSecurityPolicy.directives.script-src`.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `qrscanner-barcode-detector`, renames `formatsToSupport` to `types`, removes `disableFlip`, adds `continuous: true` where `onScan` expects repeated reads, rewrites reads of `decodedText` and `result.format.formatName` to `data` and `type`, adds `'wasm-unsafe-eval'` to the app's `config.security.contentSecurityPolicy` when it has one, and reports what it cannot rewrite.
+
+  `createScanFilter`, the rules that decide which camera reads fire `onScan`, moves to `@lowdefy/block-utils`, so the web and native `QRScanner` share one copy.
+
+  The dev server now lets Vite serve files from the workspace of each linked (`link:`) package, so a linked plugin's `?url` imports (such as QRScanner's decoder) load in development.
+
+- 15b6050: feat(blocks-antd)!: Stacked fields carry their own spacing
+
+  An input with its label above it now keeps 16px below itself (2px for `size: small`), so a form needs no `layout.gap` between its fields. Inputs with an inline label or no label keep no spacing, so filter bars and toolbars are unchanged. A container tunes the spacing for the fields inside it with the `--lf-field-gap` and `--lf-field-gap-small` CSS variables in its `style`.
+
+  Forms that spaced their fields with `layout.gap` now get the gap plus the field's own space. To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `field-spacing`, removes the vertical gap from form containers, keeps the horizontal gap for fields side by side (`gap: 16` becomes `gap: [16, 0]`), and reports containers it cannot judge. To migrate by hand, remove the vertical gap from each container of stacked fields.
+
 ## 7.4.0
 
 ## 7.3.0

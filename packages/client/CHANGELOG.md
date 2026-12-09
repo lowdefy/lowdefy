@@ -1,5 +1,210 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 6e86919: fix(deps): Update antd to 6.7.0
+
+  antd 6.7.0 brings keyboard and screen reader improvements to DatePicker, Select, Pagination, Collapse and Table row selection, and fixes Tooltip text shifting after it opens, Statistic showing exponential notation for very small or large numbers, and Dropdown and Tree scrolling unexpectedly on focus. `@rc-component/motion` 1.3.3 and `react-virtuoso` 4.18.21 in `@lowdefy/blocks-antd` are bug-fix releases. An app theme that sets the Alert component token `borderRadius` to round the alert box should set `containerBorderRadius` instead, which antd 6.7 uses for the container.
+
+  The date and time pickers' footer markup changed: the Today/Now and OK controls are now plain buttons carrying the `ant-picker-now` and `ant-picker-ok` classes, in a `div.ant-picker-ranges` instead of `li` items in a `ul`. The DateTimeSelector e2e helper in `@lowdefy/blocks-antd/e2e` now clicks `.ant-picker-ok` directly. App styles or e2e tests that target `.ant-picker-ok button`, `.ant-picker-now-btn` or `.ant-picker-ranges li` need the same change.
+
+- d550cd8: fix(deps)!: Update tinykeys to 4.0.1
+
+  The keyboard `shortcut` on block events now runs on tinykeys 4. What a shortcut does in a form field stays as documented: a shortcut with a modifier (`mod+S`) fires while the user types in an input, and one without a modifier (`/`, `Escape`, `g i`) does not. No config changes are needed. End users will notice these changes:
+
+  - **A held key fires a shortcut once.** Holding `mod+S` used to fire the event again on every key repeat, which could send the same request many times. Holding the keys now fires it once. If a shortcut was meant to repeat while held (moving through a list with `ArrowDown`), the user now presses the key once per step.
+  - **Typing with an input method editor no longer fires shortcuts.** Key presses that are part of composing Chinese, Japanese or Korean text, such as the `Enter` that confirms a word, are ignored.
+  - **A plain-key shortcut is also suppressed in a `select` element**, as it already was in inputs, textareas and editable content. Keys typed in a form field no longer count towards a sequence: typing `g` in an input and then pressing `i` outside it no longer fires `g i`.
+  - **Only one shortcut fires per key press.** With a sequence `g i` and a shortcut `i` on another block, typing `g i` used to fire both. It now fires only `g i`.
+  - **A single key that also starts a sequence blocks one of them.** With `g` on one block and `g i` on another, both used to fire. Now only one of them ever fires, depending on which block comes first on the page. When the sequence comes first, pressing `g` does nothing and the browser console logs `tinykeys: Conflict found`.
+
+  To check whether an app is affected, look for shortcut keys used on their own that also start a sequence (`g` with `g i`), and for shortcuts that users hold down to repeat. Give the single key a different key or a modifier:
+
+  ```yaml
+  # Before: `g` and `g i` on the same page, only one of them fires
+  events:
+    onClick:
+      shortcut: g
+
+  # After
+  events:
+    onClick:
+      shortcut: alt+G
+  ```
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- dbe199f: feat(journey): Journeys target `ClickableHtml` elements by event and `data-id`
+
+  A journey names a `ClickableHtml` element as `{ blockId, control: <its data-event>, rowKey: <its data-id> }`, or by `control` alone when it has no `data-id`, so clicks on the rows and buttons of a `ClickableHtml` list no longer need `containing`, `text` or `nth` and run headless:
+
+  ```yaml
+  - click: { blockId: issue_cards, control: onOpenIssue, rowKey: issue-17 }
+  - click: { blockId: pairs_list, control: onMerge, rowKey: pair-1 }
+  - click: { blockId: pairs_list, control: ok } # the confirm dataEvents asks for
+  - expect: { hidden: { blockId: pairs_list, control: onMerge, rowKey: pair-1 } }
+  ```
+
+  - `ClickableHtml` marks each element whose event its `dataEvents` lists with the journey control marks, popover content included, and marks the confirm it asks as its `ok` and `cancel` controls. The marks are left out of the event object.
+  - In the browser the runner finds the one visible marked element, opening the popover that holds it first. Headless, a `ClickableHtml` stand-in reads the block's rendered `html` and fires the event with the event object the browser builds, after the confirm when one is asked.
+  - `expect.visible` and `expect.hidden` take `control`, alone or with `rowKey`. A grid's cell control stays a browser check there.
+  - No match, or several, fails and names what was found.
+  - The recorder writes the target for a click on a marked element that no other visible element shares marks with.
+  - Lint L8 suggests, for a click that reads the page, the control its newest measured browser run clicked (`exercised.controls`).
+
+- abdf6c8: feat: Add the `_mcp` operator and the `McpSendMessage` and `McpOpenLink` actions
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell that it is, and act on the host.
+
+  - `_mcp: embedded` is `true` inside a host, so a layout can drop its own menu and header there. `_mcp: displayMode` is `inline`, `fullscreen` or `pip`, and a block that reads it updates when the host changes the display mode. Both are `null` outside a host.
+  - `McpSendMessage` sends the host a message, as if the person had typed it.
+  - `McpOpenLink` asks the host to open a link in the browser: an `http` or `https` URL, or a page of the app at its own address.
+
+  Both actions fail when the host refuses, so `catch` actions run, and when the page is not inside a host.
+
+- ff2ae35: feat: A page shown as an MCP App view reaches its app for everything that assumed the app's origin. Usage logging posts to the app's `/api/usage` with the view's bearer session and keeps its machine id in the view host's store. Client errors post to `/api/client-error` with the bearer and no cookie. The websocket connects to the app's `wss://` address and offers two subprotocols, `lowdefy.view` and the base64url-encoded session token; a connection that never opened, or that the server closed for a caller change, mints a new session before it reconnects. The `AgentChat` block streams through a new block method, `methods.fetchApi(path, init)`, which signs the call with the view's session and sends it again after a 401. The default logos of `PageHeaderMenu`, `PageSiderMenu`, `PageSidebarLayout` and `MobileMenu` load from a new block prop, `apiBase`, which is the app's origin and `basePath` in a view and `basePath` on the web. A request or endpoint call refused because the connection is read-only (`view_write_required`) shows the server's message asking the person to reconnect with write access; it is not reported as an error and the page is not loaded again. On the web and in a native shell every call is sent as before.
+- 6c8978d: feat: The web client runs a page as an MCP App view. The production server builds a second client entry, `client/view.jsx`, for an app whose `mcp` block has a view, and `/api/view/boot` names it to the view's loader. The entry takes its root config from `/api/view/root`, its user from `/api/user` and its page from `/api/page`, all on the app's origin with a bearer session it mints through the host; the auth client is not loaded in a view. `@lowdefy/client` gains `createViewHost`, a client host with the session token in memory only, in-memory stores and a `window.location` that is the view's address on the app's origin, and `createViewRouter`, a router that keeps its location itself. A 401 mints a new session and sends the call once more without reloading the page or losing its state; a second 401 shows the view's fallback. When the app is redeployed the view shows a button that loads the new build, and when the app answers as another caller the view fetches the user and page again. The view's frame is never reloaded. `Client` takes its host as a prop; without one it builds the browser host as before. For an app with a view, the page HTML now links the stylesheets of the chunks its entry shares with the view entry.
+- e6c10ca: feat(client): Links work in an MCP App view
+
+  In a page shown as an MCP App view, a click on a link did nothing: the page runs in the host's frame, on another origin than its app, and cannot open or follow a link itself.
+
+  - **View pages.** A link to a view page navigates in place, from the `Link` action, the `Link` component and an HTML `data-page-id` link. The frame does not reload, back returns to the earlier page, and path values and the query reach the page as `_path_params` and `_url_query`.
+  - **Other pages of the app.** The app answers a page that is not a view page as one for another surface. The view then asks the host to open that page's URL on the app's origin in the browser, and stays on the page it shows.
+  - **Everything else.** A `newTab` link, a link to another site, a `target="_blank"` anchor, a modified or middle click on an in-app link and a call to `window.open` are opened in the browser by the host. Block plugins need no changes: the view catches anchor clicks and `window.open` in the frame while the page is mounted. A relative link is resolved on the app's origin with its `basePath`.
+  - **What the host is asked to open.** Only `http:` and `https:` URLs. A `javascript:`, `data:` or `file:` link is not opened and does not move the frame. Mail, phone and fragment links and downloads are left to the browser.
+  - **The frame stays put.** No link navigates the frame itself. Where the browser has the Navigation API, anything else that would load another document in the frame is cancelled and opened by the host.
+  - **A link the host does not open** shows the `client.popupBlocked` message.
+
+  A browser tab is unaffected.
+
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+### Patch Changes
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- c3b368b: fix(deps): Update lucide and lucide-react to 1.72.0
+
+  Lucide 1.72.0 adds new icons, including cheese, moped, mango, laser, earbuds, globe-ban, database-cog, chart-quadrant and square-dashed-search. Icons Lucide renamed in these releases (such as archive-restore, now archive-arrow-up, and the *-alert and *-warning icons, now *-exclamation-point) keep working under their old names. The built-in semantic icon names `warning`, `icon-missing` and `bold` now point at Lucide's new names for the same icons (TriangleExclamationPoint, CircleExclamationPoint and LetterB), so they draw exactly as before.
+
+- 09895fd: fix(engine): Freeze shared block config in dev and in tests
+
+  Every container and list row of a page reads one copy of its block config, so a block or plugin that wrote into its own config would change it for every other row and container on the page. On the dev and e2e servers, in headless journeys and in the engine's tests that copy is now frozen, so such a write throws where it happens instead. Production builds don't freeze it, so they pay nothing.
+
+- f686a57: fix(server-dev): Data-set rails check `press` steps and the option a `select` picks
+
+  On a data-set journey a `press` went unchecked, though it can fire a block's events: `press: Mod+s` fires the `onClick` of a block whose event sets `shortcut: mod+s`, `press: Enter` fires the focused input's `onPressEnter` or button's `onClick`, and `press: Escape` fires an open modal's `onCancel`. A press is now checked before the key goes down, against the blocks around the focused element (an open modal or drawer included) and every shown block whose `shortcut` the keys match, and fails on an auth action as a click does: `... so a data-set journey cannot press a key that fires its events.`
+
+  A `select` on a container that holds two radio or checkbox groups checked the first group's block, though the option it picked could be in the second. It now checks the block of the option it picks.
+
+- 7fb9381: fix(mcp): Stop an ended view and show the fallback when a view waits too long.
+
+  A view that ends now unmounts its page and closes its websocket, so nothing keeps running behind the fallback. A view whose host has not connected, whose app has not answered or that has had no tool result after 20 seconds shows the fallback with a line saying the page is slow, and loads the page if what was missing still comes. Sentry is not started in a view: a view may call only the app's origin and those in `mcp.viewSources`.
+
+- 800ae4e: fix: An endpoint call from a page shown as an MCP App view carries its bundle's build id, so the server refuses a view still running an earlier build, as it does a browser tab. The exemption was keyed on the bearer transport, which a view shares with a native shell; the shell's host now states it with `callsEndpointsAcrossBuilds`, and its endpoint calls carry no build id as before. A view's websocket no longer mints a session for every failed connect: it mints when it holds none, when the held session has reached its expiry, or after the server closed the socket for a caller change, and at most three times in fifteen minutes for a session that has not expired.
+- c93eacb: fix: calls from a tab on an earlier build run, and the tab moves onto the new build at its next page navigation
+
+  Until now a deploy refused every request and endpoint call from a page loaded
+  before it, and the tab reloaded onto the new build. The reload threw away
+  everything the page held: a production app lost completed phone interviews
+  whenever a release went out during working hours.
+
+  - A request or endpoint call from an earlier build now runs and returns its
+    normal result. Each response names the server's build, and the tab moves onto
+    it with a full page load at its next navigation to another page, not in the
+    middle of an action.
+  - In the mobile shell, a newer build named by a response is synced (the root
+    and changed pages) when the user next moves to another screen. A page that a
+    mounted screen shows keeps its version until that screen is closed, so a
+    form under another screen keeps what was entered.
+  - A call to a request or endpoint the new build no longer has is still refused
+    (409, or 401 when signed out on an app with auth), and the tab reloads once
+    onto the new build.
+  - Payload checks belong to the request or endpoint. An endpoint should validate
+    the payload fields it relies on, with a `payloadSchema` or a `ValidateSchema`
+    step, as it already must for webhooks and other callers that send no build.
+    A payload from an earlier build that the `payloadSchema` refuses gets the
+    same error as any page call, and the page keeps what the user entered.
+  - A breaking change to a request or endpoint that open pages call, such as a
+    long form's submit, needs a planned release: stop the app, or release when
+    nobody has the page open.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [dd3163c]
+- Updated dependencies [7af27ed]
+- Updated dependencies [09895fd]
+- Updated dependencies [26a1bcc]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [b2393dc]
+- Updated dependencies [e333484]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [ed5200e]
+- Updated dependencies [d897b71]
+- Updated dependencies [1985d0a]
+- Updated dependencies [bf97c93]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [ff2ae35]
+- Updated dependencies [800ae4e]
+- Updated dependencies [0541574]
+- Updated dependencies [e72534e]
+- Updated dependencies [c93eacb]
+- Updated dependencies [1776271]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [c5cf510]
+- Updated dependencies [fbc931f]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/engine@8.0.0
+  - @lowdefy/client-core@8.0.0
+  - @lowdefy/layout@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -1169,7 +1374,6 @@
 - f430f02dde: Rename `areas` to `slots` throughout the framework.
 
   ### Breaking Changes
-
   - **`areas` renamed to `slots`**: All block area definitions use `slots` instead of `areas`. The build pipeline auto-migrates `areas` to `slots` with a deprecation warning in dev mode (error in production).
   - **Engine internals**: `Areas.js` renamed to `Slots.js`. Block instances expose `.slots` instead of `.areas`.
   - **Layout internals**: `layoutParamsToArea` renamed to `layoutParamsToSlot`.
@@ -1178,7 +1382,6 @@
 - 29eb199c7f: Restructure block metadata from component static properties to dedicated `meta.js` files.
 
   ### Breaking Changes
-
   - **`schema.js` renamed to `meta.js`**: Block definitions moved from `schema.js` to `meta.js`. The `meta.js` files export `category`, `icons`, `valueType`, `cssKeys`, `events`, and `properties` (JSON Schema).
   - **`schemas.js` barrel renamed to `metas.js`**: Block packages export `./metas` instead of `./schemas`.
   - **`.meta` removed from components**: Block components no longer have a `.meta` static property. Metadata is loaded from the `blockMetas.json` build artifact at runtime.
@@ -1188,7 +1391,6 @@
 - f430f02dde: Replace antd Row/Col grid with a pure CSS grid layout system.
 
   ### Breaking Changes
-
   - **antd Grid dependency removed**: `@lowdefy/layout` no longer imports antd's `Row`, `Col`, or `Grid` components.
   - **CSS Grid implementation**: Layout uses a 24-column CSS grid with CSS custom properties and media queries. Responsive breakpoints align with Tailwind CSS v4.
   - **`span: 0` hides block**: Setting `layout.span: 0` now applies `display: none` instead of making the block full-width.
@@ -1213,7 +1415,6 @@
 - f430f02dde: Replace the Less/Emotion styling system with unified `style` and `class` properties using `.` prefixed CSS slot keys.
 
   ### Breaking Changes
-
   - **Less removed**: `.less` files are no longer supported. All styling uses CSS, CSS Modules, or Tailwind utilities.
   - **`makeCssClass` removed**: Blocks no longer call `methods.makeCssClass()`. They receive `classNames` and `styles` objects as props, keyed by CSS slot names (`element`, `icon`, `header`, `body`, etc.).
   - **`mediaToCssObject` removed** from `@lowdefy/block-utils`.

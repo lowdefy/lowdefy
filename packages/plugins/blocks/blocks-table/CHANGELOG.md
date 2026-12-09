@@ -1,5 +1,95 @@
 # @lowdefy/blocks-table
 
+## 8.0.0
+
+### Major Changes
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- 0071735: feat(journeys): Blocks mark the controls a journey `control` target names
+
+  Each control a `{ blockId, control }` target names carries `data-lf-block` and `data-lf-control`, and a grid cell control also `data-lf-row-key`, wherever antd draws it: `Modal` and `ConfirmModal` OK and Cancel buttons (`ok`, `cancel`), `DropdownButton`, `DropdownMenu` and `Menu` items, and the buttons, menu items and switches in AgGrid and `Table` cells. `journeyTargetSelectors.controlMarks` writes the attributes. An AgGrid row with no `id`, `_id` or `rowId` field now gets the generated key `__row_<n>` in place of a random number. Nothing changes visually.
+
+- cfabf47: feat(blocks-table): Table column options take a `description`, shown under the label in an editable cell's dropdown
+
+  A `Table` or `TableInput` column's `options` entries now accept `description`, a line of plain text. The dropdown of an editable `tag`, `status` or `tags` cell shows it in the secondary text colour under the option's label, so a stage or status column can say what each value means where it is picked. When any option has a description the dropdown takes the width of its options instead of the cell's. The cell, the picked value in the editor, filters, quick filters, group headers and exports still show the label only, typing in the dropdown still searches labels, and options without a description look as before.
+
+### Patch Changes
+
+- dcefaf7: chore(deps): Make @tanstack/react-virtual a devDependency of blocks-table
+
+  The Table block never used TanStack Virtual in an app: only the benchmark's comparison row window did, behind a prop the Lowdefy client never passes. That row window now lives in the benchmark, so installing `@lowdefy/blocks-table` no longer installs `@tanstack/react-virtual`. Nothing changes in the browser.
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- 768913a: fix(deps): Update TanStack Table to 9.3.1 and TanStack Virtual to 3.14.26
+
+  TanStack Table 9.3.1 bundles less code for features a table does not use. TanStack Virtual 3.14.26 fixes scroll-to-row commands being lost or overshooting, rows mounted by a re-rendering child staying unpositioned, and ResizeObserver loop errors when rows mount during a resize.
+
+- 0aeb66d: chore(deps): Remove runtime dependencies nothing imports
+
+  Each was left behind when its code moved elsewhere. Nothing changes for apps; installs get smaller.
+
+  - `@lowdefy/api`: `nodemailer` (sending moved to `@lowdefy/connection-smtp`) and `@lowdefy/nunjucks`.
+  - `@lowdefy/build`: `ajv` (it uses `@lowdefy/ajv`).
+  - `@lowdefy/operators-js`: `intl-messageformat` (message formatting moved to `@lowdefy/helpers`).
+  - `@lowdefy/operators-diff`: `@lowdefy/helpers`.
+  - `@lowdefy/connection-mongodb`: `saslprep` (the MongoDB driver uses `@mongodb-js/saslprep`).
+  - `@lowdefy/blocks-basic`: `dompurify` (HTML renders through `@lowdefy/block-utils`).
+  - `@lowdefy/blocks-table`: `@lowdefy/nunjucks` (templates load through `@lowdefy/blocks-antd`).
+  - `@lowdefy/plugin-aws`: `@lowdefy/blocks-antd` (it reaches it through `@lowdefy/blocks-files`).
+  - `@lowdefy/server-dev`: `html-to-image` and `tinykeys`, left over from the removed annotation overlay.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [60fcfa4]
+- Updated dependencies [6e86919]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9d03495]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [dd3163c]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [b2393dc]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [ff2ae35]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [15b6050]
+- Updated dependencies [fbc931f]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/blocks-antd@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

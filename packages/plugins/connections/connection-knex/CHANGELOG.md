@@ -1,5 +1,104 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 5699860: feat(deps)!: Update better-sqlite3 to 13.0.3
+
+  The SQLite driver used by the Knex connection (`client: sqlite` or `client: better-sqlite3`) moves from 12 to 13. It now uses Node's stable native API and ships its compiled binaries inside the package, so installing it no longer downloads or compiles a native module.
+
+  **32-bit ARM Linux is no longer supported for SQLite.** better-sqlite3 13 ships binaries for Linux (glibc and musl), macOS and Windows, on x64 and arm64. 12.x also shipped binaries for 32-bit ARM Linux (`linux-arm` and `linuxmusl-arm`, for example a Raspberry Pi on a 32-bit OS). On those machines the install still succeeds, but a SQLite request fails when it first opens the database. Other databases on the Knex connection are not affected.
+
+  The `pnpm-workspace.yaml` the CLI writes into the server directory now marks better-sqlite3 as an ignored build (`allowBuilds: better-sqlite3: false`, and in `ignoredBuiltDependencies`) instead of an allowed one. The package sets `gypfile: false`, but pnpm before 11.28 still gives it a `node-gyp rebuild` install script because it contains a `binding.gyp`. Allowed, that script fails the install where node-gyp is not installed (pnpm 10); left out, pnpm 11 before 11.28 fails the install with `ERR_PNPM_IGNORED_BUILDS`. If your app lives in a pnpm workspace that allows better-sqlite3's build, set it to `false` there too.
+
+- d87d1b0: feat(connection-knex)!: Encrypt MSSQL connections by default, and update tedious to 20.3.8
+
+  Knex connections with `client: mssql` are now encrypted by default. Before, Knex turned encryption off for MSSQL unless the app set `encrypt`, so the login, password included, and every query were sent to the server unencrypted. Lowdefy now sets `options.encrypt: true` when the connection does not set `encrypt` itself. A connection that sets `encrypt` anywhere (`false`, `true` or `'strict'`, in `connection.options`, directly in `connection`, or in a connection string) keeps that setting.
+
+  tedious, the MSSQL driver, is also updated to 20.3.8, a security fix ([GHSA-wj7m-ffj3-574h](https://github.com/advisories/GHSA-wj7m-ffj3-574h)). Before, a connection with encryption on still sent the login unencrypted when the server answered that it does not support encryption. Now that connection fails with an `EENCRYPT` error: "Server did not negotiate encryption, but the 'encrypt' config option is set to `true`."
+
+  Your app is affected if it has a Knex connection with `client: mssql` that does not set `encrypt`, and:
+
+  - the server does not support encryption: the connection now fails with the `EENCRYPT` error above.
+  - the app does not trust the server's TLS certificate, for example the self-signed certificate SQL Server generates for itself when no certificate is configured: the connection now fails with a certificate error such as `self-signed certificate`.
+
+  Connections to Azure SQL Database, and to servers with a certificate the app trusts, need no change.
+
+  For a server with a self-signed certificate, trust it. The connection stays encrypted, but the certificate is not checked, so it is open to a man-in-the-middle. Installing a certificate the app trusts is better:
+
+  ```yaml
+  connections:
+    - id: mssql
+      type: Knex
+      properties:
+        client: mssql
+        connection:
+          host:
+            _secret: MSSQL_HOST
+          database:
+            _secret: MSSQL_DB
+          user:
+            _secret: MSSQL_USER
+          password:
+            _secret: MSSQL_PASSWORD
+          options:
+            trustServerCertificate: true
+  ```
+
+  For a server that does not support encryption, enable TLS on the server. If you cannot, and the network between your app and the server is trusted, turn encryption off. The login and all queries are then sent unencrypted, as they were before this release:
+
+  ```yaml
+  connections:
+    - id: mssql
+      type: Knex
+      properties:
+        client: mssql
+        connection:
+          host:
+            _secret: MSSQL_HOST
+          database:
+            _secret: MSSQL_DB
+          user:
+            _secret: MSSQL_USER
+          password:
+            _secret: MSSQL_PASSWORD
+          options:
+            encrypt: false
+  ```
+
+  In a connection string, add `?encrypt=false` to turn encryption off, or `?options={"trustServerCertificate":true}` to trust a self-signed certificate. A `?trustServerCertificate=true` parameter is ignored, because Knex only reads `trustServerCertificate` from `options`.
+
+  tedious 20 also prints a one-time deprecation warning when connecting with `options.tdsVersion: '7_1'` (SQL Server 2000); support for it will be removed in the next major version.
+
+### Patch Changes
+
+- a6178f8: fix(deps): Update knex to 3.3.0, mysql2 to 3.24.6 and pg to 8.23.1
+
+  Updates the Knex connection's query builder and its MySQL and PostgreSQL drivers. Knex now keeps
+  bindings in the right order in PostgreSQL and MSSQL update and delete queries and handles
+  connection timeouts on streamed queries. mysql2 strips brackets from IPv6 hosts and keeps the
+  connect timeout active until the handshake completes. pg now validates the server certificate
+  against the host when connecting to an IP address over TLS, and adds support for Node 26.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -266,7 +365,6 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

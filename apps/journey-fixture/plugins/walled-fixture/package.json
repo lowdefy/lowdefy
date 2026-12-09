@@ -1,6 +1,6 @@
 {
   "name": "journey-fixture-walled-plugin",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "license": "Apache-2.0",
   "description": "The connection types the journey fixture app runs under a data set (a walled-client type and a type that holds several database addresses), the webhook verifier of its payment_events endpoint, a block no headless stand-in models, and two blocks that draw text, one declaring it for headless text checks.",

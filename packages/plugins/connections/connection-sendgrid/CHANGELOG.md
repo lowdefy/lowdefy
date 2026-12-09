@@ -1,5 +1,22 @@
 # Change Log
 
+## 8.0.0
+
+### Patch Changes
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+  - @lowdefy/helpers@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -335,7 +352,6 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

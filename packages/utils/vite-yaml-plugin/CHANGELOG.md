@@ -1,5 +1,9 @@
 # Change Log
 
+## 8.0.0
+
+No changes in this release.
+
 ## 7.4.0
 
 ## 7.3.0

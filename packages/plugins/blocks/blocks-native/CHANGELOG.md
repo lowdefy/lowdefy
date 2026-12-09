@@ -1,5 +1,75 @@
 # @lowdefy/blocks-native
 
+## 8.0.0
+
+### Patch Changes
+
+- f86a795: fix(deps): Update the AI SDK to ai 7.0.169
+
+  Updates `ai` to 7.0.169, `@ai-sdk/react` to 4.0.173, `@ai-sdk/mcp` to 2.0.96, `@ai-sdk/anthropic` to 4.0.102, `@ai-sdk/gateway` to 4.0.142, `@ai-sdk/google` to 4.0.117 and `@ai-sdk/openai` to 4.0.114. The releases fix tool approvals that could run a tool twice, chat stream resumption and cancellation when a client disconnects, streamed Google text and tool-call ordering, OpenAI refusals that came back as empty text, and keep credentials out of telemetry. They add new model ids, including Claude Sonnet 5.5, Haiku 5.5 and Fable 5.2. The AI SDK now reads an array passed as a decision's state as a list of state parts, so a `Decide` request on the evaluation backend with an array `state` now sends it as one JSON value, as before. Lowdefy moves off the AI SDK names it deprecated (`experimental_evaluate`, `evaluationModel` and `Experimental_StdioMCPTransport`).
+
+- 886d2d4: fix(deps): Update the AI SDK to ai 7.1.1
+
+  Updates `ai` to 7.1.1, `@ai-sdk/react` to 4.0.196, `@ai-sdk/mcp` to 2.0.110, `@ai-sdk/anthropic` to
+  4.0.115, `@ai-sdk/gateway` to 4.0.163, `@ai-sdk/google` to 4.0.133 and `@ai-sdk/openai` to 4.0.130.
+  The releases bound the memory used to validate chat messages sent by the client, stop CPU spikes
+  when streaming long arrays, fix resumed Anthropic streams that carry server tool results and
+  streamed Google function call arguments, and add new model ids. A failed tool call still shows the
+  user the same error message as before.
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- 001ae46: feat!: QRScanner reads codes with BarcodeDetector and takes the native QRScanner config
+
+  The web `QRScanner` no longer uses `html5-qrcode`, which has been unmaintained since April 2023. It reads codes with the browser's `BarcodeDetector` where the browser supports the requested types (Chrome on Android, macOS and ChromeOS), and with the `barcode-detector` ponyfill (zxing-wasm) elsewhere (iPhones, Firefox, Windows and Linux). The ponyfill's WebAssembly decoder is served by the app, never a CDN, and only downloaded by browsers that need it; html5-qrcode's 108 KB (gzip) is gone for every browser.
+
+  Its config now matches the native (mobile app) `QRScanner`:
+
+  - `formatsToSupport` is replaced by `types`, with the native names (`qr`, `ean13`, `code128`, …; `databar`, `databar_expanded` and `maxicode` on web only). `formatsToSupport` never took effect in Lowdefy 7, so every scanner read every format.
+  - The value and the `onScan` event are `{ data, type }` instead of html5-qrcode's `{ decodedText, result }`.
+  - `onScan` fires once per read instead of on every frame a code is in view. A scanner stops after its first read until `reset` is called; `continuous: true` keeps scanning, firing once per code and again for the same code after 2 seconds.
+  - New: `onError` (camera permission denied, no camera, camera in use, page not served over https, camera stopped while scanning; the block also shows the message), `reset` method, `deviceId`, `torch`, and the native block's `height` and `prompt`.
+  - `disableFlip` is removed. `fps` defaults to 10 (was 2).
+
+  An app that turns on `config.security.contentSecurityPolicy`, or sets a `Content-Security-Policy` header some other way, needs `'wasm-unsafe-eval'` in `script-src` for browsers that use the ponyfill: add it under `config.security.contentSecurityPolicy.directives.script-src`.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `qrscanner-barcode-detector`, renames `formatsToSupport` to `types`, removes `disableFlip`, adds `continuous: true` where `onScan` expects repeated reads, rewrites reads of `decodedText` and `result.format.formatName` to `data` and `type`, adds `'wasm-unsafe-eval'` to the app's `config.security.contentSecurityPolicy` when it has one, and reports what it cannot rewrite.
+
+  `createScanFilter`, the rules that decide which camera reads fire `onScan`, moves to `@lowdefy/block-utils`, so the web and native `QRScanner` share one copy.
+
+  The dev server now lets Vite serve files from the workspace of each linked (`link:`) package, so a linked plugin's `?url` imports (such as QRScanner's decoder) load in development.
+
+- ca2a98c: fix(deps): Update react-native-marked to 8.3.4
+
+  Brings `marked` 18.1.3 and stops the Markdown block's images measuring their size again on every render.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [dd3163c]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [b2393dc]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [fbc931f]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/client-native@8.0.0
+  - @lowdefy/style-native@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes

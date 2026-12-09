@@ -1,5 +1,98 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 0123e77: fix(deps): Update intl-messageformat to 12.1.5
+
+  Version 12's only breaking change is for TypeScript users. The update brings ICU message parser fixes that change output in two rare cases: date skeletons with four `e` or `c` letters (`::eeee`, `::cccc`) now give the full weekday name ("Wednesday") as the ICU spec says, instead of the short one ("Wed"), and compound unit skeletons such as `::unit/kilometer-per-hour` now format ("50 km/h") instead of throwing. Plain arguments, plurals, select, number and date styles format as before.
+
+### Minor Changes
+
+- bf97c93: feat!: Keep the magic-link token out of URLs the server receives
+
+  With `auth.authPages.magicLink` set, the sign-in email links to the landing page with the token and callback destinations in the URL fragment (`/magic-link#token=…&callbackURL=…`) instead of the URL query. A browser never sends the fragment, so the token no longer lands in the server's request logs, a host's firewall logs or log drains, or `Referer` headers. `MagicLinkVerify` reads its defaults from the fragment, falling back to the URL query so links emailed before the upgrade keep working. It clears the fragment from the address bar and browser history, then posts the token in a form to `POST /api/auth/magic-link/verify` rather than navigating to Better Auth's `GET` verify URL. A second click while that post is in flight sends nothing, and a landing page the browser restores on Back can post again. The server refuses that post unless its `Origin` is the request's own host, the first `X-Forwarded-Host` or the pinned base URL (`BETTER_AUTH_URL` or the environment's `url`); a null `Origin` passes only with `Sec-Fetch-Site: same-origin`, as a same-origin post sends under `Referrer-Policy: no-referrer`. A refused post is redirected to the app's `auth.authPages.error` page with `?error=INVALID_ORIGIN`. Otherwise the server hands Better Auth its own `GET` verify request, so sign-in, errors and redirects work as before. Better Auth's `GET` verify route stays for apps with no landing page.
+
+  **Breaking:** with `auth.authPages.magicLink` set, new sign-in emails carry the token in the URL fragment, not the query, and `MagicLinkVerify` signs in by posting to `POST /api/auth/magic-link/verify`. A landing page that reads `_url_query: token` (to show its button, or to pass the token itself) no longer sees the token in new links. `MagicLinkVerify` runs only in a web browser: on the mobile app's own screens it throws, as sign-in there goes through the sign-in sheet, where the landing page runs in a browser.
+
+  The new client operator `_url_hash` reads the URL fragment, parsed as a query string, with the same arguments as `_url_query`. A landing page that shows its button only when `_url_query: token` is set should read `_if_none: [{ _url_hash: token }, { _url_query: token }]` instead, so new links and links emailed before the upgrade both show it.
+
+- abdf6c8: feat: Add the `_mcp` operator and the `McpSendMessage` and `McpOpenLink` actions
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell that it is, and act on the host.
+
+  - `_mcp: embedded` is `true` inside a host, so a layout can drop its own menu and header there. `_mcp: displayMode` is `inline`, `fullscreen` or `pip`, and a block that reads it updates when the host changes the display mode. Both are `null` outside a host.
+  - `McpSendMessage` sends the host a message, as if the person had typed it.
+  - `McpOpenLink` asks the host to open a link in the browser: an `http` or `https` URL, or a page of the app at its own address.
+
+  Both actions fail when the host refuses, so `catch` actions run, and when the page is not inside a host.
+
+- 5490e6e: feat(build): View config for MCP tools
+
+  The `mcp` block accepts the config that lets an MCP tool show a page of the app as its view. This is the build half only; the server does not serve views yet.
+
+  - `mcp.endpoints[].view` names the page a tool shows: `pageId`, optional `pathParams` and `urlQuery`, and `entrypoint`. `pathParams` and `urlQuery` may use `_payload`, the arguments the tool was called with, and the new `_response` operator, what the endpoint's routine returned. `_response` is valid only there.
+  - `mcp.viewPages` lists more pages a view may show, `mcp.viewSources` the other origins a view page loads from or calls, and `mcp.viewEndpoints` gives a scope to endpoints a view page calls that are not tools.
+
+  The build refuses a view that names no page, `pathParams` that miss a placeholder of the page's `path`, a view when `auth.oauthProvider` is not configured, `entrypoint: true` on an endpoint whose `payloadSchema` has required properties, and a `viewEndpoints` id that names no endpoint.
+
+  `mcp.json` gains `views`: whether the app has a view, the `viewSources`, and for each view page the endpoints (with their scope) and websocket channels the page uses. A view page's artifact carries `view: true`.
+
+- e72534e: feat: Add `_mcp: writable` and the `McpUpdateModelContext` action
+
+  A page shown inside an MCP host as the view of an MCP tool can now tell whether its connection can make changes, and tell the model what the person did without posting a message as them.
+
+  - `_mcp: writable` is `true` in a view opened from an `mcp:write` connection, `false` on a read-only connection and `null` outside a host. Use it to hide edit controls a read-only view cannot use. It only changes what the page shows: the app still refuses every write on a read-only connection.
+  - `McpUpdateModelContext` sends the host `ui/update-model-context` with the text it is given. The host gives the text to the model on its next turn without starting a reply, and each call replaces the last. Use it after a save, where `McpSendMessage` would post as the person and make the host reply. It fails when the host refuses and when the page is not inside a host, so `catch` actions run.
+
+  A view whose loader the host cached before this release cannot update the model context: the action fails and says to open the view again.
+
+- a532a2a: feat(connection-mongodb): Read and write MongoDB Decimal128 values exactly
+
+  The new `_decimal` operator writes a decimal in a MongoDB request: `_decimal: '19.99'`. MongoDB stores or compares a real Decimal128 anywhere in a request (a document, a filter, an update or a pipeline), so `$sum`, `$inc` and `$add` are exact: `0.1` plus `0.2` is `0.3`. A decimal read from MongoDB reaches the request response, a routine's `_step` and the page as the marker `{ '~dec': '19.99' }`, the way an ObjectId reaches them as `{ _oid: '<hex>' }`. The marker can be sent back unchanged, or passed through `_decimal`.
+
+  The value is always a string and never passes through a JavaScript number. A number given to `_decimal` (`_decimal: 19.99` unquoted in YAML) fails with an error that says to quote it, instead of returning a rounded value. The connection's change log and the walled client that plugins use keep decimals too, and a journey data set fixture can seed one with `{ '~dec': '12.50' }`. A journey's `expect: { db }` reads a stored decimal as `{ '~dec': '0.30' }` as well, and its `match` takes the fixture markers (`{ '~dec' }`, `{ _oid }` and `{ '~d' }`), so it can find a document by an exact decimal, an ObjectId or a date.
+
+  **Breaking:** if your app already reads Decimal128 fields, they used to arrive as `{ $numberDecimal: '19.99' }`, a form that could not be written back. They now arrive as `{ '~dec': '19.99' }`: change any `$numberDecimal` you read in config to `~dec`.
+
+### Patch Changes
+
+- 0aeb66d: chore(deps): Remove runtime dependencies nothing imports
+
+  Each was left behind when its code moved elsewhere. Nothing changes for apps; installs get smaller.
+
+  - `@lowdefy/api`: `nodemailer` (sending moved to `@lowdefy/connection-smtp`) and `@lowdefy/nunjucks`.
+  - `@lowdefy/build`: `ajv` (it uses `@lowdefy/ajv`).
+  - `@lowdefy/operators-js`: `intl-messageformat` (message formatting moved to `@lowdefy/helpers`).
+  - `@lowdefy/operators-diff`: `@lowdefy/helpers`.
+  - `@lowdefy/connection-mongodb`: `saslprep` (the MongoDB driver uses `@mongodb-js/saslprep`).
+  - `@lowdefy/blocks-basic`: `dompurify` (HTML renders through `@lowdefy/block-utils`).
+  - `@lowdefy/blocks-table`: `@lowdefy/nunjucks` (templates load through `@lowdefy/blocks-antd`).
+  - `@lowdefy/plugin-aws`: `@lowdefy/blocks-antd` (it reaches it through `@lowdefy/blocks-files`).
+  - `@lowdefy/server-dev`: `html-to-image` and `tinykeys`, left over from the removed annotation overlay.
+
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [8a32878]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [b1281ee]
+- Updated dependencies [386242c]
+- Updated dependencies [d897b71]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [5490e6e]
+- Updated dependencies [0541574]
+- Updated dependencies [787fbde]
+- Updated dependencies [c5cf510]
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/operators@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -798,7 +891,6 @@ login.error.cause.code` always fell through to the default branch; it now reads 
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

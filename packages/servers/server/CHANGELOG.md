@@ -1,5 +1,384 @@
 # @lowdefy/server-enterprise
 
+## 8.0.0
+
+### Major Changes
+
+- 6e86919: fix(deps): Update antd to 6.7.0
+
+  antd 6.7.0 brings keyboard and screen reader improvements to DatePicker, Select, Pagination, Collapse and Table row selection, and fixes Tooltip text shifting after it opens, Statistic showing exponential notation for very small or large numbers, and Dropdown and Tree scrolling unexpectedly on focus. `@rc-component/motion` 1.3.3 and `react-virtuoso` 4.18.21 in `@lowdefy/blocks-antd` are bug-fix releases. An app theme that sets the Alert component token `borderRadius` to round the alert box should set `containerBorderRadius` instead, which antd 6.7 uses for the container.
+
+  The date and time pickers' footer markup changed: the Today/Now and OK controls are now plain buttons carrying the `ant-picker-now` and `ant-picker-ok` classes, in a `div.ant-picker-ranges` instead of `li` items in a `ul`. The DateTimeSelector e2e helper in `@lowdefy/blocks-antd/e2e` now clicks `.ant-picker-ok` directly. App styles or e2e tests that target `.ant-picker-ok button`, `.ant-picker-now-btn` or `.ant-picker-ranges li` need the same change.
+
+- eb0963e: chore!: Node.js 26 is now the minimum supported version.
+
+  **Breaking:** Lowdefy no longer supports Node.js 24. Upgrade to Node.js 26 or newer before
+  upgrading Lowdefy.
+
+  - The CLI and the servers declare `"node": ">=26"` in `engines`, and the CLI refuses to start on
+    a Node.js version below 26.
+  - `lowdefy init-docker` generates a Dockerfile on `node:26-slim`. Apps with a Dockerfile generated
+    by an earlier version should change their `FROM node:24-slim` lines to `node:26-slim`.
+  - The Vercel build output declares the `nodejs26.x` function runtime. Set the Vercel project's
+    Node.js version to 26.x so the install and build steps run on it too.
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+- 7832cb0: feat(deps): Update the Sentry SDKs to 11.12.0
+
+  Updates `@sentry/browser`, `@sentry/node` and `@sentry/vite-plugin` to 11.12.0. `@sentry/node-core` is gone: a server that reports errors only (the default on Vercel) now runs `@sentry/node` with tracing off. What changes in your Sentry data:
+
+  - **Spans stream.** Each request's spans are sent as they end, not collected into one transaction event, so the server sends no transaction events. Alerts, saved queries and dashboards built on transactions may need to move to spans. A server request's span is named by its method and route as Lowdefy registers it (`POST /api/endpoints/*`), with its path and query in `url.path` and `url.query`. Lowdefy scrubs spans as they stream, so it always streams them: `SENTRY_TRACE_LIFECYCLE=static` has no effect. Health check requests (`/api/lowdefy-health`) are not traced.
+  - **No cookies.** Sentry 11 sends cookies, request and response bodies and the user's IP address by default. Lowdefy keeps all of them off, on the server and in the browser. For cookies this is stricter than before: with Sentry 10, server error events carried the request's cookies, the session cookie among them, unless your Sentry project's data scrubbing removed them. If you used Sentry with an earlier Lowdefy version, check those events. Request headers and query parameters that carry the client's address are filtered too, and so is the `Referer` header.
+  - **Stack traces and grouping are unchanged.** Captured messages still carry no stack trace, so existing issues keep grouping as before. Each server error is still captured once, with Lowdefy's tags.
+  - **Browser sessions** that end in an unhandled error are recorded as `unhandled` instead of `crashed` in release health.
+  - **Safari 15** is the oldest browser the Sentry browser SDK supports.
+
+  The server build no longer installs `@sentry/cli`; the CLI drops it from the build-script lists it writes into the server's `pnpm-workspace.yaml`.
+
+### Minor Changes
+
+- ff2ae35: feat: A page shown as an MCP App view reaches its app for everything that assumed the app's origin. Usage logging posts to the app's `/api/usage` with the view's bearer session and keeps its machine id in the view host's store. Client errors post to `/api/client-error` with the bearer and no cookie. The websocket connects to the app's `wss://` address and offers two subprotocols, `lowdefy.view` and the base64url-encoded session token; a connection that never opened, or that the server closed for a caller change, mints a new session before it reconnects. The `AgentChat` block streams through a new block method, `methods.fetchApi(path, init)`, which signs the call with the view's session and sends it again after a 401. The default logos of `PageHeaderMenu`, `PageSiderMenu`, `PageSidebarLayout` and `MobileMenu` load from a new block prop, `apiBase`, which is the app's origin and `basePath` in a view and `basePath` on the web. A request or endpoint call refused because the connection is read-only (`view_write_required`) shows the server's message asking the person to reconnect with write access; it is not reported as an error and the page is not loaded again. On the web and in a native shell every call is sent as before.
+- 6c8978d: feat: The web client runs a page as an MCP App view. The production server builds a second client entry, `client/view.jsx`, for an app whose `mcp` block has a view, and `/api/view/boot` names it to the view's loader. The entry takes its root config from `/api/view/root`, its user from `/api/user` and its page from `/api/page`, all on the app's origin with a bearer session it mints through the host; the auth client is not loaded in a view. `@lowdefy/client` gains `createViewHost`, a client host with the session token in memory only, in-memory stores and a `window.location` that is the view's address on the app's origin, and `createViewRouter`, a router that keeps its location itself. A 401 mints a new session and sends the call once more without reloading the page or losing its state; a second 401 shows the view's fallback. When the app is redeployed the view shows a button that loads the new build, and when the app answers as another caller the view fetches the user and page again. The view's frame is never reloaded. `Client` takes its host as a prop; without one it builds the browser host as before. For an app with a view, the page HTML now links the stylesheets of the chunks its entry shares with the view entry.
+- e6c10ca: feat(client): Links work in an MCP App view
+
+  In a page shown as an MCP App view, a click on a link did nothing: the page runs in the host's frame, on another origin than its app, and cannot open or follow a link itself.
+
+  - **View pages.** A link to a view page navigates in place, from the `Link` action, the `Link` component and an HTML `data-page-id` link. The frame does not reload, back returns to the earlier page, and path values and the query reach the page as `_path_params` and `_url_query`.
+  - **Other pages of the app.** The app answers a page that is not a view page as one for another surface. The view then asks the host to open that page's URL on the app's origin in the browser, and stays on the page it shows.
+  - **Everything else.** A `newTab` link, a link to another site, a `target="_blank"` anchor, a modified or middle click on an in-app link and a call to `window.open` are opened in the browser by the host. Block plugins need no changes: the view catches anchor clicks and `window.open` in the frame while the page is mounted. A relative link is resolved on the app's origin with its `basePath`.
+  - **What the host is asked to open.** Only `http:` and `https:` URLs. A `javascript:`, `data:` or `file:` link is not opened and does not move the frame. Mail, phone and fragment links and downloads are left to the browser.
+  - **The frame stays put.** No link navigates the frame itself. Where the browser has the Navigation API, anything else that would load another document in the frame is cancelled and opened by the host.
+  - **A link the host does not open** shows the `client.popupBlocked` message.
+
+  A browser tab is unaffected.
+
+- 3dfed6a: feat: The production server serves MCP App views. For an app whose `mcp` block has a view, the routes a view calls (`/api/view/boot`, `/api/view/root`, `/api/page`, `/api/request`, `/api/endpoints`, `/api/agent`, `/api/user`, `/api/client-error` and `/api/usage`) answer the view host's exact origin with CORS headers: the preflight is answered, the response names the one origin the request came from, and credentials are never allowed, so no cookie crosses. No other route and no other origin gets a CORS header, and an app without a view sends none. A view session is refused with a 403 on every `/api` route that is not one of those or `/api/websocket`, so a route added later is closed to views until it is listed. `GET /api/view/boot` is public and answers `{ buildId, js, css }` for the view entry of the current build; `GET /api/view/root` answers the root config for a view session's user. `/api/client-error` admits a view's origin only with a view session. The websocket accepts a view's origin with a view session, sent as a subprotocol, and `isWebSocketOriginAllowed` takes the view origins to accept. Hashed assets and public files send `Access-Control-Allow-Origin: *` for an app with a view, from the Node server and in the `lowdefy vercel-output` routes.
+- 74e68d9: feat: View sessions for MCP App views, and the view host list. `mintViewSession(context)` gives an MCP caller holding an OAuth grant a bearer session for its own user in the grant's organization. The session lasts 15 minutes from minting and is never extended, stops as soon as the grant is revoked, and a grant holds at most 20 of them: minting another ends the oldest. A member token and an anonymous caller are refused. A caller resolved from a view session carries `context.viewSession` (`{ clientId, grantedScopes }`, the grant's scopes cut to what its consent still carries); it is `null` for every other caller. `getViewHosts({ config })` returns the hosts views are served to, with the domain and origin each renders them on. The bearer plugin is now also on for an app whose `mcp` block has a view; it accepts only tokens the auth secret signed, and in an app with no `mobile` section no response carries the `set-auth-token` header.
+- 9226b92: feat(api): Views on the app's MCP server
+
+  The MCP server at `/api/mcp` serves MCP App views for an app whose `mcp` block has a tool with a `view`.
+
+  - `tools/list`: a tool with a view carries `_meta.ui.resourceUri: ui://lowdefy/view` and the older flat key `ui/resourceUri`. With `entrypoint: true` it also carries `_meta['openai/ui'].entrypoints: [{ type: 'global' }]`.
+  - `tools/call`: a tool with a view also returns its response as `structuredContent` and the address of the page to show as `_meta['lowdefy/view'].path`. `pathParams` and `urlQuery` are evaluated after the routine, with `_payload` and `_response`. A failed call, a failed view operator and a path value that is missing, `.` or `..` return the text result alone, and the server logs why.
+  - `resources/read` of `ui://lowdefy/view` returns one fixed loader for every view and every build, with the host's `domain` and the `csp` lists (the app's origin and `mcp.viewSources`) in the content item's `_meta.ui`. A `_secret` in `viewSources` is resolved on the server, and a secret that is not set fails the start. The loader connects to the host, asks the app for `GET /api/view/boot` and loads the client entry it names. When the app cannot be reached or the view cannot sign in, it shows the tool's title, the result as text and a button that opens the page in the browser.
+  - `lowdefy_view_session` is a built-in tool the view calls for its session. It is listed with `_meta.ui.visibility: ['app']`, returns the bearer in the result's `_meta['lowdefy/viewSession']` with empty `content`, refuses a member token and an anonymous caller, and does not run `afterToolCall`.
+
+  The view resource and the session tool are for a caller who can see at least one tool with a view. Anyone else gets the answers an app with no view gives.
+
+  The dev server serves no views: it has no built client, so it leaves the view metadata off its tools, registers no resources and logs why once. An app with no canonical URL does the same.
+
+  At start, the production server logs the URL the connector must be added with and the origin its views run on.
+
+### Patch Changes
+
+- 43128de: fix(api): Stop sign-in response time from revealing which addresses are members
+
+  An invite-only app answers a sign-in request for an unknown address with the same "check your email" response and sends nothing, so nobody can probe which addresses have accounts. But a real send waited on the mail server, taking about two seconds, while a refused address answered in a few milliseconds, so response time gave the answer away. The magic-link and one-time-code sends now run in the background, and both cases answer at the same speed. `createApp` takes a `runInBackground` option for the host to keep the process alive for the send, and the Vercel entry passes Vercel's `waitUntil` so the send finishes after the response. A refused address now writes one `auth_email_send_refused` log line carrying a hash of the address and its domain, so a mistyped or wrong-domain address can be found in the logs.
+
+- 93b8cc6: feat(build): Production server builds also write gzipped error maps
+
+  `build()` takes a `writeCompressedMaps` option. When it is set, the build also writes `keyMap.json.gz` and `refMap.json.gz` beside `keyMap.json` and `refMap.json`, so a deploy can ship much smaller maps and still name the YAML file and line of a production error. The production and e2e server build scripts set it. Dev, journeys scope and test builds write nothing new, and the plain maps are unchanged.
+
+  `refMap.json.gz` is `refMap.json` gzipped. `keyMap.json.gz` holds the key map in columns, which a server can keep in a fraction of the memory: on a large app with 1.16 million keys it is 3.3 MB (10.4 MB for `keyMap.json` gzipped), and a server that loads it holds about 48 MB instead of 151 MB and loads it in about 70 ms instead of 500 ms. `@lowdefy/errors` adds `encodeColumnarKeyMap`, which writes the columns, and `createColumnarKeyMap`, which reads them back as a key map that `resolveConfigLocation`, `resolveKeyEntry`, `createKeyPathResolver` and `shouldSuppressBuildCheck` take in place of a plain one.
+
+- 50501fe: fix(deps): Update @ant-design/x and @ant-design/x-markdown to 2.10.0
+
+  The AgentChat and AgentConversations blocks get keyboard access to clickable prompts (Tab to focus, Enter or Space to choose) and less re-highlighting of unchanged code blocks while a reply streams. With `renderLatex` on, amounts such as `$5 and $10` in a message no longer render as a formula: single-dollar math now follows Pandoc's rules, so `$x$` still renders and `$ x $` does not. Markdown rendering moves to marked 16.
+
+- 15afc1c: fix(deps): Update better-auth to 1.7.20
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  to 1.7.20. The releases fix revoked sessions staying usable through the cookie cache, password
+  resets consuming the reset link before the new password is saved, MongoDB writes failing on
+  transaction conflicts and paginated MongoDB queries skipping rows, passkey `userVerification:
+"required"` not being enforced, and tighten ID token and OAuth provider checks.
+
+  A banned or otherwise refused magic-link sign-in is now redirected to the same error page better-auth
+  uses for an expired link when the error page URL carries percent-encoded query values; better-auth
+  1.7.8 stopped decoding those values a second time and Lowdefy's redirect now matches it.
+
+- 886d2d4: fix(deps): Update better-auth to 1.7.30
+
+  Updates `better-auth`, `@better-auth/cimd`, `@better-auth/oauth-provider` and `@better-auth/passkey`
+  from 1.7.20 to 1.7.30. The releases make revoking a session or deleting a user also expire that
+  browser's session cookies, stop session revocation from reporting success when the session
+  survives, reject an expired two-factor challenge before it sends a code or counts a failed attempt,
+  keep a resent two-factor code valid, and return a 401 with a `WWW-Authenticate` challenge instead
+  of a 500 for OAuth access tokens that fail their claim checks.
+
+  A sign-up whose verification email fails to send now still creates the account. The failure is
+  still reported, and the user can ask for a new link with `SendVerificationEmail`.
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- fb2d780: chore(deps): Replace uuid with crypto.randomUUID in the CLI and servers
+
+  The CLI's app id and the servers' request ids now come from `randomUUID` in `node:crypto`, which gives the same version 4 UUID that `uuid` did. `uuid` is no longer a dependency of `lowdefy`, `@lowdefy/server`, `@lowdefy/server-dev` or `@lowdefy/server-e2e`. `@lowdefy/operators-uuid` keeps it for the `_uuid` operator's v1, v3 and v5.
+
+  The usage logger's machine id is made in the browser, where `crypto.randomUUID` exists only on HTTPS or localhost. An app served over plain HTTP on any other host has no `crypto.randomUUID` (issue #1932, the reason the browser moved to `uuid` in the first place), so the machine id is built from `crypto.getRandomValues`, which works on every origin, and keeps the same version 4 format.
+
+- 5b41540: fix(deps): Update hono to 4.13.18 and @hono/node-server to 2.1.7
+
+  Picks up security fixes in Hono's router, validator, body limit, mount and static file middleware, and in `@hono/node-server` (requests whose path has a raw backslash are now rejected with 400, and WebSocket upgrades no longer take their host from the request target or crash on a reset socket). Also updates `@hono/mcp` to 0.3.5 and `@hono/vite-dev-server` to 0.26.1.
+
+- 66eae24: fix(api): Let desktop MCP clients register themselves
+
+  With `auth.oauthProvider.dynamicClientRegistration` on, a desktop MCP client that registered a loopback redirect URI such as `http://127.0.0.1:43211/callback` without stating an `application_type` was refused with `invalid_redirect_uri`, so it could not sign in. The authorization server now reads the client type from its redirect URIs: a loopback `http` address or a private-use scheme registers as a native client, and anything else registers as a web client, which still needs `https`.
+
+- 7fb9381: fix(mcp): Stop an ended view and show the fallback when a view waits too long.
+
+  A view that ends now unmounts its page and closes its websocket, so nothing keeps running behind the fallback. A view whose host has not connected, whose app has not answered or that has had no tool result after 20 seconds shows the fallback with a line saying the page is slow, and loads the page if what was missing still comes. Sentry is not started in a view: a view may call only the app's origin and those in `mcp.viewSources`.
+
+- b5e6e87: fix: A write refused to a read-only MCP App view session now answers with its `code`, `view_write_required`, beside `name` and `message`, so a view can ask the person to reconnect with write access. Only that code is sent: any other code an expected error carries stays on the server. The dev server, which serves no views, refuses a view session on every `/api` route.
+- c93eacb: fix: calls from a tab on an earlier build run, and the tab moves onto the new build at its next page navigation
+
+  Until now a deploy refused every request and endpoint call from a page loaded
+  before it, and the tab reloaded onto the new build. The reload threw away
+  everything the page held: a production app lost completed phone interviews
+  whenever a release went out during working hours.
+
+  - A request or endpoint call from an earlier build now runs and returns its
+    normal result. Each response names the server's build, and the tab moves onto
+    it with a full page load at its next navigation to another page, not in the
+    middle of an action.
+  - In the mobile shell, a newer build named by a response is synced (the root
+    and changed pages) when the user next moves to another screen. A page that a
+    mounted screen shows keeps its version until that screen is closed, so a
+    form under another screen keeps what was entered.
+  - A call to a request or endpoint the new build no longer has is still refused
+    (409, or 401 when signed out on an app with auth), and the tab reloads once
+    onto the new build.
+  - Payload checks belong to the request or endpoint. An endpoint should validate
+    the payload fields it relies on, with a `payloadSchema` or a `ValidateSchema`
+    step, as it already must for webhooks and other callers that send no build.
+    A payload from an earlier build that the `payloadSchema` refuses gets the
+    same error as any page call, and the page keeps what the user entered.
+  - A breaking change to a request or endpoint that open pages call, such as a
+    long form's submit, needs a planned release: stop the app, or release when
+    nobody has the page open.
+
+- b169f07: feat(api): Request resolvers get a logger and reportError
+
+  Connection plugins' request resolvers now receive `logger` and `reportError`. `logger` is the request's logger with the step's `endpointId`, `stepId` and `connectionId` bound, so a plugin can write its own `debug`, `info`, `warn` and `error` lines and they sit with the rest of the request's lines.
+
+  `reportError(error)` logs a fault the plugin has handled, with its config location, and sends it to error tracking without failing the request. A plugin that saved the user's work and then had a follow-up fail can report the real error and still return a result, or throw a `UserError` telling the person their changes were saved. Reporting an error twice, or reporting it and then throwing it, logs it once: the servers' error handlers no longer log or report an error already marked handled. An error the request's signal caused is logged as a cancellation, not a fault.
+
+- 87fc649: chore(deps): Security improvements for the server, build and CLI dependencies
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `hono` 4.13.14 to 4.13.23 and `@hono/node-server` 2.1.3 to 2.1.11 in the production, dev and e2e servers.
+  - `tar` 7.5.21 to 8.1.2 in the build and the CLI. Version 8 has a new API, so GitHub module tarballs (`extractTarball`) and server tarballs from npm (`fetchNpmTarball`) are now unpacked with `extract()`. The CLI still unpacks in strict mode, and both extract the same files as before.
+  - `glob` 14.0.5 to 14.0.6 in `@lowdefy/ai-utils`.
+  - `next` 15.5.28 to 15.5.29 for the website.
+
+- 859621c: fix(deps): Update the Sentry SDKs to 10.78.0
+
+  Updates `@sentry/browser`, `@sentry/node` and `@sentry/node-core` to 10.78.0 and `@sentry/vite-plugin` to 5.4.1. Sentry now replaces the values of URL query parameters with sensitive names (such as `key`, `token` or `session`) with `[Filtered]` before Lowdefy's own scrub runs, so those show as `[Filtered]` rather than `[REDACTED]` in Sentry. Replay now masks attributes in breadcrumb messages too.
+
+- 3eaeae4: fix(server): Declare `@modelcontextprotocol/sdk`, the peer of `@hono/mcp` the MCP route loads
+
+  The server imports `@hono/mcp`, which needs `@modelcontextprotocol/sdk` as a peer. The server never declared it, so it only arrived when the package manager installed peers on its own; an install with `autoInstallPeers: false` left it out and the server failed to start with `Cannot find package '@modelcontextprotocol/sdk'`.
+
+- b20a7f4: fix(server, server-e2e): Read the gzipped key and ref maps to locate errors
+
+  The production and e2e servers now resolve an error's config file and line from `keyMap.json.gz` and `refMap.json.gz` instead of the plain maps, holding the key map in its columns rather than as one object per key. They load the maps once per process, on the first error that names a config key, and keep them for the life of the process. When a build has no gzipped maps, the first error notes that and no later error reads the filesystem for them, so the error is logged without a location at no further cost. Any other read, gunzip or parse failure is logged once as a warning and tried again on the next error.
+
+- c5cf510: fix(server-dev, server-e2e): A user injected without signing in meets the same authorization gate as production
+
+  In an app with `auth` configured, the dev server and the e2e server now check an injected caller the way the production server checks a caller who signed in. An injected caller is one no sign-in produced: a dev mock user (`auth.dev.mockUser` or `LOWDEFY_DEV_USER`), the `user` of a journey or a dev tool call, a data set user, and on the e2e server the `ldf.user()` cookie user or no user at all. Before, these callers met a looser gate than production's, so a journey or an e2e test could pass on an answer production never gives.
+
+  Three answers change. An app with no `auth` configured is unchanged, and so is a caller who signs in through the app (a journey with `user: none`).
+
+  1. **A signed-out caller is told to authenticate when it asks for a request or endpoint that does not exist, or for an `InternalApi` endpoint.** The answer is a 401 `AuthenticationError` ("Authentication required for ..."), where it was a 500 `ConfigError` ("... does not exist"), so a signed-out caller can not learn which ids exist. On the e2e server this is every test that sets no user. On the dev server it is only a request on a data set that carries no user. If a test expects the 500 or the "does not exist" message, expect the 401, or set a user: a signed-in caller is still told the id does not exist.
+  2. **A signed-out caller on a path that matches no page gets `unauthenticated`, not `not_found`, when the app protects unlisted pages by default.** On the dev server the browser goes to the sign-in page with a `callbackUrl`, where it showed the 404 page; again only for a request on a data set that carries no user. The e2e server answers both outcomes with its redirect to `/404`, so a Playwright test sees no difference.
+  3. **A user that carries `two_factor_enrolled: false` is asked to enrol when `auth.twoFactor.required` is true.** Before, the user was let in. A protected page answers `enrol_required`: the dev server sends the browser to the `auth.authPages.twoFactorEnrol` page, and the e2e server redirects to `/404`, as it does for every page it refuses. A protected request or endpoint answers a 403 `TwoFactorEnrolmentRequiredError`. A user with no `two_factor_enrolled` key passes as before, so most mock users, journey users, data set users and `ldf.user()` objects are unaffected. To act as an enrolled user, remove the key or set it to `true`. Keep `false` only to test the enrolment gate itself. `twoFactorEnrolled` is read as the same key.
+
+  Behind this, three pieces of server behaviour that each server copied now live in one place. They are the seams a test harness needs to run an app's endpoints the way the servers do.
+
+  - `@lowdefy/api` exports `createInjectedApiContext(context, { authJson })`. It builds the API context for a caller no auth engine resolved and takes from the built `auth.json` what the engine would have retained: `context.organization`, so the tenant wall still engages under `auth.organizations.policy: tenant`, and `context.authEnforcement` (the unlisted-page default, the required second factor and its enrolment page), which is what changes the three answers above. The dev and e2e servers set the organization by hand before and never set the enforcement facts; both call the function now. The production server does not use it.
+  - `@lowdefy/errors` exports `expectedAnswers`, the HTTP status, warning line and page text for each expected outcome (`AuthenticationError` 401, `AuthorizationError` 403, `TwoFactorEnrolmentRequiredError` 403, `UserError` 400). The production, dev and e2e servers each held a copy of the table in their error handler and now read this one.
+  - `@lowdefy/connection-mongodb` has a new entry, `@lowdefy/connection-mongodb/clients`, that exports `closeClients`. It closes the driver clients the package keeps open for the life of the process, so a test run can let its worker exit. It was reachable only by file path before.
+
+- 7c77fc9: fix(deps): Update tailwindcss to 4.3.5, lightningcss to 1.33.0 and postcss to 8.5.32
+
+  Tailwind CSS fixes include `@scope` handling, `color-mix()` without an interpolation method, comments ending in `\*/`, and `@tailwindcss/postcss` rewriting relative `url()`s of inlined stylesheets. Lightning CSS adds `::highlight`, `@position-try` and the `alpha()` color function. PostCSS improves `</style>` escaping.
+
+- 3120b20: fix: A request that times out stops the work behind it
+
+  When a request passed `config.requestTimeout`, the server answered 504 but the work behind it ran on: MongoDB queries, HTTP calls and the rest of an endpoint's routine, writes included. Now:
+
+  - `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne` and `MongoDBTableQuery` pass the request's signal to the MongoDB driver, which stops the operation on the server.
+  - `AxiosHttp` passes the signal to axios, which aborts the call. A `timeout` the request sets still applies.
+  - A routine runs no step or control after its request times out or the client closes the connection. A step already running, such as a MongoDB write, runs to its end and is not undone.
+  - A request stopped this way is logged once at debug as a cancellation, not as a fault, and is not sent to error tracking. The server's error handler no longer logs it again as a bad request.
+
+  Background, detached and scheduled endpoint runs (synchronous ones included), agent chats and the MCP `afterToolCall` hook run with no request signal and run to the end, as before.
+
+- 08b7f9f: fix(deps): Update uuid to 14.0.3
+
+  Fixes v1 timestamp overflow and node id multicast bit, and the default v7 sequence.
+
+- fbc931f: chore(deps): Dependency security updates for v8
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `dompurify` 3.4.17 to 3.5.1 in `@lowdefy/block-utils`, `@lowdefy/blocks-markdown` and `@lowdefy/journey-headless`, and for the website.
+  - `tar` 8.1.2 to 8.1.5 in the build and the CLI.
+  - `@vercel/nft` 1.11.1 to 1.11.22 in the CLI, which moves its `glob` to 14.0.7 or later.
+  - `ws` 8.22.2 to 8.23.1 in the production, dev and e2e servers.
+  - Transitive `cross-spawn` (7.1.1), `fast-xml-parser` (5.12.1), `minimatch` 11 (11.0.10), `node-forge` (1.4.4), `tar` 7 (7.5.24), `terser` (5.51.3) and `ws` 7 (7.5.14) are lifted to these releases or later through workspace overrides.
+
+- 3aeebba: fix(deps): Update vite to 8.3.8 and @vitejs/plugin-react to 6.3.0
+
+  Brings Vite's bug fixes since 8.1.6 (Rolldown 1.2, dev server HTML attribute escaping, watcher error handling, CSS and preload fixes) and plugin-react's HMR fix for components that export several components from one file.
+
+- dbd896b: fix(deps): Update ws to 8.22.2
+
+  Fixes the server rejecting permessage-deflate offers with a too-small `client_max_window_bits`, the path of IPC URLs being cut at `:`, and `close()` with invalid arguments leaving the socket closing.
+
+- Updated dependencies [5b799a4]
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [7efca83]
+- Updated dependencies [43128de]
+- Updated dependencies [703df9f]
+- Updated dependencies [dcefaf7]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [60fcfa4]
+- Updated dependencies [b1c1beb]
+- Updated dependencies [f86a795]
+- Updated dependencies [886d2d4]
+- Updated dependencies [50501fe]
+- Updated dependencies [6e86919]
+- Updated dependencies [15afc1c]
+- Updated dependencies [886d2d4]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9d03495]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [b93d50f]
+- Updated dependencies [886d2d4]
+- Updated dependencies [c3b368b]
+- Updated dependencies [5adf9b5]
+- Updated dependencies [1e8a793]
+- Updated dependencies [6fb0693]
+- Updated dependencies [dd3163c]
+- Updated dependencies [768913a]
+- Updated dependencies [d550cd8]
+- Updated dependencies [23e041c]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [f0e3eba]
+- Updated dependencies [09895fd]
+- Updated dependencies [ca820be]
+- Updated dependencies [485d522]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [ccc8556]
+- Updated dependencies [f686a57]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [ed5200e]
+- Updated dependencies [e101c64]
+- Updated dependencies [d897b71]
+- Updated dependencies [bf97c93]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [66eae24]
+- Updated dependencies [ff2ae35]
+- Updated dependencies [6c8978d]
+- Updated dependencies [5490e6e]
+- Updated dependencies [7fb9381]
+- Updated dependencies [e6c10ca]
+- Updated dependencies [800ae4e]
+- Updated dependencies [3dfed6a]
+- Updated dependencies [74e68d9]
+- Updated dependencies [0541574]
+- Updated dependencies [9226b92]
+- Updated dependencies [e72534e]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [c93eacb]
+- Updated dependencies [6e7934c]
+- Updated dependencies [a23ff21]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [0aeb66d]
+- Updated dependencies [b169f07]
+- Updated dependencies [f3efe85]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [15b6050]
+- Updated dependencies [cfabf47]
+- Updated dependencies [3120b20]
+- Updated dependencies [f372862]
+- Updated dependencies [fbc931f]
+- Updated dependencies [b019990]
+- Updated dependencies [42c44d0]
+  - @lowdefy/api@8.0.0
+  - @lowdefy/connection-anthropic@8.0.0
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/blocks-aggrid@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/blocks-table@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/blocks-antd@8.0.0
+  - @lowdefy/blocks-antd-x@8.0.0
+  - @lowdefy/client@8.0.0
+  - @lowdefy/plugin-better-auth@8.0.0
+  - @lowdefy/blocks-markdown@8.0.0
+  - @lowdefy/blocks-tiptap@8.0.0
+  - @lowdefy/blocks-echarts@8.0.0
+  - @lowdefy/operators-js@8.0.0
+  - @lowdefy/blocks-basic@8.0.0
+  - @lowdefy/actions-core@8.0.0
+  - @lowdefy/logger@8.0.0
+  - @lowdefy/layout@8.0.0
+  - @lowdefy/blocks-captcha@8.0.0
+  - @lowdefy/blocks-files@8.0.0
+  - @lowdefy/blocks-loaders@8.0.0
+  - @lowdefy/operators-nunjucks@8.0.0
+  - @lowdefy/websockets-core@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -2252,7 +2631,6 @@
 - f430f02dde: Upgrade Next.js to 16 with Turbopack.
 
   ### Breaking Changes
-
   - **Next.js 16**: Both production and development servers run on Next.js 16 with Turbopack as the default bundler.
   - **Less removed**: `next-with-less` wrapper is removed. Styling uses CSS Modules and antd CSS-in-JS.
   - **SWC 1.15.18**: Updated SWC compiler.

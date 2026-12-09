@@ -1,5 +1,333 @@
 # Change Log
 
+## 8.0.0
+
+### Major Changes
+
+- 6e86919: fix(deps): Update antd to 6.7.0
+
+  antd 6.7.0 brings keyboard and screen reader improvements to DatePicker, Select, Pagination, Collapse and Table row selection, and fixes Tooltip text shifting after it opens, Statistic showing exponential notation for very small or large numbers, and Dropdown and Tree scrolling unexpectedly on focus. `@rc-component/motion` 1.3.3 and `react-virtuoso` 4.18.21 in `@lowdefy/blocks-antd` are bug-fix releases. An app theme that sets the Alert component token `borderRadius` to round the alert box should set `containerBorderRadius` instead, which antd 6.7 uses for the container.
+
+  The date and time pickers' footer markup changed: the Today/Now and OK controls are now plain buttons carrying the `ant-picker-now` and `ant-picker-ok` classes, in a `div.ant-picker-ranges` instead of `li` items in a `ul`. The DateTimeSelector e2e helper in `@lowdefy/blocks-antd/e2e` now clicks `.ant-picker-ok` directly. App styles or e2e tests that target `.ant-picker-ok button`, `.ant-picker-now-btn` or `.ant-picker-ranges li` need the same change.
+
+- 774dee2: feat!: Remove the _jsonata operator
+
+  `@lowdefy/operators-jsonata` and its `_jsonata` operator are no longer published or installed by default, on the web or in the native shell. JSONata 2 evaluates expressions asynchronously, and Lowdefy operators run synchronously, so the operator could not move off JSONata 1.8. Use `_js` instead.
+
+  An app that still uses `_jsonata` builds, in dev and prod, with a warning at the config location of each use:
+
+  ```
+  Operator type "_jsonata" was used but is not defined. Did you mean "_json"?
+  ```
+
+  The `_json` suggestion is a near-spelling match, not a replacement. At runtime the `_jsonata` object is not evaluated: Lowdefy leaves an unknown operator in place as plain data, so the property receives the `{ _jsonata: … }` object instead of a result. Treat the warning as a broken expression.
+
+  To migrate an app, run `lowdefy upgrade`. Its Lowdefy 8 step, `remove-jsonata`, rewrites each `_jsonata` use (object, positional and `_jsonata.evaluate` forms, on client and server) to `_js` with equivalent JavaScript, passing `on` and `bindings` through `args`. It handles JSONata's sequence results, where a path that matches one item returns that item rather than a one-item list, removes `@lowdefy/operators-jsonata` from `plugins`, reports what it cannot translate confidently, and finishes with a build. To migrate by hand:
+
+  1. Search the config for `_jsonata` and remove `@lowdefy/operators-jsonata` from `plugins` if it is listed.
+  2. Rewrite each use to the object form of `_js`, passing the `on` data (and `bindings`, merged over it) in `args`:
+
+     ```yaml
+     # Before
+     _jsonata:
+       on:
+         _request: get_orders
+       expr: $sum(total)
+     # After
+     _js:
+       fn: |
+         return (args.orders ?? []).reduce((sum, order) => sum + (order?.total ?? 0), 0);
+       args:
+         orders:
+           _request: get_orders
+     ```
+
+  3. Check results that come from a path over an array (`users.name`, `items[$ > 3]`): `_jsonata` returned the bare value when one item matched and nothing when none did. Return the array where the config expects a list.
+  4. Run `lowdefy build` and check its output for the `_jsonata` warning, which does not fail the build.
+
+- e0879c8: feat!: Remove the react-icons icon set
+
+  `@lowdefy/icons-react-icons`, the icon set that kept every react-icons 5.6.0 icon under its old name (`AiOutlineUser`, `FaWhatsapp`) as a migration aid after Lowdefy 7 moved to Lucide, is no longer published. Lowdefy 8 draws Lucide icons and icons from icon-set plugins only.
+
+  A react-icons name in config now fails the build at its config location with the Lucide name to use, from the same table the Lowdefy 7 upgrade codemod applies:
+
+  ```
+  Icon "react-icons:AiOutlineCreditCard" is a react-icons name. Lowdefy uses Lucide icons. Use "CreditCard". The react-icons icon set (@lowdefy/icons-react-icons) was removed in Lowdefy 8. Run `lowdefy upgrade` to migrate names automatically.
+  ```
+
+  `theme.icons.set: react-icons` fails the build too, with a message that says the set was removed and to run `lowdefy upgrade`.
+
+  To migrate an app that used the set, run `lowdefy upgrade`. Its Lowdefy 8 step, `remove-react-icons-set`, removes the plugin and `set: react-icons`, rewrites react-icons names (qualified and unqualified) with the same table, reports what it cannot fix, and finishes with a build. To migrate by hand:
+
+  1. Remove `@lowdefy/icons-react-icons` from `plugins` and `set: react-icons` from `theme.icons`.
+  2. Run `lowdefy build`. Replace each name it reports with the suggested semantic or Lucide name, or search for one with the dev server's `lowdefy_search_icons` tool or at https://lucide.dev/icons. Qualified names (`react-icons:FaWhatsapp`) need the same change. The build checks names at icon properties only; names inside operators such as `_if` and `_js`, and in plugin code, render the missing-icon glyph instead, so search the config for them too.
+  3. Icon names stored in a database or built at runtime are not checked by the build. Migrate them in the data with the table at https://unpkg.com/@lowdefy/codemods@7/v7-0-0/react-icons-to-lucide.json, and list names only known at runtime in `theme.icons.include`.
+  4. Brand logos that Lucide does not have (`FaWhatsapp`, `SiStripe`) can be kept with an icon-set plugin of your own; see [Icon Sets](https://docs.lowdefy.com/plugins-icon-sets).
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- 93b8cc6: feat(build): Production server builds also write gzipped error maps
+
+  `build()` takes a `writeCompressedMaps` option. When it is set, the build also writes `keyMap.json.gz` and `refMap.json.gz` beside `keyMap.json` and `refMap.json`, so a deploy can ship much smaller maps and still name the YAML file and line of a production error. The production and e2e server build scripts set it. Dev, journeys scope and test builds write nothing new, and the plain maps are unchanged.
+
+  `refMap.json.gz` is `refMap.json` gzipped. `keyMap.json.gz` holds the key map in columns, which a server can keep in a fraction of the memory: on a large app with 1.16 million keys it is 3.3 MB (10.4 MB for `keyMap.json` gzipped), and a server that loads it holds about 48 MB instead of 151 MB and loads it in about 70 ms instead of 500 ms. `@lowdefy/errors` adds `encodeColumnarKeyMap`, which writes the columns, and `createColumnarKeyMap`, which reads them back as a key map that `resolveConfigLocation`, `resolveKeyEntry`, `createKeyPathResolver` and `shouldSuppressBuildCheck` take in place of a plain one.
+
+- 39af6d4: feat(journey-headless): A block's meta can declare a method a headless no-op
+
+  A plugin block's `headlessMethods` now takes `null` beside an event name: `headlessMethods: { merge: null }` declares a method that changes only what the block draws, sets no state and calls nothing. A headless `CallMethod` on it resolves with `undefined` at once and the journey goes on, where before it made the journey browser-only. As with an event name, it runs only once the browser would render the block. An `expect: { text }` on that block still needs the browser.
+
+  The build now checks `headlessMethods` as it writes `plugins/blockMetas.json`: a value that is neither an event name nor `null` fails the build, naming the block type and the method. `@lowdefy/block-utils` exports the check as `checkHeadlessMethods`, which the headless runner uses too.
+
+- 995cbe1: feat(journey-headless): A plugin block's meta can declare which of its methods run headless
+
+  A block from an app's own plugin can now say in its meta which of its methods only fire one of its own events: `headlessMethods: { run: 'onRun' }`. The build carries it into `plugins/blockMetas.json` (from a `types.js` `blockMetas` entry, `extractBlockTypes` or the `metas` module), and a headless journey runs a `CallMethod` with that method as the browser does: it fires the event, with the method's first argument as `_event`, and waits for its actions. A page that calls such a method from `onMount` now runs headless instead of being browser-only on open. A method the meta does not declare is still browser-only.
+
+- 0c0f45e: feat(build): Write key map entries in the short shape
+
+  `keyMap.json` stores each entry as `{ s, p, r?, l?, i? }`: the node's own config path segment and its parent's id, its ref id only where it differs from its parent's, its line and its `~ignoreBuildChecks` value. Full paths and refs are rebuilt from the parent chain when an error is located or the dev server's find-config tool scans the map, so what developers see is unchanged, and the key map is several times smaller on large apps. No entry field starts with `~`, so `keyMap.json` reads the same with plain `JSON.parse`.
+
+- 5490e6e: feat(build): View config for MCP tools
+
+  The `mcp` block accepts the config that lets an MCP tool show a page of the app as its view. This is the build half only; the server does not serve views yet.
+
+  - `mcp.endpoints[].view` names the page a tool shows: `pageId`, optional `pathParams` and `urlQuery`, and `entrypoint`. `pathParams` and `urlQuery` may use `_payload`, the arguments the tool was called with, and the new `_response` operator, what the endpoint's routine returned. `_response` is valid only there.
+  - `mcp.viewPages` lists more pages a view may show, `mcp.viewSources` the other origins a view page loads from or calls, and `mcp.viewEndpoints` gives a scope to endpoints a view page calls that are not tools.
+
+  The build refuses a view that names no page, `pathParams` that miss a placeholder of the page's `path`, a view when `auth.oauthProvider` is not configured, `entrypoint: true` on an endpoint whose `payloadSchema` has required properties, and a `viewEndpoints` id that names no endpoint.
+
+  `mcp.json` gains `views`: whether the app has a view, the `viewSources`, and for each view page the endpoints (with their scope) and websocket channels the page uses. A view page's artifact carries `view: true`.
+
+### Patch Changes
+
+- 0b1cc23: fix(deps): Update acorn to 8.19.0
+
+  Adds Unicode 18 support and fixes several parser corner cases.
+
+- 492c97c: perf(build): Config builds spend less time extracting `_js`, walking refs and writing the key map
+
+  Three costs a CPU profile of a large app's config build showed. Build output is unchanged.
+
+  - Extracting `_js` no longer copies every page, request, endpoint and connection through a JSON round trip to swap each `_js` source for its hash. The build walks the config and replaces only the `_js` operators, the nodes above them, and nodes that have no key yet. A `target: both` page is walked once instead of twice.
+  - The ref walker asks, for every node it visits, whether the node is a module entry's `vars` or `connections`. It now runs the two patterns only for paths under `modules`.
+  - `keyMap.json` is written with `JSON.stringify` instead of the serializer, whose replacer ran for every value of a million entries and had nothing to add. Entries that list ignored checks still go through the serializer, so the file is the same byte for byte. `encodeColumnarKeyMap` in `@lowdefy/errors` reads each key map entry once instead of twice and builds its error text only when it throws.
+
+- 18cb9d0: Ship the schemas of the default Lowdefy plugins with the build, so a default plugin is schema-checked in the first build whether or not it is installed yet. `lowdefy build` and the dev server no longer build twice to check default plugins.
+- d151e1a: fix(build): Two builds of the same config write the same keyMap.json and refMap.json
+
+  A ref in a file whose root is itself a `_ref`, or in another ref's vars, took a counter id in the order refs finished loading, so the ids in `refMap.json` and the `~r` of their keys changed from build to build. These refs now take an id derived from their position in the config, and `refMap.json` is written in a fixed order. Error locations are unchanged.
+
+- 3d62a7b: perf(build): The build parses each YAML and JSON config file once and gives every `_ref` to it its own copy, instead of parsing the file again for every `_ref`. Build output is unchanged. `.njk` files and refs read through a resolver are still parsed for each ref.
+- c3b368b: fix(deps): Update lucide and lucide-react to 1.72.0
+
+  Lucide 1.72.0 adds new icons, including cheese, moped, mango, laser, earbuds, globe-ban, database-cog, chart-quadrant and square-dashed-search. Icons Lucide renamed in these releases (such as archive-restore, now archive-arrow-up, and the *-alert and *-warning icons, now *-exclamation-point) keep working under their old names. The built-in semantic icon names `warning`, `icon-missing` and `bold` now point at Lucide's new names for the same icons (TriangleExclamationPoint, CircleExclamationPoint and LetterB), so they draw exactly as before.
+
+- 33d2691: The dev server answers sooner after each config edit, and `lowdefy_build_status` answers are shorter.
+
+  - A page build no longer walks the whole key and ref maps to find the entries it added. Each entry is logged as it is added, which takes about 0.8 s off every page build of a large app.
+  - File watchers wait 150 ms (was 500 ms) for a save to finish before they build. A save of 200 files still builds once.
+  - `lowdefy_build_status` with `wait: true` waits 200 ms instead of its 1 s grace for an unseen edit when the server has just processed one.
+  - Through `lowdefy mcp`, `lowdefy_build_status` lists a build warning in full only when it is new or changed since the session's last answer for that app. The rest come as a count, `build.warningsUnchanged`. Errors always come in full. Pass `all: true` to list every warning.
+
+- 1e524c1: fix(build,server-dev): A dev server no longer keeps every module page and endpoint in memory
+
+  On an app that uses modules, the dev server held the whole config of the last config build for as long as it ran, in two ways. Each module's manifest kept the module's built pages and API endpoints after the build had moved them into the app's config, and the build wrote them to `build/modules.json`, which every page build reads back in full. The queue that runs config builds one at a time also held the last build's result.
+
+  The config build now takes a module's pages and endpoints out of its manifest once they are in the app's config, and the build queue no longer holds a finished build's result. A page build never read them from the manifest: it resolves a page from its source file.
+
+- b2393dc: feat(journey-headless): Headless `expect: { text }` reads the text blocks draw
+
+  - An `expect: { text: { blockId, contains } }` runs headless. It reads the text a browser's check reads in the block from each block type's text model: `Html`, `ClickableHtml`, `DangerousHtml`, `Title`, `Paragraph`, the Markdown blocks, `Button`, `Tag`, `Alert`, `Card`, `Descriptions`, `Statistic`, `Divider`, `Label`, `Modal` and `Drawer`, with `Box`, `Span`, `List`, `Flex`, `Icon` and `Img` drawing none of their own. A block inside the checked one counts while it is shown, in the areas its component draws; a `Modal` or `Drawer` inside it is drawn in its own portal and does not.
+  - The check passes once the text is drawn as written. While no layout could show it, it waits and fails at the timeout with the browser's message. It goes to the browser at run time, naming why, when the block holds a block with no text model (a grid, an input, a `DropdownMenu`, a plugin block), or the text may show in a way the run cannot read (across elements a layout may break, under a hiding or case class, in text an html enhancer writes, behind an ellipsis, or a `Modal`'s footer labels in an app with i18n locales).
+  - A plugin block's meta can declare `headlessText`, the paths of the properties it draws as text. Any other value fails the build, naming the block type.
+  - `classifyJourney` lists `expect.text` as needing a browser only with `text`, `containing`, `row`, `rowKey`, `column` or `nth` beside its `blockId`.
+
+- 50e00e6: fix(build): The html link check reports each link on its own node
+
+  The `link-refs` warning for a `data-page-id` link to a page that does not exist was keyed to the whole endpoint or block. `~ignoreBuildChecks` could only silence it on the endpoint, which silenced every html link in it, and an endpoint a module generates had no config of its own to put the key on.
+
+  The build now walks the endpoint, and a block's own config, and reports each link on the object or array whose string holds it, with that node's file and line. `~ignoreBuildChecks: [link-refs]` on that node, or on any parent of it, silences the links under that node and leaves the rest of the endpoint or block checked. This works in endpoints a module generates, when the key sits in the config the module was given. Each missing link in a node warns, where two in one string used to show as one warning. A link in a routine several endpoints share warns once per endpoint, at the routine's line. A link whose tag `_string.concat` puts together from pieces is checked for its page and left to runtime for its path params, as before. The build takes the key off the config as on any node, so it never reaches a request.
+
+- d897b71: feat(errors): Key map readers for both entry shapes
+
+  `@lowdefy/errors` adds `resolveKeyEntry`, which resolves one key map entry to its config path, ref id, line, parent id and `~ignoreBuildChecks` value, and `createKeyPathResolver`, which does the same for scans over the whole map and resolves each entry once. Both read today's entries and a shorter entry shape, `{ s, p, r?, l?, i? }`, that stores each entry's own path segment and leaves out a ref id it shares with its parent. Error locations, `~ignoreBuildChecks` suppression, the JIT page registry, the dev server's find-config tool and config mutants now read the key map only through them, so a build can write the shorter shape next. Build output does not change.
+
+- 0541574: fix(api,build): Tighten what an MCP view's config may hold
+
+  - An `mcp.viewSources` entry must be exactly one `https` or `wss` origin, with no path and no wildcard. The entries become the content security policy of a view, so anything else is refused: a literal by the build, a `_secret` by the server at start, without repeating its value.
+  - The `pathParams` and `urlQuery` of a view can use only `_payload`, `_response` and operators that shape a value: `_and`, `_array`, `_boolean`, `_eq`, `_get`, `_if`, `_if_none`, `_ne`, `_not`, `_number`, `_object`, `_or`, `_regex`, `_string`, `_switch`, `_type` and `_uri`. The address they build is sent to the MCP client, so the build refuses any other operator there, such as `_secret`, `_user` or `_js`, and the server evaluates a view with that list alone, with no secrets and no user.
+  - The build refuses an MCP endpoint whose tool name is `lowdefy_view_session`, which the server keeps for a view's session.
+  - The view loader appends only a path that starts with `/` to the app's origin, for the view's address and for the files of the boot answer. The boot answer's files are paths under the app's origin that hold the basePath.
+  - A view operator that fails is never quoted in the warning line, whatever error class it throws.
+
+  `@lowdefy/helpers` exports `isViewSourceOrigin` and `mcpViewOperators`.
+
+- ddb50a3: fix(deps): Update picomatch to 4.0.7
+
+  Fixes globstars inside parenthesised patterns and repeated extglob rewriting.
+
+- 0aeb66d: chore(deps): Remove runtime dependencies nothing imports
+
+  Each was left behind when its code moved elsewhere. Nothing changes for apps; installs get smaller.
+
+  - `@lowdefy/api`: `nodemailer` (sending moved to `@lowdefy/connection-smtp`) and `@lowdefy/nunjucks`.
+  - `@lowdefy/build`: `ajv` (it uses `@lowdefy/ajv`).
+  - `@lowdefy/operators-js`: `intl-messageformat` (message formatting moved to `@lowdefy/helpers`).
+  - `@lowdefy/operators-diff`: `@lowdefy/helpers`.
+  - `@lowdefy/connection-mongodb`: `saslprep` (the MongoDB driver uses `@mongodb-js/saslprep`).
+  - `@lowdefy/blocks-basic`: `dompurify` (HTML renders through `@lowdefy/block-utils`).
+  - `@lowdefy/blocks-table`: `@lowdefy/nunjucks` (templates load through `@lowdefy/blocks-antd`).
+  - `@lowdefy/plugin-aws`: `@lowdefy/blocks-antd` (it reaches it through `@lowdefy/blocks-files`).
+  - `@lowdefy/server-dev`: `html-to-image` and `tinykeys`, left over from the removed annotation overlay.
+
+- 87fc649: chore(deps): Security improvements for the server, build and CLI dependencies
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `hono` 4.13.14 to 4.13.23 and `@hono/node-server` 2.1.3 to 2.1.11 in the production, dev and e2e servers.
+  - `tar` 7.5.21 to 8.1.2 in the build and the CLI. Version 8 has a new API, so GitHub module tarballs (`extractTarball`) and server tarballs from npm (`fetchNpmTarball`) are now unpacked with `extract()`. The CLI still unpacks in strict mode, and both extract the same files as before.
+  - `glob` 14.0.5 to 14.0.6 in `@lowdefy/ai-utils`.
+  - `next` 15.5.28 to 15.5.29 for the website.
+
+- c423e15: fix(deps): Update semver to 7.8.6
+
+  Brings prerelease range fixes and faster range parsing.
+
+- 7832cb0: feat(deps): Update the Sentry SDKs to 11.12.0
+
+  Updates `@sentry/browser`, `@sentry/node` and `@sentry/vite-plugin` to 11.12.0. `@sentry/node-core` is gone: a server that reports errors only (the default on Vercel) now runs `@sentry/node` with tracing off. What changes in your Sentry data:
+
+  - **Spans stream.** Each request's spans are sent as they end, not collected into one transaction event, so the server sends no transaction events. Alerts, saved queries and dashboards built on transactions may need to move to spans. A server request's span is named by its method and route as Lowdefy registers it (`POST /api/endpoints/*`), with its path and query in `url.path` and `url.query`. Lowdefy scrubs spans as they stream, so it always streams them: `SENTRY_TRACE_LIFECYCLE=static` has no effect. Health check requests (`/api/lowdefy-health`) are not traced.
+  - **No cookies.** Sentry 11 sends cookies, request and response bodies and the user's IP address by default. Lowdefy keeps all of them off, on the server and in the browser. For cookies this is stricter than before: with Sentry 10, server error events carried the request's cookies, the session cookie among them, unless your Sentry project's data scrubbing removed them. If you used Sentry with an earlier Lowdefy version, check those events. Request headers and query parameters that carry the client's address are filtered too, and so is the `Referer` header.
+  - **Stack traces and grouping are unchanged.** Captured messages still carry no stack trace, so existing issues keep grouping as before. Each server error is still captured once, with Lowdefy's tags.
+  - **Browser sessions** that end in an unhandled error are recorded as `unhandled` instead of `crashed` in release health.
+  - **Safari 15** is the oldest browser the Sentry browser SDK supports.
+
+  The server build no longer installs `@sentry/cli`; the CLI drops it from the build-script lists it writes into the server's `pnpm-workspace.yaml`.
+
+- 7c77fc9: fix(deps): Update tailwindcss to 4.3.5, lightningcss to 1.33.0 and postcss to 8.5.32
+
+  Tailwind CSS fixes include `@scope` handling, `color-mix()` without an interpolation method, comments ending in `\*/`, and `@tailwindcss/postcss` rewriting relative `url()`s of inlined stylesheets. Lightning CSS adds `::highlight`, `@position-try` and the `alpha()` color function. PostCSS improves `</style>` escaping.
+
+- 77639ff: fix(deps): Update tar to 7.5.22
+
+  Allows a falsy `transform` option.
+
+- c7095bd: fix(connection-mongodb): A text index search in an aggregation runs on a tenant connection
+
+  On a connection scoped by the tenant wall, a `MongoDBAggregation` whose first stage is a `$match` with `$text` failed with "$match with $text is only allowed as the first pipeline stage": the wall put its organization `$match` in front of it. The wall now adds the organization clause to that `$match` (`$and` of the request's match and the `organization_id` equality) and puts nothing before it. The same applies to a `$lookup` or `$unionWith` pipeline that starts with a `$text` match.
+
+  The request needs no `tenant: authored` and does not name `organization_id`. A text index with `organization_id` first, `{ organization_id: 1, title: 'text' }`, is served by the merged match.
+
+- fbc931f: chore(deps): Dependency security updates for v8
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `dompurify` 3.4.17 to 3.5.1 in `@lowdefy/block-utils`, `@lowdefy/blocks-markdown` and `@lowdefy/journey-headless`, and for the website.
+  - `tar` 8.1.2 to 8.1.5 in the build and the CLI.
+  - `@vercel/nft` 1.11.1 to 1.11.22 in the CLI, which moves its `glob` to 14.0.7 or later.
+  - `ws` 8.22.2 to 8.23.1 in the production, dev and e2e servers.
+  - Transitive `cross-spawn` (7.1.1), `fast-xml-parser` (5.12.1), `minimatch` 11 (11.0.10), `node-forge` (1.4.4), `tar` 7 (7.5.24), `terser` (5.51.3) and `ws` 7 (7.5.14) are lifted to these releases or later through workspace overrides.
+
+- 42c44d0: fix(deps): Update yaml to 2.9.1
+
+  Limits recursive merge-key aliases, which a crafted YAML file could use to make parsing very slow.
+
+- 933e6e1: fix(deps): Update yargs to 18.2.0
+
+  Fixes a local prototype pollution in yargs' config `extends` handling.
+
+- Updated dependencies [5b799a4]
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [703df9f]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [f86a795]
+- Updated dependencies [886d2d4]
+- Updated dependencies [5e32903]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [059275f]
+- Updated dependencies [dd3163c]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [774dee2]
+- Updated dependencies [e0879c8]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [e101c64]
+- Updated dependencies [d897b71]
+- Updated dependencies [bf97c93]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [5490e6e]
+- Updated dependencies [0541574]
+- Updated dependencies [e72534e]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [b63da6b]
+- Updated dependencies [b3534f6]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [0aeb66d]
+- Updated dependencies [87fc649]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [15b6050]
+- Updated dependencies [fbc931f]
+- Updated dependencies [42c44d0]
+  - @lowdefy/ai-utils@8.0.0
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/ajv@8.0.0
+  - @lowdefy/nunjucks@8.0.0
+  - @lowdefy/codemods@8.0.0
+  - @lowdefy/operators-js@8.0.0
+  - @lowdefy/blocks-basic@8.0.0
+  - @lowdefy/operators@8.0.0
+  - @lowdefy/blocks-loaders@8.0.0
+  - @lowdefy/style-native@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -2829,7 +3157,6 @@
 - f430f02dde: Rename `areas` to `slots` throughout the framework.
 
   ### Breaking Changes
-
   - **`areas` renamed to `slots`**: All block area definitions use `slots` instead of `areas`. The build pipeline auto-migrates `areas` to `slots` with a deprecation warning in dev mode (error in production).
   - **Engine internals**: `Areas.js` renamed to `Slots.js`. Block instances expose `.slots` instead of `.areas`.
   - **Layout internals**: `layoutParamsToArea` renamed to `layoutParamsToSlot`.
@@ -2838,7 +3165,6 @@
 - 29eb199c7f: Restructure block metadata from component static properties to dedicated `meta.js` files.
 
   ### Breaking Changes
-
   - **`schema.js` renamed to `meta.js`**: Block definitions moved from `schema.js` to `meta.js`. The `meta.js` files export `category`, `icons`, `valueType`, `cssKeys`, `events`, and `properties` (JSON Schema).
   - **`schemas.js` barrel renamed to `metas.js`**: Block packages export `./metas` instead of `./schemas`.
   - **`.meta` removed from components**: Block components no longer have a `.meta` static property. Metadata is loaded from the `blockMetas.json` build artifact at runtime.
@@ -2848,7 +3174,6 @@
 - 155c0b9724: Replace moment.js with day.js across the monorepo.
 
   ### Breaking Changes
-
   - **`_moment` operator removed**: Use `_dayjs` instead. The new `@lowdefy/operators-dayjs` package provides the `_dayjs` operator with the same API patterns.
   - **`@lowdefy/operators-moment` package removed**: Apps using `_moment` must migrate to `_dayjs`.
   - **Nunjucks `date` filter**: Now uses day.js internally. Format strings are day.js compatible (mostly identical to moment).
@@ -2861,14 +3186,12 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 
 - f430f02dde: Replace the Less/Emotion styling system with unified `style` and `class` properties using `.` prefixed CSS slot keys.
 
   ### Breaking Changes
-
   - **Less removed**: `.less` files are no longer supported. All styling uses CSS, CSS Modules, or Tailwind utilities.
   - **`makeCssClass` removed**: Blocks no longer call `methods.makeCssClass()`. They receive `classNames` and `styles` objects as props, keyed by CSS slot names (`element`, `icon`, `header`, `body`, etc.).
   - **`mediaToCssObject` removed** from `@lowdefy/block-utils`.
@@ -2956,12 +3279,10 @@
   - **Analytics-friendly events**: `onSelect` passes the result item, search `query`, and `resultCount` for click-through tracking; `onSearch` passes the search term and result count on each query change
 
   ### Docs app integration
-
   - New search index transformer (`generateSiteAssets.js`) builds a MiniSearch index at build time from page content
   - Replaces Algolia DocSearch with the self-hosted Search block — removes external CDN dependency
 
   ### Removed
-
   - `@lowdefy/blocks-algolia` package has been removed. Use the `Search` block in `@lowdefy/blocks-antd` instead.
 
 - Updated dependencies [52ea769811]

@@ -1,5 +1,15 @@
 # @lowdefy/connection-test
 
+## 8.0.0
+
+### Patch Changes
+
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [d897b71]
+- Updated dependencies [c5cf510]
+  - @lowdefy/errors@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
@@ -170,7 +180,6 @@
 - f430f02dde: Replace auto-generated `types.json` with source `types.js` files in all plugin packages.
 
   ### Breaking Changes
-
   - **Plugin type resolution**: Plugin types are now read from source `types.js` files instead of auto-generated `types.json`. Block packages derive types from their `metas.js` barrel using the `extractBlockTypes` helper.
   - **`extract-plugin-types` script removed**: The build-time extraction script in `@lowdefy/node-utils` has been deleted. Each plugin package maintains its own `types.js`.
 

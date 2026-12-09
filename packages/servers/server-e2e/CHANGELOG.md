@@ -1,5 +1,303 @@
 # @lowdefy/server-e2e
 
+## 8.0.0
+
+### Major Changes
+
+- 6e86919: fix(deps): Update antd to 6.7.0
+
+  antd 6.7.0 brings keyboard and screen reader improvements to DatePicker, Select, Pagination, Collapse and Table row selection, and fixes Tooltip text shifting after it opens, Statistic showing exponential notation for very small or large numbers, and Dropdown and Tree scrolling unexpectedly on focus. `@rc-component/motion` 1.3.3 and `react-virtuoso` 4.18.21 in `@lowdefy/blocks-antd` are bug-fix releases. An app theme that sets the Alert component token `borderRadius` to round the alert box should set `containerBorderRadius` instead, which antd 6.7 uses for the container.
+
+  The date and time pickers' footer markup changed: the Today/Now and OK controls are now plain buttons carrying the `ant-picker-now` and `ant-picker-ok` classes, in a `div.ant-picker-ranges` instead of `li` items in a `ul`. The DateTimeSelector e2e helper in `@lowdefy/blocks-antd/e2e` now clicks `.ant-picker-ok` directly. App styles or e2e tests that target `.ant-picker-ok button`, `.ant-picker-now-btn` or `.ant-picker-ranges li` need the same change.
+
+- eb0963e: chore!: Node.js 26 is now the minimum supported version.
+
+  **Breaking:** Lowdefy no longer supports Node.js 24. Upgrade to Node.js 26 or newer before
+  upgrading Lowdefy.
+
+  - The CLI and the servers declare `"node": ">=26"` in `engines`, and the CLI refuses to start on
+    a Node.js version below 26.
+  - `lowdefy init-docker` generates a Dockerfile on `node:26-slim`. Apps with a Dockerfile generated
+    by an earlier version should change their `FROM node:24-slim` lines to `node:26-slim`.
+  - The Vercel build output declares the `nodejs26.x` function runtime. Set the Vercel project's
+    Node.js version to 26.x so the install and build steps run on it too.
+
+- 7fb300c: feat(deps)!: Update React to 19
+
+  Lowdefy apps now run on React 19.3.1 (was 18.2.0). `@lowdefy/server` and `@lowdefy/server-dev` give every app its React, and every block plugin in the app, custom and local plugins included, renders with that same copy. So custom blocks now run on React 19, whatever React version the plugin itself declares.
+
+  The Lowdefy block plugins declare `react: ^19` and `react-dom: ^19` as peer dependencies, in place of `>=18`. They no longer support React 18. `@lowdefy/blocks-antd-x` declares `antd: ^6` in place of an exact antd version.
+
+  **What breaks in custom blocks.** React 19 removed some long-deprecated APIs. Check your custom block plugins for:
+
+  - **`defaultProps` on function components is silently ignored.** Nothing crashes, but the props lose their defaults, so a block can render with `undefined` where it used to get a default. Move the defaults into the props destructuring: `function MyBlock({ size = 'medium' })`. Class components still support `defaultProps`.
+  - **`propTypes` is ignored.** Checks no longer run; remove them.
+  - **`ReactDOM.render`, `ReactDOM.hydrate` and `unmountComponentAtNode` are removed.** Use `createRoot` from `react-dom/client` and `root.unmount()`.
+  - **`ReactDOM.findDOMNode` is removed.** Use a ref on the DOM element.
+  - **String refs (`ref="input"`) are removed.** Use `useRef` or a callback ref.
+  - **Legacy context (`contextTypes`, `childContextTypes`, `getChildContext`) is removed.** Use `React.createContext`.
+  - **`react-dom/test-utils` is removed.** Import `act` from `react`.
+  - **Third-party libraries that only support React 18** may fail to render or log errors. Update them to a release that supports React 19.
+
+  `forwardRef` still works but is deprecated: function components now receive `ref` as a normal prop, and Lowdefy's own blocks no longer use `forwardRef`. Declare `react: ^19` and `react-dom: ^19` as peer dependencies of your block plugin, not as dependencies.
+
+### Minor Changes
+
+- c5cf510: fix(server-dev, server-e2e): A user injected without signing in meets the same authorization gate as production
+
+  In an app with `auth` configured, the dev server and the e2e server now check an injected caller the way the production server checks a caller who signed in. An injected caller is one no sign-in produced: a dev mock user (`auth.dev.mockUser` or `LOWDEFY_DEV_USER`), the `user` of a journey or a dev tool call, a data set user, and on the e2e server the `ldf.user()` cookie user or no user at all. Before, these callers met a looser gate than production's, so a journey or an e2e test could pass on an answer production never gives.
+
+  Three answers change. An app with no `auth` configured is unchanged, and so is a caller who signs in through the app (a journey with `user: none`).
+
+  1. **A signed-out caller is told to authenticate when it asks for a request or endpoint that does not exist, or for an `InternalApi` endpoint.** The answer is a 401 `AuthenticationError` ("Authentication required for ..."), where it was a 500 `ConfigError` ("... does not exist"), so a signed-out caller can not learn which ids exist. On the e2e server this is every test that sets no user. On the dev server it is only a request on a data set that carries no user. If a test expects the 500 or the "does not exist" message, expect the 401, or set a user: a signed-in caller is still told the id does not exist.
+  2. **A signed-out caller on a path that matches no page gets `unauthenticated`, not `not_found`, when the app protects unlisted pages by default.** On the dev server the browser goes to the sign-in page with a `callbackUrl`, where it showed the 404 page; again only for a request on a data set that carries no user. The e2e server answers both outcomes with its redirect to `/404`, so a Playwright test sees no difference.
+  3. **A user that carries `two_factor_enrolled: false` is asked to enrol when `auth.twoFactor.required` is true.** Before, the user was let in. A protected page answers `enrol_required`: the dev server sends the browser to the `auth.authPages.twoFactorEnrol` page, and the e2e server redirects to `/404`, as it does for every page it refuses. A protected request or endpoint answers a 403 `TwoFactorEnrolmentRequiredError`. A user with no `two_factor_enrolled` key passes as before, so most mock users, journey users, data set users and `ldf.user()` objects are unaffected. To act as an enrolled user, remove the key or set it to `true`. Keep `false` only to test the enrolment gate itself. `twoFactorEnrolled` is read as the same key.
+
+  Behind this, three pieces of server behaviour that each server copied now live in one place. They are the seams a test harness needs to run an app's endpoints the way the servers do.
+
+  - `@lowdefy/api` exports `createInjectedApiContext(context, { authJson })`. It builds the API context for a caller no auth engine resolved and takes from the built `auth.json` what the engine would have retained: `context.organization`, so the tenant wall still engages under `auth.organizations.policy: tenant`, and `context.authEnforcement` (the unlisted-page default, the required second factor and its enrolment page), which is what changes the three answers above. The dev and e2e servers set the organization by hand before and never set the enforcement facts; both call the function now. The production server does not use it.
+  - `@lowdefy/errors` exports `expectedAnswers`, the HTTP status, warning line and page text for each expected outcome (`AuthenticationError` 401, `AuthorizationError` 403, `TwoFactorEnrolmentRequiredError` 403, `UserError` 400). The production, dev and e2e servers each held a copy of the table in their error handler and now read this one.
+  - `@lowdefy/connection-mongodb` has a new entry, `@lowdefy/connection-mongodb/clients`, that exports `closeClients`. It closes the driver clients the package keeps open for the life of the process, so a test run can let its worker exit. It was reachable only by file path before.
+
+### Patch Changes
+
+- 93b8cc6: feat(build): Production server builds also write gzipped error maps
+
+  `build()` takes a `writeCompressedMaps` option. When it is set, the build also writes `keyMap.json.gz` and `refMap.json.gz` beside `keyMap.json` and `refMap.json`, so a deploy can ship much smaller maps and still name the YAML file and line of a production error. The production and e2e server build scripts set it. Dev, journeys scope and test builds write nothing new, and the plain maps are unchanged.
+
+  `refMap.json.gz` is `refMap.json` gzipped. `keyMap.json.gz` holds the key map in columns, which a server can keep in a fraction of the memory: on a large app with 1.16 million keys it is 3.3 MB (10.4 MB for `keyMap.json` gzipped), and a server that loads it holds about 48 MB instead of 151 MB and loads it in about 70 ms instead of 500 ms. `@lowdefy/errors` adds `encodeColumnarKeyMap`, which writes the columns, and `createColumnarKeyMap`, which reads them back as a key map that `resolveConfigLocation`, `resolveKeyEntry`, `createKeyPathResolver` and `shouldSuppressBuildCheck` take in place of a plain one.
+
+- 50501fe: fix(deps): Update @ant-design/x and @ant-design/x-markdown to 2.10.0
+
+  The AgentChat and AgentConversations blocks get keyboard access to clickable prompts (Tab to focus, Enter or Space to choose) and less re-highlighting of unchanged code blocks while a reply streams. With `renderLatex` on, amounts such as `$5 and $10` in a message no longer render as a formula: single-dollar math now follows Pandoc's rules, so `$x$` still renders and `$ x $` does not. Markdown rendering moves to marked 16.
+
+- b11f2c3: fix(deps): Update dayjs to 1.11.23
+
+  dayjs 1.11.23 fixes the timezone plugin computing a `.tz()` offset from the host's daylight saving time instead of the target zone's, and throwing a RangeError for invalid dates. Format strings keep year tokens dayjs does not support as literal text.
+
+- fb2d780: chore(deps): Replace uuid with crypto.randomUUID in the CLI and servers
+
+  The CLI's app id and the servers' request ids now come from `randomUUID` in `node:crypto`, which gives the same version 4 UUID that `uuid` did. `uuid` is no longer a dependency of `lowdefy`, `@lowdefy/server`, `@lowdefy/server-dev` or `@lowdefy/server-e2e`. `@lowdefy/operators-uuid` keeps it for the `_uuid` operator's v1, v3 and v5.
+
+  The usage logger's machine id is made in the browser, where `crypto.randomUUID` exists only on HTTPS or localhost. An app served over plain HTTP on any other host has no `crypto.randomUUID` (issue #1932, the reason the browser moved to `uuid` in the first place), so the machine id is built from `crypto.getRandomValues`, which works on every origin, and keeps the same version 4 format.
+
+- 5b41540: fix(deps): Update hono to 4.13.18 and @hono/node-server to 2.1.7
+
+  Picks up security fixes in Hono's router, validator, body limit, mount and static file middleware, and in `@hono/node-server` (requests whose path has a raw backslash are now rejected with 400, and WebSocket upgrades no longer take their host from the request target or crash on a reset socket). Also updates `@hono/mcp` to 0.3.5 and `@hono/vite-dev-server` to 0.26.1.
+
+- b5e6e87: fix: A write refused to a read-only MCP App view session now answers with its `code`, `view_write_required`, beside `name` and `message`, so a view can ask the person to reconnect with write access. Only that code is sent: any other code an expected error carries stays on the server. The dev server, which serves no views, refuses a view session on every `/api` route.
+- c93eacb: fix: calls from a tab on an earlier build run, and the tab moves onto the new build at its next page navigation
+
+  Until now a deploy refused every request and endpoint call from a page loaded
+  before it, and the tab reloaded onto the new build. The reload threw away
+  everything the page held: a production app lost completed phone interviews
+  whenever a release went out during working hours.
+
+  - A request or endpoint call from an earlier build now runs and returns its
+    normal result. Each response names the server's build, and the tab moves onto
+    it with a full page load at its next navigation to another page, not in the
+    middle of an action.
+  - In the mobile shell, a newer build named by a response is synced (the root
+    and changed pages) when the user next moves to another screen. A page that a
+    mounted screen shows keeps its version until that screen is closed, so a
+    form under another screen keeps what was entered.
+  - A call to a request or endpoint the new build no longer has is still refused
+    (409, or 401 when signed out on an app with auth), and the tab reloads once
+    onto the new build.
+  - Payload checks belong to the request or endpoint. An endpoint should validate
+    the payload fields it relies on, with a `payloadSchema` or a `ValidateSchema`
+    step, as it already must for webhooks and other callers that send no build.
+    A payload from an earlier build that the `payloadSchema` refuses gets the
+    same error as any page call, and the page keeps what the user entered.
+  - A breaking change to a request or endpoint that open pages call, such as a
+    long form's submit, needs a planned release: stop the app, or release when
+    nobody has the page open.
+
+- b169f07: feat(api): Request resolvers get a logger and reportError
+
+  Connection plugins' request resolvers now receive `logger` and `reportError`. `logger` is the request's logger with the step's `endpointId`, `stepId` and `connectionId` bound, so a plugin can write its own `debug`, `info`, `warn` and `error` lines and they sit with the rest of the request's lines.
+
+  `reportError(error)` logs a fault the plugin has handled, with its config location, and sends it to error tracking without failing the request. A plugin that saved the user's work and then had a follow-up fail can report the real error and still return a result, or throw a `UserError` telling the person their changes were saved. Reporting an error twice, or reporting it and then throwing it, logs it once: the servers' error handlers no longer log or report an error already marked handled. An error the request's signal caused is logged as a cancellation, not a fault.
+
+- 87fc649: chore(deps): Security improvements for the server, build and CLI dependencies
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `hono` 4.13.14 to 4.13.23 and `@hono/node-server` 2.1.3 to 2.1.11 in the production, dev and e2e servers.
+  - `tar` 7.5.21 to 8.1.2 in the build and the CLI. Version 8 has a new API, so GitHub module tarballs (`extractTarball`) and server tarballs from npm (`fetchNpmTarball`) are now unpacked with `extract()`. The CLI still unpacks in strict mode, and both extract the same files as before.
+  - `glob` 14.0.5 to 14.0.6 in `@lowdefy/ai-utils`.
+  - `next` 15.5.28 to 15.5.29 for the website.
+
+- b20a7f4: fix(server, server-e2e): Read the gzipped key and ref maps to locate errors
+
+  The production and e2e servers now resolve an error's config file and line from `keyMap.json.gz` and `refMap.json.gz` instead of the plain maps, holding the key map in its columns rather than as one object per key. They load the maps once per process, on the first error that names a config key, and keep them for the life of the process. When a build has no gzipped maps, the first error notes that and no later error reads the filesystem for them, so the error is logged without a location at no further cost. Any other read, gunzip or parse failure is logged once as a warning and tried again on the next error.
+
+- 7c77fc9: fix(deps): Update tailwindcss to 4.3.5, lightningcss to 1.33.0 and postcss to 8.5.32
+
+  Tailwind CSS fixes include `@scope` handling, `color-mix()` without an interpolation method, comments ending in `\*/`, and `@tailwindcss/postcss` rewriting relative `url()`s of inlined stylesheets. Lightning CSS adds `::highlight`, `@position-try` and the `alpha()` color function. PostCSS improves `</style>` escaping.
+
+- 3120b20: fix: A request that times out stops the work behind it
+
+  When a request passed `config.requestTimeout`, the server answered 504 but the work behind it ran on: MongoDB queries, HTTP calls and the rest of an endpoint's routine, writes included. Now:
+
+  - `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne` and `MongoDBTableQuery` pass the request's signal to the MongoDB driver, which stops the operation on the server.
+  - `AxiosHttp` passes the signal to axios, which aborts the call. A `timeout` the request sets still applies.
+  - A routine runs no step or control after its request times out or the client closes the connection. A step already running, such as a MongoDB write, runs to its end and is not undone.
+  - A request stopped this way is logged once at debug as a cancellation, not as a fault, and is not sent to error tracking. The server's error handler no longer logs it again as a bad request.
+
+  Background, detached and scheduled endpoint runs (synchronous ones included), agent chats and the MCP `afterToolCall` hook run with no request signal and run to the end, as before.
+
+- 08b7f9f: fix(deps): Update uuid to 14.0.3
+
+  Fixes v1 timestamp overflow and node id multicast bit, and the default v7 sequence.
+
+- fbc931f: chore(deps): Dependency security updates for v8
+
+  Updates dependencies to releases that carry security improvements:
+
+  - `dompurify` 3.4.17 to 3.5.1 in `@lowdefy/block-utils`, `@lowdefy/blocks-markdown` and `@lowdefy/journey-headless`, and for the website.
+  - `tar` 8.1.2 to 8.1.5 in the build and the CLI.
+  - `@vercel/nft` 1.11.1 to 1.11.22 in the CLI, which moves its `glob` to 14.0.7 or later.
+  - `ws` 8.22.2 to 8.23.1 in the production, dev and e2e servers.
+  - Transitive `cross-spawn` (7.1.1), `fast-xml-parser` (5.12.1), `minimatch` 11 (11.0.10), `node-forge` (1.4.4), `tar` 7 (7.5.24), `terser` (5.51.3) and `ws` 7 (7.5.14) are lifted to these releases or later through workspace overrides.
+
+- 3aeebba: fix(deps): Update vite to 8.3.8 and @vitejs/plugin-react to 6.3.0
+
+  Brings Vite's bug fixes since 8.1.6 (Rolldown 1.2, dev server HTML attribute escaping, watcher error handling, CSS and preload fixes) and plugin-react's HMR fix for components that export several components from one file.
+
+- dbd896b: fix(deps): Update ws to 8.22.2
+
+  Fixes the server rejecting permessage-deflate offers with a too-small `client_max_window_bits`, the path of IPC URLs being cut at `:`, and `close()` with invalid arguments leaving the socket closing.
+
+- Updated dependencies [5b799a4]
+- Updated dependencies [4b9ca6f]
+- Updated dependencies [7efca83]
+- Updated dependencies [43128de]
+- Updated dependencies [703df9f]
+- Updated dependencies [dcefaf7]
+- Updated dependencies [3009eb0]
+- Updated dependencies [492c97c]
+- Updated dependencies [93b8cc6]
+- Updated dependencies [cab6b19]
+- Updated dependencies [1537d7d]
+- Updated dependencies [60fcfa4]
+- Updated dependencies [b1c1beb]
+- Updated dependencies [f86a795]
+- Updated dependencies [886d2d4]
+- Updated dependencies [50501fe]
+- Updated dependencies [6e86919]
+- Updated dependencies [46b2bd4]
+- Updated dependencies [886d2d4]
+- Updated dependencies [15afc1c]
+- Updated dependencies [886d2d4]
+- Updated dependencies [e8c75a6]
+- Updated dependencies [9d03495]
+- Updated dependencies [b11f2c3]
+- Updated dependencies [9049b80]
+- Updated dependencies [4165ff3]
+- Updated dependencies [dd25e5e]
+- Updated dependencies [b93d50f]
+- Updated dependencies [886d2d4]
+- Updated dependencies [c3b368b]
+- Updated dependencies [ef4987f]
+- Updated dependencies [5adf9b5]
+- Updated dependencies [1e8a793]
+- Updated dependencies [6fb0693]
+- Updated dependencies [dd3163c]
+- Updated dependencies [768913a]
+- Updated dependencies [d550cd8]
+- Updated dependencies [23e041c]
+- Updated dependencies [886d2d4]
+- Updated dependencies [4b8ec78]
+- Updated dependencies [f0e3eba]
+- Updated dependencies [09895fd]
+- Updated dependencies [ca820be]
+- Updated dependencies [485d522]
+- Updated dependencies [2c3c99f]
+- Updated dependencies [8a32878]
+- Updated dependencies [39af6d4]
+- Updated dependencies [995cbe1]
+- Updated dependencies [48cfb8b]
+- Updated dependencies [b2393dc]
+- Updated dependencies [30be5db]
+- Updated dependencies [d4149d8]
+- Updated dependencies [0123e77]
+- Updated dependencies [e65b7c7]
+- Updated dependencies [57d06b3]
+- Updated dependencies [dbe199f]
+- Updated dependencies [0071735]
+- Updated dependencies [4906432]
+- Updated dependencies [ccc8556]
+- Updated dependencies [f686a57]
+- Updated dependencies [b1281ee]
+- Updated dependencies [fef2b50]
+- Updated dependencies [386242c]
+- Updated dependencies [ed5200e]
+- Updated dependencies [e101c64]
+- Updated dependencies [d897b71]
+- Updated dependencies [bf97c93]
+- Updated dependencies [abdf6c8]
+- Updated dependencies [66eae24]
+- Updated dependencies [ff2ae35]
+- Updated dependencies [6c8978d]
+- Updated dependencies [5490e6e]
+- Updated dependencies [7fb9381]
+- Updated dependencies [e6c10ca]
+- Updated dependencies [800ae4e]
+- Updated dependencies [3dfed6a]
+- Updated dependencies [74e68d9]
+- Updated dependencies [0541574]
+- Updated dependencies [9226b92]
+- Updated dependencies [e72534e]
+- Updated dependencies [a532a2a]
+- Updated dependencies [c33b4d3]
+- Updated dependencies [c93eacb]
+- Updated dependencies [6e7934c]
+- Updated dependencies [a23ff21]
+- Updated dependencies [787fbde]
+- Updated dependencies [001ae46]
+- Updated dependencies [7fb300c]
+- Updated dependencies [0aeb66d]
+- Updated dependencies [b169f07]
+- Updated dependencies [f3efe85]
+- Updated dependencies [c5cf510]
+- Updated dependencies [2c00198]
+- Updated dependencies [2788345]
+- Updated dependencies [15b6050]
+- Updated dependencies [cfabf47]
+- Updated dependencies [c7095bd]
+- Updated dependencies [3120b20]
+- Updated dependencies [f372862]
+- Updated dependencies [08b7f9f]
+- Updated dependencies [fbc931f]
+- Updated dependencies [b019990]
+- Updated dependencies [42c44d0]
+  - @lowdefy/api@8.0.0
+  - @lowdefy/helpers@8.0.0
+  - @lowdefy/blocks-aggrid@8.0.0
+  - @lowdefy/block-utils@8.0.0
+  - @lowdefy/blocks-table@8.0.0
+  - @lowdefy/node-utils@8.0.0
+  - @lowdefy/errors@8.0.0
+  - @lowdefy/connection-mongodb@8.0.0
+  - @lowdefy/blocks-antd@8.0.0
+  - @lowdefy/blocks-antd-x@8.0.0
+  - @lowdefy/client@8.0.0
+  - @lowdefy/connection-axios-http@8.0.0
+  - @lowdefy/blocks-markdown@8.0.0
+  - @lowdefy/blocks-tiptap@8.0.0
+  - @lowdefy/blocks-echarts@8.0.0
+  - @lowdefy/operators-js@8.0.0
+  - @lowdefy/blocks-basic@8.0.0
+  - @lowdefy/actions-core@8.0.0
+  - @lowdefy/logger@8.0.0
+  - @lowdefy/layout@8.0.0
+  - @lowdefy/blocks-captcha@8.0.0
+  - @lowdefy/blocks-loaders@8.0.0
+  - @lowdefy/operators-uuid@8.0.0
+  - @lowdefy/operators-nunjucks@8.0.0
+  - @lowdefy/websockets-core@8.0.0
+
 ## 7.4.0
 
 ### Patch Changes
