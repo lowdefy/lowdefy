@@ -67,6 +67,7 @@ test('accessMatrix lists every page route and every endpoint of the build, with 
     'home',
     'input_events',
     'live_feed',
+    'multi_database',
     'plugin_block',
     'polling',
     'popup_parity',
