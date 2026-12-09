@@ -3,13 +3,15 @@
   "version": "0.0.5",
   "private": true,
   "license": "Apache-2.0",
-  "description": "A walled-client connection type the journey fixture app runs under a data set.",
+  "description": "The connection types the journey fixture app runs under a data set (a walled-client type and a type that holds several database addresses), the webhook verifier of its payment_events endpoint, a block no headless stand-in models, and two blocks that draw text, one declaring it for headless text checks.",
   "type": "module",
   "exports": {
+    "./blocks": "./src/blocks.js",
     "./connections": "./src/connections.js",
     "./types": "./src/types.js"
   },
   "dependencies": {
-    "@lowdefy/connection-mongodb": "workspace:*"
+    "@lowdefy/connection-mongodb": "workspace:*",
+    "mongodb": "7.8.0"
   }
 }

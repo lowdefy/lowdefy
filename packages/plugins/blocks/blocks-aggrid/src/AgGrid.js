@@ -16,7 +16,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
-import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
+import { AllCommunityModule, ModuleRegistry, enableDevValidations } from 'ag-grid-community';
 
 import useColDefs from './useColDefs.js';
 import assignRowId from './assignRowId.js';
@@ -25,8 +25,15 @@ import isCellControlClick from './isCellControlClick.js';
 
 // Registration is idempotent, so each core registers independently to stay standalone.
 ModuleRegistry.registerModules([AllCommunityModule]);
+// AG Grid 36 moved its full diagnostics (which grid option or column property is wrong, and why) out
+// of AllCommunityModule. App authors write grid options straight into YAML, so a development build
+// keeps them. showOverlayOn: [] keeps them in the console, as before, instead of over the grid.
+// Production builds replace NODE_ENV, so the validation module is left out of the bundle.
+if (process.env.NODE_ENV !== 'production') {
+  enableDevValidations({ showOverlayOn: [] });
+}
 
-const AgGrid = ({ components, events, loading, methods, properties, theme }) => {
+const AgGrid = ({ blockId, components, events, loading, methods, properties, theme }) => {
   const {
     quickFilterValue,
     columnDefs,
@@ -47,7 +54,7 @@ const AgGrid = ({ components, events, loading, methods, properties, theme }) => 
   const eventsRef = useRef(events);
   eventsRef.current = events;
 
-  const processedColDefs = useColDefs({ columnDefs, methods, components, gridRef });
+  const processedColDefs = useColDefs({ blockId, columnDefs, methods, components, gridRef });
 
   const getRowId = useCallback(
     (params) => {
@@ -156,9 +163,16 @@ const AgGrid = ({ components, events, loading, methods, properties, theme }) => 
     });
   }, []);
 
+  // The grid keeps its rows until the block's rowData changes. A cell control (SwitchCell) writes
+  // into those rows with node.setDataValue, which changes the row objects in place, so the new
+  // rowData is compared with the previous rowData as it arrived, never with the rows the grid
+  // holds. Otherwise every render with a newly evaluated rowData would undo the write.
+  const rowDataSource = useRef(JSON.stringify(newRowData ?? []));
   useEffect(() => {
-    if (JSON.stringify(rowData) !== JSON.stringify(newRowData)) {
-      setRowData(newRowData);
+    const source = JSON.stringify(newRowData ?? []);
+    if (source !== rowDataSource.current) {
+      rowDataSource.current = source;
+      setRowData(newRowData ?? []);
     }
   }, [newRowData]);
 
@@ -181,7 +195,7 @@ const AgGrid = ({ components, events, loading, methods, properties, theme }) => 
         columnDefs={processedColDefs}
         ref={gridRef}
         getRowId={getRowId}
-        suppressLoadingOverlay
+        loading={false}
       />
       {loading && <LoadingOverlay />}
     </div>

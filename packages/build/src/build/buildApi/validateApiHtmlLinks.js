@@ -15,20 +15,22 @@
 */
 
 import validateLinkReferences from '../buildPages/validateLinkReferences.js';
-import collectHtmlPageIds from '../../utils/collectHtmlPageIds.js';
+import collectConfigHtmlLinks from '../../utils/collectConfigHtmlLinks.js';
 
 // Endpoints build most server-side HTML (event and audit messages), so their
-// data-page-id links are checked against the app's pages too. Runs before
+// data-page-id links are checked against the app's pages too. Each link is
+// reported on the node whose string holds it, so ~ignoreBuildChecks silences
+// one link, also inside a routine a module's endpoints share. Runs before
 // buildJs replaces _js bodies with hashes.
 function validateApiHtmlLinks({ components, context }) {
   const linkActionRefs = [];
   (components.api ?? []).forEach((endpoint) => {
-    collectHtmlPageIds({ json: JSON.stringify(endpoint) }).forEach((pageId) => {
+    collectConfigHtmlLinks({ value: endpoint, configKey: endpoint['~k'] }).forEach((link) => {
       linkActionRefs.push({
-        configKey: endpoint['~k'],
+        configKey: link.configKey,
         html: true,
         location: `endpoint "${endpoint.endpointId}"`,
-        pageId,
+        pageId: link.pageId,
       });
     });
   });

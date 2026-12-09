@@ -80,7 +80,7 @@ _ref:
                           _event: messages # array of message payloads in this batch
                 ```
 
-                `onSubscribe` fires when the server acknowledges the subscription, again after an automatic reconnect, and again when the channel's source is back after an outage. `onError` fires with `_event: message` when the channel errors.
+                `onSubscribe` fires when the server acknowledges the subscription, again after an automatic reconnect, and again when the channel's source is back after an outage. `_event: resubscribed` says which: `false` when it answers the page's own subscribe (on mount, or a `Subscribe` action, including one with a new payload), and `true` after a reconnect or an outage, when the page was subscribed before the gap. A first subscribe that timed out on a dying connection and is acknowledged after the reconnect is `true`. `onError` fires with `_event: message` when the channel errors.
 
                 ## When the Source Fails
 
@@ -89,7 +89,7 @@ _ref:
                 - During the outage, each failed start sends the page an error: `onError` fires and `_websocket: <id>.error` holds the message. No messages arrive, and the source misses whatever changes in the meantime.
                 - When the source is listening again, `onSubscribe` fires, `error` returns to `null` and messages flow again.
 
-                So a page that refetches in `onSubscribe` as well as in `onMessage` also catches up after an outage and after a reconnect:
+                So a page that refetches in `onSubscribe` as well as in `onMessage` also catches up after an outage and after a reconnect. Skip the refetch when `resubscribed` is `false`: the page has just loaded its data itself.
 
                 ```yaml
                 subscriptions:
@@ -98,6 +98,9 @@ _ref:
                       onSubscribe:
                         - id: refetch
                           type: Request
+                          skip:
+                            _not:
+                              _event: resubscribed
                           params: get_orders
                       onMessage:
                         - id: refetch

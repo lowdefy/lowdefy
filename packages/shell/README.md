@@ -103,6 +103,12 @@ profile carries them. `getShellProfile` folds them in, the runtime version names
 - **Links.** `<scheme>://shortcut/<id>` (App Shortcuts) and `<scheme>://expo-sharing` (the share
   extension) go to their services; `https://<app url>/<path>` opens its page (universal links and
   App Links: `appLinks.js` writes the associated domain and the Android filter).
+- **Share-in** (`src/native/startShareIn.js`). expo-sharing deletes its copies of shared files when
+  its payloads are cleared, so the shell first copies each file into its own folder in the app's
+  cache (`lowdefy-share/<uuid>/<name>`, `copySharedFiles.js`), and the share page and `onShare`
+  get the copies. The share folder is emptied when the app opens, including after a sign-out, not
+  at the next share, so a page still uploading an earlier file keeps it. Lowdefy Dev's injected
+  files are passed on as they are.
 - **Background.** Background fetch (`src/native/backgroundFetch.js`) and tracking
   (`src/device/tracking`) define their tasks when the bundle loads and post to the app's endpoints
   with the session token; tracking keeps failed posts for the next wake (`createBacklog.js`).
@@ -219,8 +225,13 @@ opens with no sign-in screen).
 - A page whose type set names a type the shell lacks, or carries at another major version, shows
   "Update the app to open this page" with the store link. Other pages still open.
 - `mobile.minShellVersion` above the shell's version shows the same screen for every page.
-- A page request refused with a 409 for another build syncs the root and changed pages, then is
-  retried once when its own page did not change; otherwise the screen is rebuilt on the new page.
+- A request or endpoint call from another build runs, and its response names the server's build.
+  When that is newer than the root the shell holds, the shell syncs the root and changed pages the
+  next time the user moves to another screen. A page that a mounted screen shows (under the focused
+  one in a stack, or in another tab) keeps its version until its last screen is unmounted: a new
+  version would rebuild it and lose what was entered.
+- A page request the current build no longer has is refused with a 409, which syncs the root and
+  changed pages; the request is then retried once when its own page did not change, and otherwise the screen is rebuilt on the new page.
 - A response answered as another caller drops the screens, syncs under the new caller's key and
   opens home.
 
@@ -359,7 +370,7 @@ session` lists and prints phone sessions as it does browser ones.
 ## Checks
 
 ```bash
-pnpm --filter=@lowdefy/shell test         # Jest, and the hello fixture build
+pnpm --filter=@lowdefy/shell test         # vitest, then the node:test suites (the hello fixture build)
 pnpm --filter=@lowdefy/shell export:ios     # Metro and Hermes bundle, no simulator needed
 pnpm --filter=@lowdefy/shell export:android
 pnpm --filter=@lowdefy/shell check:release-bundle   # each release profile links only its modules

@@ -14,7 +14,7 @@
   limitations under the License.
 */
 
-import { get, type } from '@lowdefy/helpers';
+import { get, journeyTargetSelectors, type } from '@lowdefy/helpers';
 
 // A function giving each row its key: the `rowKey` field when set, otherwise
 // `_id`, then `id`. A row with none of them gets a key tied to the row object
@@ -25,12 +25,12 @@ function createRowKeyGetter({ rowKey } = {}) {
   const generated = new WeakMap();
   let counter = 0;
   return function getRowKey(row) {
-    const key = type.isString(rowKey) ? get(row, rowKey) : row?._id ?? row?.id;
+    const key = type.isString(rowKey) ? get(row, rowKey) : (row?._id ?? row?.id);
     if (!type.isNone(key)) return type.isObject(key) ? JSON.stringify(key) : key;
     let fallback = generated.get(row);
     if (type.isUndefined(fallback)) {
       counter += 1;
-      fallback = `__row_${counter}`;
+      fallback = `${journeyTargetSelectors.generatedRowKeyPrefix}${counter}`;
       generated.set(row, fallback);
     }
     return fallback;

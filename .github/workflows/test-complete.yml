@@ -1,11 +1,11 @@
 name: Complete Tests
 
-# The complete path, run before a release: the unit tests on ubuntu with Node 24 and
-# 26, the MongoDB suites, the journey fixture suites and every block e2e
-# suite. Release (release.yaml) runs it on the push to main that publishes and publishes
-# only when it passes. ci.yml runs it on pull requests into main (not the "Publish new
-# release" pull request), on pull requests with the `ci-full` label and from the Actions
-# tab. See code-docs/testing.md.
+# The complete path, run before a release: the unit tests on ubuntu with Node 26, the
+# MongoDB suites, the fixture suites (the journey fixture and the endpoint test harness's
+# built apps) and every block e2e suite. Release (release.yaml) runs it on the push to main
+# that publishes and publishes only when it passes. ci.yml runs it on pull requests into
+# main (not the "Publish new release" pull request), on pull requests with the `ci-full`
+# label and from the Actions tab. See code-docs/testing.md.
 on:
   workflow_call:
 
@@ -14,27 +14,26 @@ permissions:
 
 jobs:
   unit:
-    name: Unit (Node ${{ matrix.node }})
+    name: Unit (Node 26, ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        node: [24, 26]
+        shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 26
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # `pnpm test` without stopping at the first failing package, so one run lists every
-      # failure before a release. A filter of only exclusions selects the workspace root too,
-      # so exclude the root (@lowdefy/lowdefy): its own `test` script runs every package
-      # again.
       - run: pnpm test:dependencies
-      - run: pnpm -r --no-bail --filter=!@lowdefy/connection-mongodb --filter=!@lowdefy/lowdefy test
+        if: matrix.shard == 1
+      # Every package's `test`, split over three runners (scripts/ci-test-shard.mjs), without
+      # stopping at the first failing package, so one run lists every failure before a release.
+      - run: node scripts/ci-test-shard.mjs ${{ matrix.shard }} 3
 
   mongodb:
     name: MongoDB
@@ -43,43 +42,53 @@ jobs:
       complete: true
 
   fixtures:
-    name: Journey fixtures
+    name: Journey fixtures (${{ matrix.suite.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # One runner per suite, and the server-dev suite (the longest) split over three with
+        # vitest's --shard. The server-dev and CLI suites serve apps/journey-fixture from the
+        # same server copy, so they can not share a runner at the same time.
+        suite:
+          - { name: server-dev 1/3, package: '@lowdefy/server-dev', arguments: '--shard=1/3' }
+          - { name: server-dev 2/3, package: '@lowdefy/server-dev', arguments: '--shard=2/3' }
+          - { name: server-dev 3/3, package: '@lowdefy/server-dev', arguments: '--shard=3/3' }
+          - { name: cli, package: lowdefy, arguments: '' }
+          # The endpoint test harness over production builds of three apps, which its global
+          # setup builds into server copies of their own (_server/test-utils-<app>). It needs
+          # no Chromium. Its session suites start a mongod from the binaries cached below.
+          - { name: test-utils, package: '@lowdefy/test-utils', arguments: '' }
     env:
       # Where mongodb-memory-server keeps the mongod binaries (cached below).
       MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm --filter=@lowdefy/server-dev exec playwright-core install --with-deps chromium
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: /home/runner/.cache/mongodb-binaries
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: mongodb-binaries-${{ runner.os }}-
       - run: node --input-type=module -e "import { MongoBinary } from 'mongodb-memory-server'; console.log(await MongoBinary.getPath());"
-      # Both suites serve apps/journey-fixture from the same server copy, so they run one
-      # after the other. With no Chromium every fixture test skips, so each run must show
-      # passed tests, not just a zero exit code.
-      - name: Server-dev fixture suite
+      # With no Chromium every journey fixture test skips, so each run must show passed
+      # tests, not just a zero exit code.
+      - name: Fixture suite
         run: |
-          pnpm --filter=@lowdefy/server-dev test:fixture --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/fixture-server-dev.json"
-          node scripts/ci-check-tests-ran.mjs "$RUNNER_TEMP/fixture-server-dev.json"
-      - name: CLI fixture suite
-        run: |
-          pnpm --filter=lowdefy test:fixture --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/fixture-cli.json"
-          node scripts/ci-check-tests-ran.mjs "$RUNNER_TEMP/fixture-cli.json"
-      - uses: actions/upload-artifact@v6
+          pnpm --filter=${{ matrix.suite.package }} test:fixture ${{ matrix.suite.arguments }} --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/fixture.json"
+          node scripts/ci-check-tests-ran.mjs "$RUNNER_TEMP/fixture.json"
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: journey-fixture-dev-server-log
+          name: journey-fixture-dev-server-log-${{ strategy.job-index }}
           path: apps/journey-fixture/.lowdefy/fixture-dev-server.log
           retention-days: 7
 

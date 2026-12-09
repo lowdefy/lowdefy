@@ -15,28 +15,12 @@
 */
 
 import { handleAgentChat } from '@lowdefy/ai-utils';
+import prepareProperties from './prepareProperties.js';
 import schema from './schema.js';
 
 async function resolver({ connection, properties, context }) {
-  const props = properties.agent.properties;
-  const gateway = {};
-  if (props.order) gateway.order = props.order;
-  if (props.only) gateway.only = props.only;
-  if (props.fallbackModels) gateway.models = props.fallbackModels;
-  if (props.user) gateway.user = props.user;
-  if (props.tags) gateway.tags = props.tags;
-  if (props.zeroDataRetention !== undefined) gateway.zeroDataRetention = props.zeroDataRetention;
-  if (props.providerTimeouts) gateway.providerTimeouts = props.providerTimeouts;
-  if (props.byok) gateway.byok = props.byok;
-
-  if (Object.keys(gateway).length > 0) {
-    props.providerOptions = {
-      ...props.providerOptions,
-      gateway: { ...props.providerOptions?.gateway, ...gateway },
-    };
-  }
   return handleAgentChat({ connection, properties, context });
 }
 
-const AIGatewayAgent = { schema, resolver };
+const AIGatewayAgent = { schema, resolver, prepareProperties };
 export default AIGatewayAgent;

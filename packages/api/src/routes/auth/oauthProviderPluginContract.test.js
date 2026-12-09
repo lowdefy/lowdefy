@@ -21,6 +21,12 @@ import createAsMetadataHandler from './createAsMetadataHandler.js';
 import getBetterAuthConfig from './getBetterAuthConfig.js';
 import { getAsIssuer } from '../mcp/getMcpUri.js';
 
+// mcp.json as the build writes it for an app with no MCP views.
+const mcpJsonWithoutViews = {
+  configured: false,
+  views: { configured: false, pages: {}, sources: [] },
+};
+
 // Contract test against the installed @better-auth/oauth-provider and cimd
 // releases: constructs a real BetterAuth instance from the assembled options
 // (memory adapter - no database) and asserts the mounted authorization-server
@@ -55,6 +61,7 @@ function createLogger() {
 
 function createAuth({ dynamicClientRegistration = false } = {}) {
   const options = getBetterAuthConfig({
+    mcpJson: mcpJsonWithoutViews,
     appMeta: { name: 'Test App', slug: 'test-app' },
     authJson: {
       configured: true,
@@ -159,4 +166,49 @@ test('advertises the registration endpoint only when dynamicClientRegistration i
   );
   const metadata = await response.json();
   expect(metadata.registration_endpoint).toBe(`${ORIGIN}/api/auth/oauth2/register`);
+});
+
+function registerClient({ auth, metadata }) {
+  return auth.handler(
+    new Request(`${ORIGIN}/api/auth/oauth2/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(metadata),
+    })
+  );
+}
+
+test('registers a desktop client that sends a loopback http redirect URI and no application_type', async () => {
+  const auth = createAuth({ dynamicClientRegistration: true });
+  const response = await registerClient({
+    auth,
+    metadata: {
+      client_name: 'Desktop Client',
+      redirect_uris: ['http://127.0.0.1:43211/callback'],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    },
+  });
+  expect(response.status).toBe(201);
+  const client = await response.json();
+  expect(client.client_id).toEqual(expect.any(String));
+  expect(client.client_secret).toBeUndefined();
+  expect(client.redirect_uris).toEqual(['http://127.0.0.1:43211/callback']);
+});
+
+test('still refuses a plain http redirect URI on a host that is not loopback', async () => {
+  const auth = createAuth({ dynamicClientRegistration: true });
+  const response = await registerClient({
+    auth,
+    metadata: {
+      client_name: 'Web Client',
+      redirect_uris: ['http://client.example.com/callback'],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    },
+  });
+  expect(response.status).toBe(400);
+  expect((await response.json()).error).toBe('invalid_redirect_uri');
 });

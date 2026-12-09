@@ -44,11 +44,13 @@ import buildOrganizationPlugin from './organizations/buildOrganizationPlugin.js'
 import buildOauthPostLogin from './buildOauthPostLogin.js';
 import buildPhoneNumberPlugin from './buildPhoneNumberPlugin.js';
 import buildProviders from './buildProviders.js';
+import buildViewSessionGatePlugin from './view/buildViewSessionGatePlugin.js';
 import buildRequestHooks from './requestHooks/buildRequestHooks.js';
 import createAuthLogger from './createAuthLogger.js';
 import createMcpAccessTokenClaims from './createMcpAccessTokenClaims.js';
 import createOnAPIError from './createOnAPIError.js';
 import createSendEmail from './createSendEmail.js';
+import detachFromRequest from './detachFromRequest.js';
 import { CLIENT_ADDRESS_HEADER } from './handleAuthRequest.js';
 import modelNames from './modelNames.js';
 import renderAuthEmail from '../../email/renderAuthEmail.js';
@@ -65,7 +67,7 @@ import sanitizeSessionResponse from './sanitizeSessionResponse.js';
 // BetterAuth CORE option, not an org-plugin option): the router's onRequest matches
 // exactly via disabledPaths.includes(normalizedPath), with basePath/`/api/auth`
 // stripped first, so entries must be the exact basePath-stripped `/organization/<segment>`.
-// Verified against the mounted surface of better-auth@1.7.7. Team (`*-team*`) and
+// Verified against the mounted surface of better-auth@1.7.30. Team (`*-team*`) and
 // dynamic-access-control role (`*-role`) endpoints are conditional on
 // teams.enabled / dynamicAccessControl.enabled - neither is set by
 // buildOrganizationPlugin, so they are not mounted and are not listed here.
@@ -101,7 +103,7 @@ const ORG_CLIENT_PATHS_DISABLED_WHEN_PINNED = [
 // Disabling costs the admin steps nothing: getPluginEndpoint reaches
 // plugin.endpoints[key] directly, so their calls never travel through the
 // router that consults disabledPaths.
-// Enumerated from the endpoints better-auth@1.7.7's admin plugin mounts. Every
+// Enumerated from the endpoints better-auth@1.7.30's admin plugin mounts. Every
 // path is listed literally - the router matches exactly (see the note on
 // ORG_CLIENT_PATHS_DISABLED_WHEN_PINNED above), so a prefix or wildcard entry
 // would disable nothing.
@@ -146,8 +148,10 @@ const MCP_OAUTH_SCOPES = ['mcp:read', 'mcp:write', 'offline_access'];
 //
 // Every query BetterAuth put on the verify URL - token, callbackURL, and the
 // newUserCallbackURL / errorCallbackURL it adds when the caller supplied them -
-// is copied onto the landing URL, because the action reads its defaults back out
-// of the page query. The origin comes from the verify URL rather than
+// is written into the landing URL's fragment, as a query string, because the
+// action reads its defaults back out of it. A browser never sends the fragment,
+// so the token stays out of every request log, firewall log and Referer header
+// on the way; MagicLinkVerify then posts it (handleAuthRequest). The origin comes from the verify URL rather than
 // baseUrlOrigin: on the zero-config path (no BETTER_AUTH_URL) baseUrlOrigin is
 // undefined while BetterAuth has already derived the request's origin here.
 function buildMagicLinkUrl({ authConfig, config, url }) {
@@ -157,9 +161,7 @@ function buildMagicLinkUrl({ authConfig, config, url }) {
   }
   const verifyUrl = new URL(url);
   const landingUrl = new URL(`${config.basePath ?? ''}${landingPage}`, verifyUrl.origin);
-  verifyUrl.searchParams.forEach((value, key) => {
-    landingUrl.searchParams.set(key, value);
-  });
+  landingUrl.hash = verifyUrl.searchParams.toString();
   return landingUrl.href;
 }
 
@@ -192,7 +194,9 @@ function getBetterAuthConfig({
   dev = false,
   getAuth,
   logger,
+  mcpJson,
   plugins,
+  runInBackground = detachFromRequest,
   secrets,
 }) {
   if (type.isNone(getAuth)) {
@@ -363,6 +367,14 @@ function getBetterAuthConfig({
       // function result verbatim as a plain string (no ObjectId/UUID-binary
       // coercion), so all ids are plain UUID strings that native reads match.
       database: { generateId: () => randomUUID() },
+      // Where the sign-in email sends run, so the response never waits on the
+      // mail server. A send is the one slow step an admitted address takes and a
+      // refused one skips, so awaiting it would let response time tell the two
+      // apart. BetterAuth hands its own background sends (the one-time code)
+      // here, and sendMagicLink does the same. The host supplies the function: a
+      // serverless platform passes its waitUntil so the send outlives the
+      // response; a long-lived server needs only the detach default.
+      backgroundTasks: { handler: runInBackground },
     },
     plugins: [],
   };
@@ -371,13 +383,28 @@ function getBetterAuthConfig({
     options.database = database;
   }
 
+  // The marks of a view session - the bearer session an MCP App view signs in
+  // with (mintViewSession): the mark itself, and the client and scopes of the
+  // grant it was minted from. input: false keeps them out of every
+  // client-writable body, so only minting sets them. Declared for every app,
+  // with or without a view: the marks are what hold such a session to fifteen
+  // minutes and to its grant, and a session minted before a deploy that
+  // removed the app's views must still be read as one.
+  options.session.additionalFields = {
+    view: { type: 'boolean', required: false, input: false },
+    viewClientId: { type: 'string', required: false, input: false },
+    viewScopes: { type: 'string', required: false, input: false },
+  };
+
+  // First in the list, so it answers before any other plugin's onRequest: a
+  // view session is refused on every path of BetterAuth's own handler.
+  options.plugins.push(buildViewSessionGatePlugin());
+
   // Phone sessions are marked so they can be given their own lifetime
   // (mobile.auth.sessionExpiresIn) - see createMobileSessionCreateHook. input:
   // false keeps the mark out of every client-writable body.
   if (type.isNumber(authConfig.mobile?.sessionExpiresIn)) {
-    options.session.additionalFields = {
-      mobile: { type: 'boolean', required: false, input: false },
-    };
+    options.session.additionalFields.mobile = { type: 'boolean', required: false, input: false };
   }
 
   if (authConfig.session.crossSubDomainCookies.enabled === true) {
@@ -454,34 +481,40 @@ function getBetterAuthConfig({
         disableSignUp: authConfig.magicLink.disableSignUp,
         sendMagicLink: async ({ email, url }) => {
           const context = createSystemContext({ auth: getAuth() });
-          await runReportingFaults({
-            context,
-            run: async () => {
-              // One email serves both paths when the code is also configured: mail
-              // security that pre-fetches links burns the single-use magic-link
-              // token before the person clicks, and the code they type into the tab
-              // they started from survives that. createVerificationOTP is the
-              // plugin's server-only mint - it stores the sign-in code and returns
-              // it, sending nothing - so the code rides on the link email instead of
-              // arriving as a second one.
-              const otpVars = emailOTPEnabled
-                ? {
-                    otp: await getAuth().api.createVerificationOTP({
-                      body: { email, type: 'sign-in' },
-                    }),
-                    expiresIn: authConfig.emailOTP.expiresIn,
-                  }
-                : {};
-              const { subject, html, text } = await renderAuthEmail({
-                flow: 'magicLink',
-                vars: { url: buildMagicLinkUrl({ authConfig, config, url }), ...otpVars },
-                authEmailConfig: authConfig.email,
-                baseURL: baseUrlOrigin,
-                context,
-              });
-              await sendEmail({ to: email, subject, html, text, context });
-            },
-          });
+          // Not awaited, so an admitted address answers as fast as a refused one
+          // (see backgroundTasks above). runReportingFaults has already sent a
+          // fault to the error sink by the time it rejects, so the catch only
+          // keeps the rejection from being unhandled.
+          runInBackground(
+            runReportingFaults({
+              context,
+              run: async () => {
+                // One email serves both paths when the code is also configured: mail
+                // security that pre-fetches links burns the single-use magic-link
+                // token before the person clicks, and the code they type into the tab
+                // they started from survives that. createVerificationOTP is the
+                // plugin's server-only mint - it stores the sign-in code and returns
+                // it, sending nothing - so the code rides on the link email instead of
+                // arriving as a second one.
+                const otpVars = emailOTPEnabled
+                  ? {
+                      otp: await getAuth().api.createVerificationOTP({
+                        body: { email, type: 'sign-in' },
+                      }),
+                      expiresIn: authConfig.emailOTP.expiresIn,
+                    }
+                  : {};
+                const { subject, html, text } = await renderAuthEmail({
+                  flow: 'magicLink',
+                  vars: { url: buildMagicLinkUrl({ authConfig, config, url }), ...otpVars },
+                  authEmailConfig: authConfig.email,
+                  baseURL: baseUrlOrigin,
+                  context,
+                });
+                await sendEmail({ to: email, subject, html, text, context });
+              },
+            }).catch(() => {})
+          );
         },
       })
     );
@@ -633,6 +666,11 @@ function getBetterAuthConfig({
               // no session, so registration must be unauthenticated.
               allowDynamicClientRegistration: true,
               allowUnauthenticatedClientRegistration: true,
+              // A desktop client registers a loopback http redirect URI
+              // (http://127.0.0.1:<port>/callback) or a private-use scheme
+              // and often leaves application_type out. The plugin default,
+              // web, refuses both, so read the type from the redirect URIs.
+              clientRegistrationDefaultApplicationType: 'infer',
             }
           : {}),
       }),
@@ -648,13 +686,20 @@ function getBetterAuthConfig({
     );
   }
 
-  // Phones hold ordinary sessions and send them as bearers. Both plugins are on
-  // only when the app has a mobile section, and neither changes what a browser
-  // sends or receives: the session token header goes to native requests only
-  // (buildBearerPlugin), and only the server mints one-time tokens
+  // Phones hold ordinary sessions and send them as bearers, and an MCP App view
+  // sends its view session the same way. The bearer plugin is on when the app
+  // has a mobile section or a view (mcp.json views.configured, written by the
+  // build), and it changes nothing a browser sends or receives: the session
+  // token header goes to native requests only, and to nobody in an app with no
+  // mobile section - a view gets its token from the MCP tool that mints it
+  // (buildBearerPlugin). Only the server mints one-time tokens
   // (buildOneTimeTokenPlugin, minted by the mobile sign-in page).
-  if (!type.isNone(authConfig.mobile)) {
-    options.plugins.push(buildBearerPlugin(), buildOneTimeTokenPlugin());
+  const hasMobile = !type.isNone(authConfig.mobile);
+  if (hasMobile || mcpJson.views.configured === true) {
+    options.plugins.push(buildBearerPlugin({ sendTokenToNative: hasMobile }));
+  }
+  if (hasMobile) {
+    options.plugins.push(buildOneTimeTokenPlugin());
   }
 
   // The admin plugin is framework-controlled - it owns the user row's ban fields

@@ -14,12 +14,16 @@
   limitations under the License.
 */
 
-// Stamps the server's build on auth responses. Auth calls are not refused on a
-// mismatch (they are Lowdefy's routes, not app config, and a session refetch on
-// window focus would reload away unsaved input); instead the client reloads
-// when an auth call fails and this header shows a newer build answered
-// (lib/client/auth/createFetchCheckingBuild.js). Set after next() so error responses
-// and the raw responses BetterAuth returns carry it too.
+// Stamps the server's build on auth, request and endpoint responses. A request
+// or endpoint call from an older tab runs (logOtherBuild); only one naming an id
+// this build lacks is refused with 409. The client records that the tab is
+// behind and moves onto this build at its next page navigation
+// (@lowdefy/client-core request.js). Auth calls are Lowdefy's routes, not app
+// config, and a session refetch on window focus must not reload away unsaved
+// input, so the client reloads only when an auth call fails and this header
+// shows a newer build answered (lib/client/auth/createFetchCheckingBuild.js).
+// Set after next() so error responses and the raw responses BetterAuth returns
+// carry it too.
 function stampBuildId({ buildId }) {
   return async function stampBuildIdMiddleware(c, next) {
     await next();

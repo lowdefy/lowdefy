@@ -87,6 +87,9 @@ function createContext({ endpointConfigs = {}, user, logger } = {}) {
     operators,
     secrets,
     logger: logger ?? {
+      child() {
+        return this;
+      },
       debug: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
@@ -356,6 +359,9 @@ test('9.7 InternalApi endpoint is reachable via callApi', async () => {
 
 test('9.8 debug events emitted on success path', async () => {
   const logger = {
+    child() {
+      return this;
+    },
     debug: vi.fn(),
     info: vi.fn(),
     warn: vi.fn(),
@@ -422,9 +428,8 @@ test('9.4 state isolation: caller state not visible in target, target writes do 
   const context = createContext({ endpointConfigs });
   // Drive directly via callEndpoint by calling invokeEndpoint at depth 0.
   const { default: invokeEndpoint } = await import('./endpoints/invokeEndpoint.js');
-  const { default: createEvaluateOperators } = await import(
-    '../context/createEvaluateOperators.js'
-  );
+  const { default: createEvaluateOperators } =
+    await import('../context/createEvaluateOperators.js');
   context.evaluateOperators = createEvaluateOperators(context);
   const result = await invokeEndpoint(context, {
     endpointId: 'outer_ep',
@@ -457,6 +462,9 @@ test('9.3c raw error from target propagates as RequestError', async () => {
     operators,
     secrets,
     logger: {
+      child() {
+        return this;
+      },
       debug: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),

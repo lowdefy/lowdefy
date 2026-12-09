@@ -61,6 +61,21 @@ test('runs a scheduled endpoint and injects the matching schedule payload', asyn
   expect(routineContext.payload).toEqual({ mode: 'incremental' });
 });
 
+// A scheduled run answering its cron trigger is nobody's request: the trigger timing out
+// or hanging up does not stop it part-way.
+test('runs a synchronous scheduled endpoint with no request signal', async () => {
+  const context = makeContext({
+    endpointId: 'purge',
+    type: 'Api',
+    schedules: [{ cron: '0 6 * * *' }],
+    routine: [],
+  });
+  context.signal = new AbortController().signal;
+  await runScheduledEndpoint(context, { endpointId: 'purge', cron: '0 6 * * *' });
+  const [routineRunContext] = runRoutine.mock.calls[0];
+  expect(routineRunContext.signal).toBeUndefined();
+});
+
 test('forces a system context (no user) even if a user is present', async () => {
   const context = makeContext(
     { endpointId: 'purge', type: 'Api', schedules: [{ cron: '0 6 * * *' }], routine: [] },
@@ -226,4 +241,24 @@ test('rejects a schedule payload that violates the endpoint payloadSchema before
     'Payload for endpoint "purge" does not match its payloadSchema at /mode: must be equal to one of the allowed values (full, incremental).'
   );
   expect(runRoutine).not.toHaveBeenCalled();
+});
+
+test('leaves the cached endpoint schedule payload unchanged when the payloadSchema transforms it', async () => {
+  const endpoint = {
+    endpointId: 'purge',
+    type: 'Api',
+    payloadSchema: {
+      type: 'object',
+      properties: { mode: { type: 'string', transform: ['trim'] } },
+    },
+    schedules: [{ cron: '0 6 * * *', payload: { mode: '  full  ' } }],
+    routine: [],
+  };
+  const context = makeContext(endpoint);
+
+  await runScheduledEndpoint(context, { endpointId: 'purge', cron: '0 6 * * *' });
+
+  const [, routineContext] = runRoutine.mock.calls[0];
+  expect(routineContext.payload).toEqual({ mode: 'full' });
+  expect(endpoint.schedules[0].payload).toEqual({ mode: '  full  ' });
 });

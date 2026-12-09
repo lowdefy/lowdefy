@@ -1,5 +1,3 @@
-/* eslint-disable no-console */
-
 /*
   Copyright 2020-2026 Lowdefy, Inc
 
@@ -66,6 +64,8 @@ import runPluginChecks from '../runPluginChecks.js';
 import buildSecurity from '../buildSecurity/buildSecurity.js';
 import buildWebsockets from '../buildWebsockets.js';
 import validateCallAgentSteps from '../validateCallAgentSteps.js';
+import validateMcpResponseOperator from '../validateMcpResponseOperator.js';
+import validateMcpViews from '../validateMcpViews.js';
 import validateRenderNotificationSteps from '../validateRenderNotificationSteps.js';
 import cleanBuildDirectory from '../cleanBuildDirectory.js';
 import copyAgentFileSystems from '../copyAgentFileSystems.js';
@@ -108,6 +108,8 @@ import buildMobilePageIndexShallow from './buildMobilePageIndexShallow.js';
 import buildShallowPages from './buildShallowPages.js';
 import collectPageContent from '../collectPageContent.js';
 import collectSkeletonSourceFiles from './collectSkeletonSourceFiles.js';
+import createEndpointRegistry from './createEndpointRegistry.js';
+import releaseMergedModuleEntities from './releaseMergedModuleEntities.js';
 import writeSourcelessPages from './writeSourcelessPages.js';
 
 async function shallowBuild(options) {
@@ -158,6 +160,8 @@ async function shallowBuild(options) {
     buildModules({ components, context });
     // Collect skeleton source files while ~r markers still exist on objects.
     const skeletonSourceFiles = collectSkeletonSourceFiles({ components, context });
+    // After collectSkeletonSourceFiles, the last reader of a manifest's pages.
+    releaseMergedModuleEntities({ context });
 
     // Phase 3.5: Constant-fold static runtime operators, mirroring the full
     // build (index.js). Without this, content preserved at skeleton — inline
@@ -240,6 +244,13 @@ async function shallowBuild(options) {
     // After buildShallowPages: Link actions in app events are checked against the page ids.
     tryBuildStep(buildAppEvents, 'buildAppEvents', { components, context });
     tryBuildStep(buildMobileAppEvents, 'buildMobileAppEvents', { components, context });
+    // The view checks of the full build. views.pages stays empty: pages with a
+    // source file are built on request, and the dev server serves no views.
+    tryBuildStep(validateMcpViews, 'validateMcpViews', { components, context });
+    tryBuildStep(validateMcpResponseOperator, 'validateMcpResponseOperator', {
+      components,
+      context,
+    });
     // App-level config and inline pages; page builds check their own pages.
     const { pending: pluginChecksPending } = await runPluginChecks({
       components,
@@ -279,6 +290,15 @@ async function shallowBuild(options) {
     tryBuildStep(addKeys, 'addKeys', { components, context });
 
     logCollectedErrors(context);
+
+    // After the last addKeys: the dev server rebuilds an endpoint alone from it
+    // when an edit feeds only endpoints (buildEndpointsJit).
+    const endpointRegistry = createEndpointRegistry({
+      components,
+      context,
+      pageIds: (components.pages ?? []).map((page) => page.pageId),
+      skeletonSourceFiles,
+    });
 
     // Write all build artifacts
     await cleanBuildDirectory({ context });
@@ -380,7 +400,7 @@ async function shallowBuild(options) {
     await copyPublicFolder({ components, context });
     await copyAgentFileSystems({ components, context });
 
-    return { components, pageRegistry, context };
+    return { components, endpointRegistry, pageRegistry, context };
   } catch (err) {
     if (err instanceof BuildError) {
       throw err;

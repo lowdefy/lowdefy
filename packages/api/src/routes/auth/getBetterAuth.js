@@ -39,7 +39,9 @@ function getBetterAuth({
   createSystemContext,
   dev,
   logger,
+  mcpJson,
   plugins,
+  runInBackground,
   secrets,
 }) {
   if (instance) return instance;
@@ -52,7 +54,9 @@ function getBetterAuth({
       dev,
       getAuth: () => instance,
       logger,
+      mcpJson,
       plugins,
+      runInBackground,
       secrets,
     })
   );

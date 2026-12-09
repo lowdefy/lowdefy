@@ -579,34 +579,192 @@ test('a ?callbackUrl= query hiding another host behind a tab falls back to the h
   expect(assign.mock.calls).toEqual([['/home-page']]);
 });
 
-// The magic-link landing page: the engine put the verify query on this page's
-// URL, so the defaults come from there and the action only has to walk to the
-// verify endpoint on a real click.
-test('magicLinkVerify navigates to the verify endpoint with the token from the URL query', () => {
-  const { auth, lowdefy, assign } = setup();
-  lowdefy._internal.globals.window.location.search = '?token=abc123';
+// The magic-link landing page: the engine put the verify query in this page's
+// URL fragment, so the defaults come from there and the action posts them to the
+// verify route on a real click. A fake document records the form it submits,
+// and replaceState rewrites the fake location as a browser's would.
+function setupVerify({ hash = '', search = '' } = {}) {
+  const context = setup();
+  const { window: win } = context.lowdefy._internal.globals;
+  Object.assign(win.location, { hash, search, pathname: '/magic-link' });
+  win.history = {
+    state: { key: 'k1' },
+    replaceState: vi.fn((state, title, path) => {
+      const replaced = new URL(path, 'https://app.lowdefy.test');
+      Object.assign(win.location, {
+        hash: replaced.hash,
+        search: replaced.search,
+        pathname: replaced.pathname,
+      });
+    }),
+  };
+  const pageshowListeners = [];
+  win.addEventListener = vi.fn((name, listener) => {
+    if (name === 'pageshow') {
+      pageshowListeners.push(listener);
+    }
+  });
+  // The page coming back from the browser's back-forward cache.
+  const restoreFromCache = () => {
+    pageshowListeners.splice(0).forEach((listener) => listener({ persisted: true }));
+  };
+  const submitted = [];
+  const createElement = (tag) => {
+    const element = { tag, children: [], appendChild: (child) => element.children.push(child) };
+    if (tag === 'form') {
+      element.submit = vi.fn(() =>
+        submitted.push({
+          method: element.method,
+          action: element.action,
+          fields: Object.fromEntries(element.children.map((input) => [input.name, input.value])),
+          types: element.children.map((input) => input.type),
+        })
+      );
+    }
+    return element;
+  };
+  context.lowdefy._internal.globals.document = {
+    body: { appendChild: vi.fn() },
+    createElement: vi.fn(createElement),
+  };
+  return { ...context, submitted, history: win.history, restoreFromCache };
+}
+
+test('magicLinkVerify posts once when the button is clicked twice', () => {
+  const { auth, lowdefy, submitted } = setupVerify({ hash: '#token=abc123' });
   const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
   magicLinkVerify();
-  expect(assign.mock.calls).toEqual([['/api/auth/magic-link/verify?token=abc123']]);
+  const second = magicLinkVerify();
+  expect(submitted).toHaveLength(1);
+  expect(second.response).toEqual({ url: '/api/auth/magic-link/verify' });
 });
 
-test('magicLinkVerify carries the callback destinations from the URL query, basePath-prefixed', () => {
-  const { auth, lowdefy, assign } = setup();
-  lowdefy.basePath = '/base';
-  lowdefy._internal.globals.window.location.search =
-    '?token=abc123&callbackURL=%2Fbase%2Freports&newUserCallbackURL=%2Fbase%2Fwelcome&errorCallbackURL=%2Fbase%2Fauth%2Ferror';
+// The first click cleared the token from the URL; the page the browser brings
+// back on Back still posts it, so the server says what became of the token.
+test('magicLinkVerify posts the kept token again on a page restored from the back-forward cache', () => {
+  const { auth, lowdefy, submitted, restoreFromCache } = setupVerify({
+    hash: '#token=abc123&callbackURL=%2Freports',
+  });
   const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
   magicLinkVerify();
-  expect(assign.mock.calls).toEqual([
-    [
-      '/base/api/auth/magic-link/verify?token=abc123&callbackURL=%2Fbase%2Freports&newUserCallbackURL=%2Fbase%2Fwelcome&errorCallbackURL=%2Fbase%2Fauth%2Ferror',
-    ],
+  expect(lowdefy._internal.globals.window.location.hash).toBe('');
+  restoreFromCache();
+  magicLinkVerify();
+  expect(submitted.map(({ fields }) => fields)).toEqual([
+    { token: 'abc123', callbackURL: '/reports' },
+    { token: 'abc123', callbackURL: '/reports' },
   ]);
 });
 
-test('magicLinkVerify prefers explicit params over the URL query values', () => {
+test('magicLinkVerify keeps a token from the old ?token= form for a restored page', () => {
+  const { auth, lowdefy, submitted, restoreFromCache } = setupVerify({ search: '?token=abc123' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(lowdefy._internal.globals.window.location.search).toBe('');
+  restoreFromCache();
+  magicLinkVerify();
+  expect(submitted.map(({ fields }) => fields)).toEqual([{ token: 'abc123' }, { token: 'abc123' }]);
+});
+
+test('magicLinkVerify reads a new link in place of the one an earlier run kept', () => {
+  const { auth, lowdefy, submitted, restoreFromCache } = setupVerify({ hash: '#token=first' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  restoreFromCache();
+  lowdefy._internal.globals.window.location.hash = '#token=second';
+  magicLinkVerify();
+  expect(submitted.map(({ fields }) => fields.token)).toEqual(['first', 'second']);
+});
+
+// The mobile shell's own screens: a location that can open a URL, a document
+// with no forms, and no history.
+test('magicLinkVerify throws a clear error on a host without a browser history or forms', () => {
   const { auth, lowdefy, assign } = setup();
-  lowdefy._internal.globals.window.location.search = '?token=fromquery&callbackURL=%2Ffromquery';
+  lowdefy._internal.globals.window.location.hash = '#token=abc123';
+  lowdefy._internal.globals.document = { visibilityState: 'visible' };
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  expect(() => magicLinkVerify()).toThrow(
+    'MagicLinkVerify runs only in a web browser. In the mobile app, sign-in goes through the sign-in sheet.'
+  );
+  expect(assign).not.toHaveBeenCalled();
+});
+
+test('magicLinkVerify posts the token from the URL fragment to the verify route', () => {
+  const { auth, lowdefy, assign, submitted } = setupVerify({ hash: '#token=abc123' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  const result = magicLinkVerify();
+  expect(submitted).toEqual([
+    {
+      method: 'POST',
+      action: '/api/auth/magic-link/verify',
+      fields: { token: 'abc123' },
+      types: ['hidden'],
+    },
+  ]);
+  expect(assign).not.toHaveBeenCalled();
+  expect(result.response).toEqual({ url: '/api/auth/magic-link/verify' });
+});
+
+test('magicLinkVerify carries the callback destinations from the URL fragment, basePath-prefixed', () => {
+  const { auth, lowdefy, submitted } = setupVerify({
+    hash: '#token=abc123&callbackURL=%2Fbase%2Freports&newUserCallbackURL=%2Fbase%2Fwelcome&errorCallbackURL=%2Fbase%2Fauth%2Ferror',
+  });
+  lowdefy.basePath = '/base';
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(submitted).toEqual([
+    expect.objectContaining({
+      action: '/base/api/auth/magic-link/verify',
+      fields: {
+        token: 'abc123',
+        callbackURL: '/base/reports',
+        newUserCallbackURL: '/base/welcome',
+        errorCallbackURL: '/base/auth/error',
+      },
+    }),
+  ]);
+});
+
+// A link emailed before the release has the params in the page query; it still
+// signs in for the 30 minutes it lives.
+test('magicLinkVerify falls back to the URL query for a link in the old ?token= form', () => {
+  const { auth, lowdefy, submitted } = setupVerify({
+    search: '?token=abc123&callbackURL=%2Freports',
+  });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(submitted[0].fields).toEqual({ token: 'abc123', callbackURL: '/reports' });
+});
+
+test('magicLinkVerify clears the fragment from the address bar before it posts', () => {
+  const { auth, lowdefy, history } = setupVerify({ hash: '#token=abc123', search: '?a=1' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(history.replaceState.mock.calls).toEqual([[{ key: 'k1' }, '', '/magic-link?a=1']]);
+});
+
+test('magicLinkVerify drops a ?token= query from the address bar and keeps the rest', () => {
+  const { auth, lowdefy, history } = setupVerify({
+    search: '?token=abc123&callbackURL=%2Freports',
+  });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(history.replaceState.mock.calls).toEqual([
+    [{ key: 'k1' }, '', '/magic-link?callbackURL=%2Freports'],
+  ]);
+});
+
+test('magicLinkVerify leaves no empty query when the token was the only query param', () => {
+  const { auth, lowdefy, history } = setupVerify({ search: '?token=abc123' });
+  const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
+  magicLinkVerify();
+  expect(history.replaceState.mock.calls).toEqual([[{ key: 'k1' }, '', '/magic-link']]);
+});
+
+test('magicLinkVerify prefers explicit params over the URL fragment values', () => {
+  const { auth, lowdefy, submitted } = setupVerify({
+    hash: '#token=fromhash&callbackURL=%2Ffromhash',
+  });
   const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
   magicLinkVerify({
     token: 'fromparam',
@@ -614,43 +772,41 @@ test('magicLinkVerify prefers explicit params over the URL query values', () => 
     newUserCallbackUrl: { url: '/welcome' },
     errorCallbackUrl: { url: '/oops' },
   });
-  expect(assign.mock.calls).toEqual([
-    [
-      '/api/auth/magic-link/verify?token=fromparam&callbackURL=%2Freports&newUserCallbackURL=%2Fwelcome&errorCallbackURL=%2Foops',
-    ],
-  ]);
+  expect(submitted[0].fields).toEqual({
+    token: 'fromparam',
+    callbackURL: '/reports',
+    newUserCallbackURL: '/welcome',
+    errorCallbackURL: '/oops',
+  });
 });
 
 // The default Login applies when it asks for the link, applied again here so a
 // failed verify lands on the app's error page with ?error= intact.
-test('magicLinkVerify defaults errorCallbackURL to authPages.error when the query has none', () => {
-  const { auth, lowdefy, assign } = setup();
+test('magicLinkVerify defaults errorCallbackURL to authPages.error when the link has none', () => {
+  const { auth, lowdefy, submitted } = setupVerify({ hash: '#token=abc123' });
   auth.authConfig = { providers: [], authPages: { error: '/auth/error' } };
-  lowdefy._internal.globals.window.location.search = '?token=abc123';
   const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
   magicLinkVerify();
-  expect(assign.mock.calls).toEqual([
-    ['/api/auth/magic-link/verify?token=abc123&errorCallbackURL=%2Fauth%2Ferror'],
-  ]);
+  expect(submitted[0].fields).toEqual({ token: 'abc123', errorCallbackURL: '/auth/error' });
 });
 
-test('magicLinkVerify throws when neither a token param nor a ?token= query is present', () => {
-  const { auth, lowdefy, assign } = setup();
+test('magicLinkVerify throws when neither a token param nor a token in the link is present', () => {
+  const { auth, lowdefy, submitted, history } = setupVerify();
   const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
   expect(() => magicLinkVerify()).toThrow(
-    'MagicLinkVerify requires a "token" param, or a "token" URL query parameter on the landing page the sign-in email links to.'
+    'MagicLinkVerify requires a "token" param, or a "token" in the URL fragment of the landing page the sign-in email links to.'
   );
-  expect(assign).not.toHaveBeenCalled();
+  expect(submitted).toEqual([]);
+  expect(history.replaceState).not.toHaveBeenCalled();
 });
 
 test('magicLinkVerify rejects callbackUrl false, which the verify redirect cannot honor', () => {
-  const { auth, lowdefy, assign } = setup();
-  lowdefy._internal.globals.window.location.search = '?token=abc123';
+  const { auth, lowdefy, submitted } = setupVerify({ hash: '#token=abc123' });
   const { magicLinkVerify } = createAuthMethods(lowdefy, auth);
   expect(() => magicLinkVerify({ callbackUrl: false })).toThrow(
     'Invalid callbackUrl: "false" is not valid for MagicLinkVerify, which redirects through an external hop. Give a destination.'
   );
-  expect(assign).not.toHaveBeenCalled();
+  expect(submitted).toEqual([]);
 });
 
 test('twoFactorDisable calls auth.twoFactorDisable with the password', async () => {
@@ -2487,4 +2643,115 @@ test('emailOtpVerify navigates an enrolled user to the two factor challenge carr
     callbackUrl: { url: '/reports' },
   });
   expect(assign.mock.calls).toEqual([['/two-factor?callbackUrl=%2Freports']]);
+});
+
+// A sign-in made on a login page that holds a signed OAuth authorization query
+// is answered with the URL that resumes the authorization. The auth client's
+// redirect fetch plugin navigates there; the fake client has no such plugin, so
+// "no navigation" here means Lowdefy left that redirect alone.
+const authorizationRedirect = {
+  redirect: true,
+  url: 'https://app.lowdefy.test/api/auth/oauth2/authorize?client_id=abc',
+};
+
+test('login with email and password leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign, push } = setup({ signInResult: authorizationRedirect });
+  const { login } = createAuthMethods(lowdefy, auth);
+  const data = await login({ email: 'user@example.com', password: 'password123' });
+  expect(push).not.toHaveBeenCalled();
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
+});
+
+test('login lets an authorization redirect outrank an explicit callbackUrl', async () => {
+  const { auth, lowdefy, assign } = setup({ signInResult: authorizationRedirect });
+  const { login } = createAuthMethods(lowdefy, auth);
+  await login({
+    email: 'user@example.com',
+    password: 'password123',
+    callbackUrl: { url: '/dashboard' },
+  });
+  expect(assign).not.toHaveBeenCalled();
+});
+
+test('login with callbackUrl false does not sync the session over an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup({ signInResult: authorizationRedirect });
+  const { login } = createAuthMethods(lowdefy, auth);
+  await login({ email: 'user@example.com', password: 'password123', callbackUrl: false });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.getSession).not.toHaveBeenCalled();
+  expect(auth.getResolvedUser).not.toHaveBeenCalled();
+});
+
+test('login does not treat a redirect response without a url as an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup({ signInResult: { redirect: true, token: 't' } });
+  const { login } = createAuthMethods(lowdefy, auth);
+  await login({
+    email: 'user@example.com',
+    password: 'password123',
+    callbackUrl: { url: '/dashboard' },
+  });
+  expect(assign.mock.calls).toEqual([['/dashboard']]);
+});
+
+test('login with phoneNumber and password leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup({ signInResult: authorizationRedirect });
+  const { login } = createAuthMethods(lowdefy, auth);
+  const data = await login({ phoneNumber: '+27820000000', password: 'password123' });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
+});
+
+test('passkeySignIn leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup({ signInResult: authorizationRedirect });
+  const { passkeySignIn } = createAuthMethods(lowdefy, auth);
+  const data = await passkeySignIn({ callbackUrl: { url: '/dashboard' } });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
+});
+
+test('signUp leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup({ signUpResult: authorizationRedirect });
+  const { signUp } = createAuthMethods(lowdefy, auth);
+  const data = await signUp({ email: 'user@example.com', password: 'password123', name: 'User' });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
+});
+
+test('emailOtpVerify leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup();
+  auth.emailOtpVerify = vi.fn(() => Promise.resolve({ data: authorizationRedirect, error: null }));
+  const { emailOtpVerify } = createAuthMethods(lowdefy, auth);
+  const data = await emailOtpVerify({ email: 'user@example.com', otp: '482913' });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
+});
+
+test('phoneNumberVerify leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup();
+  auth.phoneNumberVerify = vi.fn(() =>
+    Promise.resolve({ data: authorizationRedirect, error: null })
+  );
+  const { phoneNumberVerify } = createAuthMethods(lowdefy, auth);
+  const data = await phoneNumberVerify({ phoneNumber: '+27820000000', code: '482913' });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
+});
+
+test('twoFactorVerify leaves the navigation to an authorization redirect', async () => {
+  const { auth, lowdefy, assign } = setup();
+  auth.twoFactorVerifyTotp = vi.fn(() =>
+    Promise.resolve({ data: authorizationRedirect, error: null })
+  );
+  const { twoFactorVerify } = createAuthMethods(lowdefy, auth);
+  const data = await twoFactorVerify({ code: '012345' });
+  expect(assign).not.toHaveBeenCalled();
+  expect(auth.suppressSessionReload).toHaveBeenCalledTimes(1);
+  expect(data).toEqual(authorizationRedirect);
 });

@@ -29,6 +29,9 @@ import runScheduledEndpoint from '../endpoints/runScheduledEndpoint.js';
 import testContext from '../../test/testContext.js';
 
 const logger = {
+  child() {
+    return this;
+  },
   debug: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),
@@ -171,6 +174,7 @@ function createContext({ user = { id: 'user_1', sub: 'user_1' } } = {}) {
       configured: true,
       hasPublicTool: true,
       endpoints: [{ id: 'whoami', scope: 'mcp:read' }],
+      views: { configured: false, pages: {}, sources: [] },
     },
   };
   const readConfigFile = vi.fn((path) => {

@@ -396,7 +396,13 @@ test.each([
     };
     const context = {
       handleError,
-      logger: { debug: vi.fn(), warn: vi.fn() },
+      logger: {
+        child() {
+          return this;
+        },
+        debug: vi.fn(),
+        warn: vi.fn(),
+      },
       evaluateOperators: () => {
         throw error;
       },

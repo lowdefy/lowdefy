@@ -18,8 +18,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import resolveJourneyDataSet from './resolveJourneyDataSet.js';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+// The plugin connection map lives in a running server's build; these tests have none.
+vi.doMock('../readConnectionPlugins.js', () => ({
+  default: async () => ({ MongoDBCollection: { meta: { dataSet: 'redirect' } } }),
+}));
+
+const { default: resolveJourneyDataSet } = await import('./resolveJourneyDataSet.js');
 
 let configDirectory;
 let buildDirectory;
@@ -97,6 +103,24 @@ test('resolveJourneyDataSet passes a journey with no data and no named user thro
 
 test('resolveJourneyDataSet refuses user none on a data set while auth is configured', async () => {
   const { error } = await resolve({ data: 'empty-org', user: 'none' });
+  expect(error).toMatch('has user "none", which is refused while auth is configured');
+});
+
+// A journey with no page (calls and webhooks only) signs nobody in, so it runs signed out on a data
+// set as it does on a production build.
+test('resolveJourneyDataSet allows user none on a data set for a run that opens no page', async () => {
+  const { error, user, dataSet } = await resolve({
+    data: 'empty-org',
+    user: 'none',
+    opensPage: false,
+  });
+  expect(error).toBeUndefined();
+  expect(user).toEqual('none');
+  expect(dataSet.name).toEqual('empty-org');
+});
+
+test('resolveJourneyDataSet refuses user none on a data set for a run that opens a page', async () => {
+  const { error } = await resolve({ data: 'empty-org', user: 'none', opensPage: true });
   expect(error).toMatch('has user "none", which is refused while auth is configured');
 });
 

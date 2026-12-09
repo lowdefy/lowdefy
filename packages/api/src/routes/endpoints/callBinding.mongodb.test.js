@@ -40,7 +40,15 @@ const { operatorsServer } = await import('@lowdefy/operators-js');
 const { default: runWebhookEndpoint } = await import('./runWebhookEndpoint.js');
 const { default: testContext } = await import('../../test/testContext.js');
 
-const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = {
+  child() {
+    return this;
+  },
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+};
 
 const verify = ({ request }) => request.token === 'good';
 verify.schema = {};

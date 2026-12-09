@@ -18,37 +18,24 @@ import React, { useEffect, useReducer, useRef, useState } from 'react';
 
 import Client from '@lowdefy/client';
 import createRouter from '@lowdefy/client/adapters/createRouter.js';
+import createWebHost from '@lowdefy/client/host/createWebHost.js';
 import createLinkComponent from '@lowdefy/client/adapters/Link.js';
+import isBehindServerBuild from '@lowdefy/client/isBehindServerBuild.js';
 import { createUrl } from '@lowdefy/client/adapters/url.js';
 import Head from '@lowdefy/client/adapters/Head.js';
 import recordCallerStamp from '@lowdefy/client/recordCallerStamp.js';
 import shouldReloadForBuild from '@lowdefy/client/shouldReloadForBuild.js';
 import shouldReloadForCaller from '@lowdefy/client/shouldReloadForCaller.js';
-import { buildPagePath } from '@lowdefy/helpers';
 
 import blockMetas from '../build/plugins/blockMetas.json';
 import jsMap from '../build/plugins/operators/clientJsMap.js';
 import appMeta from '../build/appMeta.json';
 
+import getFetchPath from './getFetchPath.js';
 import getShownPage from './getShownPage.js';
 import loadAllIcons from './loadAllIcons.js';
 import loadPageTypes from './loadPageTypes.js';
 import types from './types.js';
-
-// The path to fetch for a navigation. The app root shows the home page, and
-// /api/page/ with an empty path matches no page, so it fetches the home page's
-// own path.
-function getFetchPath({ path, rootConfig }) {
-  if (path !== '') {
-    return path;
-  }
-  const { home, pagePaths } = rootConfig;
-  return buildPagePath({
-    pageId: home.pageId,
-    path: pagePaths[home.pageId],
-    pathParams: home.pathParams,
-  });
-}
 
 // Replaces lib/client/Page.js. The first page renders from the config
 // embedded in the HTML; SPA navigations fetch /api/page/<path> and swap the
@@ -71,11 +58,12 @@ function Page({ auth, config, lowdefy }) {
   if (!routerRef.current) {
     const router = createRouter({ basePath: config.basePath ?? '', window });
     routerRef.current = {
+      host: createWebHost({ router, window }),
       router,
       Link: createLinkComponent({ router }),
     };
   }
-  const { router, Link } = routerRef.current;
+  const { host, router, Link } = routerRef.current;
 
   // Temporary sequence guard for the superseded-navigation race: a slow
   // response for an abandoned navigation must not paint over a newer one.
@@ -91,6 +79,24 @@ function Page({ auth, config, lowdefy }) {
       // re-resolve per navigation.
       if (path === pageRef.current.matchedPath && pageRef.current.pageConfig.dynamic !== true) {
         rerender();
+        return;
+      }
+      // A request or endpoint call was answered from a newer build: this page
+      // kept running, and the navigation away from it is when the tab moves
+      // onto the current build, with a full load of the target (the page input
+      // a Link carries does not survive it). The router has already pushed the
+      // target URL, so a reload lands on it with its hash. shouldReloadForBuild
+      // allows one reload per server build, so a rolling deploy answering from
+      // mixed builds does not full-load every navigation.
+      if (
+        isBehindServerBuild({ lowdefy }) &&
+        shouldReloadForBuild({
+          bundleBuildId: appMeta.buildId,
+          serverBuildId: lowdefy._internal.serverBuildId,
+          window,
+        })
+      ) {
+        window.location.reload();
         return;
       }
       const fetchPath = getFetchPath({ path, rootConfig: config.rootConfig });
@@ -168,6 +174,7 @@ function Page({ auth, config, lowdefy }) {
         pageConfig: page.pageConfig,
         rootConfig: config.rootConfig,
       }}
+      host={host}
       jsMap={jsMap}
       loadAllIcons={loadAllIcons}
       lowdefy={lowdefy}

@@ -42,12 +42,10 @@ let createChannelRegistry;
 let createWebSocketConnection;
 
 beforeAll(async () => {
-  ({ default: createChannelRegistry } = await import(
-    '../routes/websocket/createChannelRegistry.js'
-  ));
-  ({ default: createWebSocketConnection } = await import(
-    '../routes/websocket/createWebSocketConnection.js'
-  ));
+  ({ default: createChannelRegistry } =
+    await import('../routes/websocket/createChannelRegistry.js'));
+  ({ default: createWebSocketConnection } =
+    await import('../routes/websocket/createWebSocketConnection.js'));
 });
 
 const GENERIC_MESSAGE = 'Something went wrong.';
@@ -63,7 +61,15 @@ const WIRE_ERROR_KEYS = new Set([
   'handled',
 ]);
 
-const silentLogger = { debug: () => {}, error: () => {}, info: () => {}, warn: () => {} };
+const silentLogger = {
+  child() {
+    return this;
+  },
+  debug: () => {},
+  error: () => {},
+  info: () => {},
+  warn: () => {},
+};
 
 // The evaluated request properties, which a RequestError no longer carries.
 const requestProperties = {
@@ -533,7 +539,14 @@ function createWebsocketContext() {
   return {
     rid: 'r',
     mode: 'prod',
-    logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn() },
+    logger: {
+      child() {
+        return this;
+      },
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    },
     handleError: vi.fn(),
   };
 }
@@ -555,6 +568,7 @@ const mcpJson = {
   configured: true,
   hasPublicTool: true,
   endpoints: [{ id: 'get-customer', scope: 'mcp:read' }],
+  views: { configured: false, pages: {}, sources: [] },
 };
 
 function createMcpContext({ thrown }) {
@@ -589,7 +603,15 @@ function createMcpContext({ thrown }) {
     connections: {
       TestConnection: { schema: {}, requests: { FailingRequest: failingRequest } },
     },
-    logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+    logger: {
+      child() {
+        return this;
+      },
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    },
     mode: 'prod',
     readConfigFile: vi.fn((path) => files[path] ?? null),
   });

@@ -22,12 +22,14 @@ import appMeta from '../../build/appMeta.js';
 import authJson from '../../build/auth.js';
 import createSystemContext from './createSystemContext.js';
 import lowdefyConfig from '../../build/config.js';
+import mcpJson from '../../build/mcp.js';
 import providers from '../../../build/plugins/auth/providers.js';
 
 // Returns the BetterAuth instance (memoized in @lowdefy/api), or null when
 // auth is not configured - it handles /api/auth/* and resolves the session
-// for every request.
-function getAuth({ logger }) {
+// for every request. runInBackground is read only by the call that constructs
+// it (createApp's startup call); later calls get the memoized instance.
+function getAuth({ logger, runInBackground }) {
   if (authJson.configured !== true) {
     return null;
   }
@@ -37,7 +39,9 @@ function getAuth({ logger }) {
     config: lowdefyConfig,
     createSystemContext,
     logger,
+    mcpJson,
     plugins: { adapters, providers },
+    runInBackground,
     secrets: getSecretsFromEnv(),
   });
 }

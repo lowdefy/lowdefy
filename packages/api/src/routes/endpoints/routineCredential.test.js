@@ -82,6 +82,9 @@ function createLogger(lines) {
     };
   }
   return {
+    child() {
+      return this;
+    },
     debug: write('debug'),
     error: write('error'),
     info: write('info'),
@@ -99,7 +102,7 @@ function createContext(lines) {
         return { id: 'connection:test', type: 'TestConnection', connectionId: 'test' };
       }
       const match = path.match(/^api\/(.+)\.json$/);
-      return match ? endpointConfigs[match[1]] ?? null : null;
+      return match ? (endpointConfigs[match[1]] ?? null) : null;
     }),
     secrets: { SUPPORT_ROOT: rootSecret },
     user: { id: 'user_1' },

@@ -43,6 +43,9 @@ function createTestContext({ endpointConfigs = {} } = {}) {
   const context = testContext({
     operators,
     logger: {
+      child() {
+        return this;
+      },
       debug: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
@@ -502,7 +505,7 @@ test('a resolver stopped because the client left fails with a UserError, not a R
   expect(error.cause.name).toBe('AbortError');
 });
 
-test('a resolver stopped by the request timeout fails with a ServiceError', async () => {
+test('a resolver stopped by the request timeout fails with a cancellation, not a fault', async () => {
   const context = createTestContext();
   const controller = new AbortController();
   context.signal = controller.signal;
@@ -517,12 +520,58 @@ test('a resolver stopped by the request timeout fails with a ServiceError', asyn
     new DOMException('The request timeout of 30000ms was exceeded.', 'TimeoutError')
   );
   const error = await pending.catch((e) => e);
-  expect(error).toBeInstanceOf(ServiceError);
-  expect(error.message).toBe(
-    'conn1: Request timed out. The service may be slow, or the timeout too short. The request timeout of 30000ms was exceeded.'
+  expect(error).toBeInstanceOf(UserError);
+  expect(error.message).toBe('The request timeout of 30000ms was exceeded.');
+  expect(error.cause.name).toBe('TimeoutError');
+  expect(error.handled).toBe(true);
+  expect(error.stepId).toBe('req1');
+  expect(context.logger.debug).toHaveBeenCalledWith(
+    expect.objectContaining({ event: 'debug_request_cancelled', err: error }),
+    'The request timeout of 30000ms was exceeded.'
   );
-  expect(error.statusCode).toBeUndefined();
-  expect(error.configKey).toBe('request_key');
+});
+
+test('an axios call cancelled by the request timeout fails with a cancellation', async () => {
+  const context = createTestContext();
+  const controller = new AbortController();
+  context.signal = controller.signal;
+  controller.abort(
+    new DOMException('The request timeout of 30000ms was exceeded.', 'TimeoutError')
+  );
+  const error = await callRequestResolver(context, {
+    connectionProperties: {},
+    endpointDepth: 0,
+    requestConfig,
+    requestProperties: {},
+    requestResolver: async () => {
+      const canceled = new Error('canceled');
+      canceled.name = 'CanceledError';
+      canceled.code = 'ERR_CANCELED';
+      throw canceled;
+    },
+  }).catch((e) => e);
+  expect(error).toBeInstanceOf(UserError);
+  expect(error.message).toBe('The request timeout of 30000ms was exceeded.');
+});
+
+test('a fault raised after the request timed out is still a fault', async () => {
+  const context = createTestContext();
+  const controller = new AbortController();
+  context.signal = controller.signal;
+  controller.abort(
+    new DOMException('The request timeout of 30000ms was exceeded.', 'TimeoutError')
+  );
+  const error = await callRequestResolver(context, {
+    connectionProperties: {},
+    endpointDepth: 0,
+    requestConfig,
+    requestProperties: {},
+    requestResolver: async () => {
+      throw new Error('Document failed validation');
+    },
+  }).catch((e) => e);
+  expect(error).toBeInstanceOf(RequestError);
+  expect(error.message).toBe('Document failed validation at conn1/req1.');
 });
 
 async function catchError(requestResolver, { context = createTestContext(), config } = {}) {
@@ -697,4 +746,146 @@ test('a refused request keeps the hint its connection gave', async () => {
   expect(caught).toBeInstanceOf(RequestError);
   expect(caught.code).toBe(11000);
   expect(caught.hint).toBe('Insert with MongoDBUpdateOne and upsert: true.');
+});
+
+test('resolver gets the request logger with the step ids bound', async () => {
+  const context = createTestContext();
+  const stepLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  context.logger.child = vi.fn(() => stepLogger);
+  const requestResolver = async ({ logger }) => {
+    logger.info({ event: 'plugin_line' }, 'From the plugin.');
+    return 'ok';
+  };
+  const result = await callRequestResolver(context, {
+    connectionProperties: {},
+    endpointDepth: 0,
+    requestConfig: { ...requestConfig, stepId: 'step1' },
+    requestProperties: {},
+    requestResolver,
+  });
+  expect(result).toBe('ok');
+  expect(context.logger.child).toHaveBeenCalledWith({
+    endpointId: 'caller_endpoint',
+    stepId: 'step1',
+    connectionId: 'conn1',
+  });
+  expect(stepLogger.info).toHaveBeenCalledWith({ event: 'plugin_line' }, 'From the plugin.');
+});
+
+test('reportError reports a handled fault and the request still returns', async () => {
+  const context = createTestContext();
+  context.handleError = vi.fn(async (error) => {
+    error.handled = true;
+  });
+  const requestResolver = async ({ reportError }) => {
+    await reportError(new Error('Notifications failed.'));
+    return { saved: true };
+  };
+  const result = await callRequestResolver(context, {
+    connectionProperties: {},
+    endpointDepth: 0,
+    requestConfig: { ...requestConfig, stepId: 'step1' },
+    requestProperties: {},
+    requestResolver,
+  });
+  expect(result).toEqual({ saved: true });
+  expect(context.handleError).toHaveBeenCalledTimes(1);
+  const [reported] = context.handleError.mock.calls[0];
+  expect(reported).toBeInstanceOf(RequestError);
+  expect(reported.configKey).toBe('request_key');
+  expect(reported).toMatchObject({
+    endpointId: 'caller_endpoint',
+    stepId: 'step1',
+    connectionId: 'conn1',
+  });
+  expect(reported.cause.message).toBe('Notifications failed.');
+});
+
+test('a reported error that the resolver then throws is not logged again', async () => {
+  const context = createTestContext();
+  context.handleError = vi.fn(async (error) => {
+    error.handled = true;
+  });
+  const fault = new Error('Post-hook failed.');
+  const requestResolver = async ({ reportError }) => {
+    await reportError(fault);
+    throw fault;
+  };
+  await expect(
+    callRequestResolver(context, {
+      connectionProperties: {},
+      endpointDepth: 0,
+      requestConfig,
+      requestProperties: {},
+      requestResolver,
+    })
+  ).rejects.toMatchObject({ name: 'RequestError', handled: true });
+  expect(context.handleError).toHaveBeenCalledTimes(1);
+});
+
+test('a reported fault followed by a thrown UserError reaches the person and the team', async () => {
+  const context = createTestContext();
+  context.handleError = vi.fn(async (error) => {
+    error.handled = true;
+  });
+  const requestResolver = async ({ reportError }) => {
+    await reportError(new Error('Event write failed.'));
+    throw new UserError('Your changes were saved, but a follow-up step failed.');
+  };
+  await expect(
+    callRequestResolver(context, {
+      connectionProperties: {},
+      endpointDepth: 0,
+      requestConfig,
+      requestProperties: {},
+      requestResolver,
+    })
+  ).rejects.toBeInstanceOf(UserError);
+  expect(context.handleError).toHaveBeenCalledTimes(1);
+  expect(context.handleError.mock.calls[0][0].cause.message).toBe('Event write failed.');
+});
+
+test('a reported error that the resolver then throws leaves as the error that was logged', async () => {
+  const context = createTestContext();
+  context.handleError = vi.fn(async (error) => {
+    error.handled = true;
+    error.source = 'pages/home.yaml:12';
+  });
+  const fault = new Error('Post-hook failed.');
+  const requestResolver = async ({ reportError }) => {
+    await reportError(fault);
+    throw fault;
+  };
+  let caught;
+  try {
+    await callRequestResolver(context, {
+      connectionProperties: {},
+      endpointDepth: 0,
+      requestConfig,
+      requestProperties: {},
+      requestResolver,
+    });
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBe(context.handleError.mock.calls[0][0]);
+  expect(caught.source).toBe('pages/home.yaml:12');
+});
+
+test('a request in a nested endpoint reaches its resolver keyed by its own endpoint', async () => {
+  const context = createTestContext();
+  let received;
+  const requestResolver = vi.fn((args) => {
+    received = args;
+    return 'ok';
+  });
+  await callRequestResolver(context, {
+    connectionProperties: {},
+    endpointDepth: 1,
+    requestConfig: { ...requestConfig, stepId: 'inner_step', endpointId: 'inner_endpoint' },
+    requestProperties: {},
+    requestResolver,
+  });
+  expect(received.endpointId).toBe('inner_endpoint');
+  expect(received.requestId).toBe('inner_step');
 });

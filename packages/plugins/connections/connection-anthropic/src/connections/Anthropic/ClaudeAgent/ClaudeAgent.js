@@ -15,22 +15,12 @@
 */
 
 import { handleAgentChat } from '@lowdefy/ai-utils';
+import prepareProperties from './prepareProperties.js';
 import schema from './schema.js';
 
 async function resolver({ connection, properties, context }) {
-  const props = properties.agent.properties;
-  const anthropic = {};
-  if (props.thinking) anthropic.thinking = props.thinking;
-  if (props.effort) anthropic.effort = props.effort;
-
-  if (Object.keys(anthropic).length > 0) {
-    props.providerOptions = {
-      ...props.providerOptions,
-      anthropic: { ...props.providerOptions?.anthropic, ...anthropic },
-    };
-  }
   return handleAgentChat({ connection, properties, context });
 }
 
-const ClaudeAgent = { schema, resolver };
+const ClaudeAgent = { schema, resolver, prepareProperties };
 export default ClaudeAgent;

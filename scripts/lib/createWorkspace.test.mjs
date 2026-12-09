@@ -49,22 +49,20 @@ test('createWorkspace writes the server build allowlist for an app in no pnpm wo
   const workspace = setup();
   assert.deepEqual(workspace.packages, []);
   assert.deepEqual(workspace.allowBuilds, {
-    '@sentry/cli': true,
     '@swc/core': true,
-    'better-sqlite3': true,
+    'better-sqlite3': false,
     esbuild: true,
     'mongodb-memory-server': false,
     sharp: true,
   });
-  assert.deepEqual(workspace.onlyBuiltDependencies, [
-    '@sentry/cli',
-    '@swc/core',
-    'better-sqlite3',
-    'esbuild',
-    'sharp',
-  ]);
-  assert.deepEqual(workspace.ignoredBuiltDependencies, ['mongodb-memory-server']);
+  assert.deepEqual(workspace.onlyBuiltDependencies, ['@swc/core', 'esbuild', 'sharp']);
+  assert.deepEqual(workspace.ignoredBuiltDependencies, ['better-sqlite3', 'mongodb-memory-server']);
   assert.equal(workspace.overrides, undefined);
+});
+
+test('createWorkspace turns off automatic peer installs', () => {
+  const workspace = setup();
+  assert.equal(workspace.autoInstallPeers, false);
 });
 
 test("createWorkspace carries the app workspace's build approvals, the app's choice winning", () => {
