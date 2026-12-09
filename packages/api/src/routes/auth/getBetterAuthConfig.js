@@ -666,6 +666,11 @@ function getBetterAuthConfig({
               // no session, so registration must be unauthenticated.
               allowDynamicClientRegistration: true,
               allowUnauthenticatedClientRegistration: true,
+              // A desktop client registers a loopback http redirect URI
+              // (http://127.0.0.1:<port>/callback) or a private-use scheme
+              // and often leaves application_type out. The plugin default,
+              // web, refuses both, so read the type from the redirect URIs.
+              clientRegistrationDefaultApplicationType: 'infer',
             }
           : {}),
       }),

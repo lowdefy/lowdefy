@@ -2273,6 +2273,7 @@ describe('oauthProvider authorization server plugins', () => {
     const plugin = options.plugins.find((p) => p.id === 'oauth-provider');
     expect(plugin.options.allowDynamicClientRegistration).toBe(true);
     expect(plugin.options.allowUnauthenticatedClientRegistration).toBe(true);
+    expect(plugin.options.clientRegistrationDefaultApplicationType).toBe('infer');
   });
 
   test('registers the cimd plugin alongside the oauth-provider', () => {
