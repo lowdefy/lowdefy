@@ -78,6 +78,10 @@ function createHookCallbacks({ callEndpoint, hooks, locale, logger, logIds }) {
 // ToolLoopAgent instance. onAbort is the AI SDK's: it is called with the abort signal's
 // reason when a timeout or the caller's signal stops the run.
 async function createToolLoopAgent({ connection, agent, context, autoApprove = false, onAbort }) {
+  // Resolved before buildAgentTools opens MCP clients: a model the provider refuses would
+  // otherwise throw while those clients are open and not yet returned to a caller to close.
+  const model = connection.provider(agent.properties.model);
+
   const { tools, mcpClients, toolApproval } = await buildAgentTools({
     agent,
     context,
@@ -91,8 +95,6 @@ async function createToolLoopAgent({ connection, agent, context, autoApprove = f
       tools['update-page-state'] = updatePageStateTool;
     }
   }
-
-  const model = connection.provider(agent.properties.model);
 
   const locale = context.i18n?.active;
   const hookCallbacks = createHookCallbacks({

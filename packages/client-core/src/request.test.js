@@ -24,6 +24,7 @@ import {
 } from '@lowdefy/errors';
 import { callerHash, callerStamp, type } from '@lowdefy/helpers';
 
+import isBehindServerBuild from './isBehindServerBuild.js';
 import NonJsonResponseError from './NonJsonResponseError.js';
 import request from './request.js';
 import createMemoryStore from './test/createMemoryStore.js';
@@ -208,7 +209,48 @@ describe('build check', () => {
     expect(host.fetch.mock.calls[0][1].headers).not.toHaveProperty('x-lowdefy-build');
   });
 
-  test('request reloads and never settles when the server refuses a call from another build', async () => {
+  test('request resolves a call answered from a newer build and records that the tab is behind', async () => {
+    mockFetchResponse({ ok: true, body: { value: 1 }, headers: { 'x-lowdefy-build': 'build-2' } });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    await expect(
+      request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} })
+    ).resolves.toEqual({ value: 1 });
+    expect(host.onBuildChanged).not.toHaveBeenCalled();
+    expect(lowdefy._internal.serverBuildId).toBe('build-2');
+    expect(isBehindServerBuild({ lowdefy })).toBe(true);
+  });
+
+  test('request records the server build on an error response too, without reloading', async () => {
+    mockFetchResponse({
+      ok: false,
+      status: 403,
+      body: { name: 'AuthorizationError', message: 'Forbidden' },
+      headers: { 'x-lowdefy-build': 'build-2' },
+    });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    await expect(
+      request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} })
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    expect(host.onBuildChanged).not.toHaveBeenCalled();
+    expect(isBehindServerBuild({ lowdefy })).toBe(true);
+  });
+
+  test('request leaves a tab current when the server answers from the same build', async () => {
+    mockFetchResponse({ ok: true, body: {}, headers: { 'x-lowdefy-build': 'build-1' } });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    await request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} });
+    expect(isBehindServerBuild({ lowdefy })).toBe(false);
+  });
+
+  test('request keeps the last server build when a response names none', async () => {
+    mockFetchResponse({ ok: true, body: {} });
+    const lowdefy = { ...createLowdefy(null), buildId: 'build-1' };
+    lowdefy._internal.serverBuildId = 'build-2';
+    await request({ lowdefy, buildId: 'build-1', url: '/api/test', method: 'POST', body: {} });
+    expect(lowdefy._internal.serverBuildId).toBe('build-2');
+  });
+
+  test('request reloads and never settles when the server refuses a call to a request the current build lacks', async () => {
     mockFetchResponse({ ok: false, status: 409, body: refusal });
     const settled = vi.fn();
     request({
@@ -236,6 +278,53 @@ describe('build check', () => {
       })
     ).rejects.toBeInstanceOf(UserError);
     expect(host.onBuildChanged).not.toHaveBeenCalled();
+  });
+
+  describe('a 401 with no user rendered', () => {
+    const body = { name: 'AuthenticationError', message: 'Authentication required.' };
+    const call = ({ buildId = 'build-1' } = {}) =>
+      request({
+        lowdefy: createLowdefy(null),
+        buildId,
+        url: '/api/test',
+        method: 'POST',
+        body: {},
+      });
+
+    test('from another build reloads once and never settles, then throws', async () => {
+      const response = { ok: false, status: 401, body, headers: { 'x-lowdefy-build': 'build-2' } };
+      mockFetchResponse(response);
+      const settled = vi.fn();
+      call().then(settled, settled);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(host.onBuildChanged.mock.calls).toEqual([[{ serverBuildId: 'build-2' }]]);
+      expect(settled).not.toHaveBeenCalled();
+      mockFetchResponse(response);
+      await expect(call()).rejects.toBeInstanceOf(AuthenticationError);
+      expect(host.onBuildChanged).toHaveBeenCalledTimes(1);
+    });
+
+    test('from the same build is thrown', async () => {
+      mockFetchResponse({
+        ok: false,
+        status: 401,
+        body,
+        headers: { 'x-lowdefy-build': 'build-1' },
+      });
+      await expect(call()).rejects.toBeInstanceOf(AuthenticationError);
+      expect(host.onBuildChanged).not.toHaveBeenCalled();
+    });
+
+    test('to a call that named no build is thrown', async () => {
+      mockFetchResponse({
+        ok: false,
+        status: 401,
+        body,
+        headers: { 'x-lowdefy-build': 'build-2' },
+      });
+      await expect(call({ buildId: null })).rejects.toBeInstanceOf(AuthenticationError);
+      expect(host.onBuildChanged).not.toHaveBeenCalled();
+    });
   });
 
   test('request does not reload for an error response other than a build refusal', async () => {

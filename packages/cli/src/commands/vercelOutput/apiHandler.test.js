@@ -44,6 +44,12 @@ import { upgradeWebSocket } from '@hono/node-server';
 export default function createApp(options) {
   const app = new Hono();
   app.get('/options', (c) => c.json(options));
+  app.get('/background', (c) => {
+    const work = Promise.resolve();
+    work.background = true;
+    options.runInBackground(work);
+    return c.text('ok');
+  });
   app.post('/echo', async (c) => c.json(await c.req.json()));
   app.get('/sign-in', (c) => {
     c.header('set-cookie', 'session=abc; Path=/; HttpOnly', { append: true });
@@ -161,10 +167,14 @@ export default function scrubSecrets(text) {
 `;
 
 const runner = `
-globalThis.sentry = { flushes: 0, waitUntil: 0 };
+globalThis.sentry = { flushes: 0, waitUntil: 0, background: 0 };
 globalThis[Symbol.for('@vercel/request-context')] = {
   get: () => ({
-    waitUntil: () => {
+    waitUntil: (work) => {
+      if (work?.background) {
+        globalThis.sentry.background += 1;
+        return;
+      }
       globalThis.sentry.waitUntil += 1;
     },
   }),
@@ -238,11 +248,19 @@ afterAll(async () => {
 test('the function entry creates the app without static assets, taking the client address from x-real-ip and closing websockets before maxDuration', async () => {
   const response = await fetch(`${baseUrl}/options`);
 
+  // runInBackground is a function, so it does not survive the JSON the stub app answers with.
   expect(await response.json()).toEqual({
     serveStaticAssets: false,
     clientAddressHeader: 'x-real-ip',
     closeWebSocketsBeforeMaxDuration: true,
   });
+});
+
+test('the function entry hands background work, such as a sign-in email send, to Vercel waitUntil', async () => {
+  const before = await readSentry();
+  await (await fetch(`${baseUrl}/background`)).text();
+
+  expect((await readSentry()).background - before.background).toBe(1);
 });
 
 test('the function entry runs a POST with its body', async () => {

@@ -341,12 +341,21 @@ describe('endpoint calls and the build stamp', () => {
     expect(res.status).toEqual(200);
   });
 
-  test('an endpoint call from another build is refused with 409', async () => {
+  test('an endpoint call from another build runs and names the server build', async () => {
     const res = await app.request('/api/endpoints/my_endpoint', {
       method: 'POST',
       headers: { 'x-lowdefy-build': 'build-0' },
     });
-    expect(res.status).toEqual(409);
-    expect((await res.json()).buildId).toEqual('build-1');
+    expect(res.status).toEqual(200);
+    expect(res.headers.get('x-lowdefy-build')).toEqual('build-1');
+  });
+
+  test('a request call from another build runs and names the server build', async () => {
+    const res = await app.request('/api/request/today/save', {
+      method: 'POST',
+      headers: { 'x-lowdefy-build': 'build-0' },
+    });
+    expect(res.status).toEqual(200);
+    expect(res.headers.get('x-lowdefy-build')).toEqual('build-1');
   });
 });

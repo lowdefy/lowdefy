@@ -30,6 +30,7 @@ export { default as fetchApi } from './fetchApi.js';
 export { default as getActiveLocale } from './getActiveLocale.js';
 export { default as getAuthorizationHeaders } from './auth/getAuthorizationHeaders.js';
 export { default as getContextKey } from './getContextKey.js';
+export { default as isBehindServerBuild } from './isBehindServerBuild.js';
 export { default as isContextSettled } from './steps/isContextSettled.js';
 export { default as recordCallerStamp } from './recordCallerStamp.js';
 export { default as sendRecords } from './recorder/sendRecords.js';

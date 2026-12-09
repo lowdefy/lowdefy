@@ -15,7 +15,8 @@
 */
 
 import { vi, beforeEach, expect, test } from 'vitest';
-import { ConfigError, UserError } from '@lowdefy/errors';
+import { AuthorizationError, ConfigError, UserError } from '@lowdefy/errors';
+import { operatorsServer } from '@lowdefy/operators-js';
 
 import prepareAgent from './prepareAgent.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
@@ -43,6 +44,35 @@ const connectionConfig = {
   type: 'Anthropic',
   properties: { apiKey: 'sk-test' },
 };
+const subAgentConfig = {
+  agentId: 'researcher',
+  auth: { public: true },
+  id: 'agent:researcher',
+  type: 'ClaudeAgent',
+  connectionId: 'my-anthropic',
+  mcp: [{ connectionId: 'docs-mcp', confirm: true }],
+  properties: {
+    model: 'test-model',
+    effort: 'high',
+    instructions: {
+      '_string.concat': ['Research for ', { _user: 'name' }, ' at ', { _payload: 'pageId' }, '.'],
+    },
+  },
+};
+const adminAgentConfig = {
+  agentId: 'admin-agent',
+  auth: { public: false, roles: ['admin'] },
+  id: 'agent:admin-agent',
+  type: 'ClaudeAgent',
+  connectionId: 'my-anthropic',
+  properties: { model: 'test-model' },
+};
+const mcpConnectionConfig = {
+  connectionId: 'docs-mcp',
+  id: 'connection:docs-mcp',
+  type: 'TestMcp',
+  properties: { url: 'https://mcp.example.com', headers: { 'x-user-id': { _user: 'id' } } },
+};
 const endpointConfig = {
   endpointId: 'my-endpoint',
   id: 'endpoint:my-endpoint',
@@ -66,6 +96,9 @@ const typedEndpointConfig = {
 function createContext({ mode } = {}) {
   const readConfigFile = vi.fn((path) => {
     if (path === 'agents/my-agent.json') return agentConfig;
+    if (path === 'agents/researcher.json') return subAgentConfig;
+    if (path === 'agents/admin-agent.json') return adminAgentConfig;
+    if (path === 'connections/docs-mcp.json') return mcpConnectionConfig;
     if (path === 'connections/my-anthropic.json') return connectionConfig;
     if (path === 'api/my-endpoint.json') return endpointConfig;
     if (path === 'api/typed-endpoint.json') return typedEndpointConfig;
@@ -76,18 +109,32 @@ function createContext({ mode } = {}) {
     readConfigFile,
     connections: {
       Anthropic: { create: vi.fn().mockReturnValue({ provider: 'mock-provider' }), requests: {} },
+      TestMcp: {
+        create: ({ connection }) => ({ type: 'http', ...connection }),
+        requests: {},
+      },
     },
     mode,
-    user: { id: 'user_1' },
+    operators: operatorsServer,
+    user: { id: 'user_1', name: 'Alex' },
   });
-  context.agents = { ClaudeAgent: { resolver: vi.fn(), schema: {} } };
+  context.agents = {
+    ClaudeAgent: {
+      resolver: vi.fn(),
+      schema: {},
+      prepareProperties: ({ properties }) =>
+        properties.effort
+          ? { ...properties, providerOptions: { anthropic: { effort: properties.effort } } }
+          : properties,
+    },
+  };
   context.evaluateOperators = createEvaluateOperators(context);
   return context;
 }
 
 const agentContext = {
   conversationId: null,
-  pageId: null,
+  pageId: 'reports',
   sharedState: undefined,
   urlQuery: {},
   userId: 'user_1',
@@ -209,3 +256,63 @@ test.each(['dev', 'prod'])(
     );
   }
 );
+
+test('prepareAgent prepareSubAgent evaluates the sub-agent properties for the caller', async () => {
+  const context = createContext();
+  const { resolverContext } = await prepareAgent(context, { agentId: 'my-agent', agentContext });
+
+  const { agentConfig: subAgent, connection } = await resolverContext.prepareSubAgent({
+    agentId: 'researcher',
+  });
+
+  expect(subAgent.properties.instructions).toBe('Research for Alex at reports.');
+  expect(connection).toEqual({ provider: 'mock-provider' });
+});
+
+test("prepareAgent prepareSubAgent runs the sub-agent type's prepareProperties", async () => {
+  const context = createContext();
+  const { resolverContext } = await prepareAgent(context, { agentId: 'my-agent', agentContext });
+
+  const { agentConfig: subAgent } = await resolverContext.prepareSubAgent({
+    agentId: 'researcher',
+  });
+
+  expect(subAgent.properties.providerOptions).toEqual({ anthropic: { effort: 'high' } });
+});
+
+test('prepareAgent prepareSubAgent resolves the sub-agent MCP connections for the caller', async () => {
+  const context = createContext();
+  const { resolverContext } = await prepareAgent(context, { agentId: 'my-agent', agentContext });
+
+  const { agentConfig: subAgent } = await resolverContext.prepareSubAgent({
+    agentId: 'researcher',
+  });
+
+  expect(subAgent.mcp).toEqual([
+    {
+      type: 'http',
+      url: 'https://mcp.example.com',
+      headers: { 'x-user-id': 'user_1' },
+      confirm: true,
+    },
+  ]);
+});
+
+test('prepareAgent prepareSubAgent leaves the cached sub-agent config unchanged', async () => {
+  const context = createContext();
+  const original = structuredClone(subAgentConfig);
+  const { resolverContext } = await prepareAgent(context, { agentId: 'my-agent', agentContext });
+
+  await resolverContext.prepareSubAgent({ agentId: 'researcher' });
+
+  expect(subAgentConfig).toEqual(original);
+});
+
+test('prepareAgent prepareSubAgent refuses a sub-agent the caller is not authorized for', async () => {
+  const context = createContext();
+  const { resolverContext } = await prepareAgent(context, { agentId: 'my-agent', agentContext });
+
+  await expect(resolverContext.prepareSubAgent({ agentId: 'admin-agent' })).rejects.toThrow(
+    AuthorizationError
+  );
+});

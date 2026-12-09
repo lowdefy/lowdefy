@@ -41,6 +41,7 @@ import getRequestSurface from './lib/getRequestSurface.js';
 import getStrategies from '../lib/server/auth/getStrategies.js';
 import getViewOrigins from './lib/getViewOrigins.js';
 import lowdefyConfig from '../lib/build/config.js';
+import logOtherBuild from './middleware/logOtherBuild.js';
 import mcpJson from '../lib/build/mcp.js';
 import mcpHandler from './routes/mcp.js';
 import mobileConfig from '../lib/build/mobileConfig.js';
@@ -52,12 +53,12 @@ import noStore from './middleware/noStore.js';
 import wellKnownFallbackHandler from './routes/wellKnownFallback.js';
 import renderPage from './html/renderPage.js';
 import requestHandler from './routes/request.js';
-import refuseOtherBuild from './middleware/refuseOtherBuild.js';
 import refuseViewSession from './middleware/refuseViewSession.js';
 import requestTimeout from './middleware/requestTimeout.js';
 import sentryMiddleware from './middleware/sentry.js';
 import stampBuildId from './middleware/stampBuildId.js';
 import stampCaller from './middleware/stampCaller.js';
+import upgradeIsolationScope from './middleware/upgradeIsolationScope.js';
 import usageHandler from './routes/usage.js';
 import userHandler from './routes/user.js';
 import viewBootHandler from './routes/viewBoot.js';
@@ -80,6 +81,10 @@ const requestTimeoutMs = lowdefyConfig.requestTimeout ?? 30000;
 // `clientAddressHeader` names the header a platform's edge sets to the client address on every
 // request (Vercel's x-real-ip). Without it the Node server resolves the address from the
 // connection and config.trustedProxies.
+// `runInBackground` takes a promise and keeps the process alive until it settles, without the
+// response waiting. Sign-in emails send through it so response time does not reveal which
+// addresses are members. A platform that can stop the function once the response ends passes its
+// waitUntil (the Vercel entry does); the default suits a process that keeps running.
 // `closeWebSocketsBeforeMaxDuration` is set by the Vercel entry, where the function stops at
 // config.vercel.maxDuration (60 s when unset, as `lowdefy vercel-output` writes it), so each
 // websocket is closed shortly before then (routes/websocket.js).
@@ -87,18 +92,23 @@ function createApp({
   serveStaticAssets = true,
   clientAddressHeader,
   closeWebSocketsBeforeMaxDuration = false,
+  runInBackground,
 } = {}) {
   const app = basePath ? new Hono().basePath(basePath) : new Hono();
   const logger = createLogger({ server: 'lowdefy' });
 
   // Liveness endpoint for container health checks and orchestrator probes. Registered
-  // before all middleware so probes skip auth, session, request logging, and Sentry.
+  // before all middleware so probes skip auth, session, request logging, and Sentry (Sentry's
+  // own request tracing ignores this path, in initSentryServer).
   app.get('/api/lowdefy-health', (c) => c.json({ status: 'ok' }));
 
   // Each request runs in its own credential scope: what it marks with _credential is scrubbed
   // from every log line written while it is handled.
   app.use('*', (c, next) => runInCredentialScope(next));
 
+  // A WebSocket upgrade gets a Sentry isolation scope of its own before the Sentry middleware
+  // writes to it; every other request already has one.
+  app.use('*', upgradeIsolationScope());
   app.use('*', sentryMiddleware());
 
   // An app with an MCP App view answers the view's origin with CORS headers on the
@@ -147,7 +157,7 @@ function createApp({
     // config errors fail boot instead of the first request, and so the
     // process-memoized singletons capture the base logger rather than the
     // first request's rid-scoped child.
-    getAuth({ logger });
+    getAuth({ logger, runInBackground });
     getStrategies({ logger });
   }
 
@@ -174,9 +184,14 @@ function createApp({
     '/api/endpoints/*',
   ].forEach((route) => app.use(route, noStoreMiddleware));
   // A tab left open across a deploy (or restored from the browser cache) runs
-  // the old bundle against this build: see refuseOtherBuild and stampBuildId.
-  app.use('/api/auth/*', stampBuildId({ buildId: appMeta.buildId }));
-  app.use('/api/user', stampBuildId({ buildId: appMeta.buildId }));
+  // the old bundle against this build. Its calls run, and every answer names
+  // this build so the tab moves onto it at its next page navigation: see
+  // stampBuildId and logOtherBuild.
+  ['/api/auth/*', '/api/user', '/api/request/*', '/api/endpoints/*'].forEach((route) =>
+    app.use(route, stampBuildId({ buildId: appMeta.buildId }))
+  );
+  app.use('/api/request/*', logOtherBuild({ buildId: appMeta.buildId }));
+  app.use('/api/endpoints/*', logOtherBuild({ buildId: appMeta.buildId }));
   app.use('/api/auth/*', authMiddleware({ logger }));
   // The caller each page, request and endpoint response was answered as: the
   // client reloads when it differs from the caller it renders (stampCaller).
@@ -194,15 +209,10 @@ function createApp({
     getRequestSurface(c) === 'mobile' ? etagMiddleware(c, next) : next()
   );
   app.use('/api/mobile/root', etagMiddleware);
-  app.all('/api/request/*', refuseOtherBuild({ buildId: appMeta.buildId }), requestHandler);
+  app.all('/api/request/*', requestHandler);
   // Endpoint payloads may carry base64 file content (emitFileContent + CallAPI);
   // cap bodies at 10 MiB to match the agent route.
-  app.all(
-    '/api/endpoints/*',
-    refuseOtherBuild({ buildId: appMeta.buildId }),
-    bodyLimit({ maxSize: 10 * 1024 * 1024 }),
-    endpointsHandler
-  );
+  app.all('/api/endpoints/*', bodyLimit({ maxSize: 10 * 1024 * 1024 }), endpointsHandler);
   app.get('/api/cron/*', cronHandler);
   app.get('/api/cron-forward/*', cronForwardHandler);
   app.post('/api/detached/*', detachedHandler);

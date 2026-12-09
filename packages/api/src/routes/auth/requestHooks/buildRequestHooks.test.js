@@ -45,7 +45,7 @@ vi.doMock('./beginTwoFactorChallenge.js', () => ({
 
 const { default: buildRequestHooks } = await import('./buildRequestHooks.js');
 
-const logger = { debug: vi.fn() };
+const logger = { debug: vi.fn(), info: vi.fn() };
 
 const pinnedOrg = { id: 'team-portal', slug: 'team-portal', name: 'team-portal' };
 const organizations = { policy: 'pinned', org: 'team-portal', signup: 'invite-only' };
@@ -112,7 +112,7 @@ test.each([
       internalAdapter: { findUserByEmail: vi.fn(async () => ({ user, accounts: [] })) },
     }),
   };
-  const gateLogger = { debug: vi.fn() };
+  const gateLogger = { debug: vi.fn(), info: vi.fn() };
   const hooks = buildRequestHooks({ authConfig, getAuth: () => auth, logger: gateLogger });
   await hooks.before({ path, body: { email: 'member@example.com' } });
   expect(gateLogger.debug).toHaveBeenCalledWith(

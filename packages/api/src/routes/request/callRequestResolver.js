@@ -16,12 +16,12 @@
 
 import createCancellationError from '../../context/createCancellationError.js';
 import getCurrentEnvironment from '../../context/getCurrentEnvironment.js';
+import createReportError from './createReportError.js';
 import createWalledResolver from './createWalledResolver.js';
 import invokeEndpoint from '../endpoints/invokeEndpoint.js';
 import isCancelledBySignal from '../../context/isCancelledBySignal.js';
 import readRequestEndpointId from './readRequestEndpointId.js';
-import stampTypedError from './stampTypedError.js';
-import wrapResolverError from './wrapResolverError.js';
+import toResolverError from './toResolverError.js';
 
 async function callRequestResolver(
   context,
@@ -41,6 +41,13 @@ async function callRequestResolver(
   const endpointId = readRequestEndpointId(context, { requestConfig });
   // stepId for endpoint steps (after build), requestId for page requests
   const stepOrRequestId = requestConfig.stepId ?? requestConfig.requestId;
+  // stepId, not requestId: on a log line or an error requestId is the HTTP request's id
+  // (context.rid) everywhere else.
+  const fields = {
+    endpointId,
+    stepId: stepOrRequestId,
+    connectionId: requestConfig.connectionId,
+  };
 
   const callApi = async ({ endpointId: targetEndpointId, payload: targetPayload } = {}) => {
     logger.debug({
@@ -73,6 +80,17 @@ async function callRequestResolver(
     return response;
   };
 
+  // The request's logger with the step's ids bound, so a plugin's own lines sit with the rest of
+  // the request's lines.
+  const stepLogger = logger.child(fields);
+  const reportError = createReportError({
+    fields,
+    handleError: context.handleError,
+    logger: stepLogger,
+    requestConfig,
+    signal,
+  });
+
   try {
     const response = await requestResolver({
       blockId,
@@ -83,8 +101,11 @@ async function callRequestResolver(
       // The deployment's current environment ({ name, url, email, ... }) or null, so connection
       // types can apply environment settings such as the email delivery filter.
       environment: getCurrentEnvironment({ config: context.config }),
+      logger: stepLogger,
       pageId,
       payload,
+      // Reports a fault the plugin handled without failing the request (createReportError).
+      reportError,
       request: requestProperties,
       requestId: stepOrRequestId,
       // Aborts when the request that started this work closes: the client
@@ -109,51 +130,21 @@ async function callRequestResolver(
     });
     return response;
   } catch (error) {
-    // Add configKey to any error for location tracing. A thrown string or null takes no
-    // property, and the TypeError assigning one raises would quote the string.
-    if (error instanceof Object && !error.configKey) {
-      error.configKey = requestConfig['~k'];
-    }
-
-    // stepId, not requestId: on an error requestId is the HTTP request's id (context.rid)
-    // everywhere else.
-    const fields = {
-      endpointId,
-      stepId: stepOrRequestId,
-      connectionId: requestConfig.connectionId,
-    };
-
-    // Lowdefy errors are not re-wrapped - re-wrapping every boundary would nest causes and
-    // truncate the deepest (most informative) frame.
-    if (error?.isLowdefyError) {
-      stampTypedError(error, { fields });
-      logger.debug(
-        { params: { id: stepOrRequestId, type: requestConfig.type }, err: error },
-        error.message
-      );
-      throw error;
-    }
-
     // The client left or the request timed out before the resolver finished, and the
     // resolver stopped on the signal: the cancellation is the caller's doing, not a fault
     // in the request.
-    if (isCancelledBySignal({ error, signal })) {
+    // The UserError takes its configKey from this cause.
+    if (!error?.isLowdefyError && isCancelledBySignal({ error, signal })) {
+      error.configKey ??= requestConfig['~k'];
       throw createCancellationError({ cause: error, fields, logger, signal });
     }
 
-    // A ServiceError for a network failure, timeout, 5xx or 429; a RequestError otherwise.
-    const wrapped = wrapResolverError(error, {
-      configKey: requestConfig['~k'],
-      fields,
-      location: `${requestConfig.connectionId}/${stepOrRequestId}`,
-      service: requestConfig.connectionId,
-      typeName: requestConfig.type,
-    });
+    const resolverError = toResolverError(error, { fields, requestConfig });
     logger.debug(
-      { params: { id: stepOrRequestId, type: requestConfig.type }, err: wrapped },
-      wrapped.message
+      { params: { id: stepOrRequestId, type: requestConfig.type }, err: resolverError },
+      resolverError.message
     );
-    throw wrapped;
+    throw resolverError;
   }
 }
 

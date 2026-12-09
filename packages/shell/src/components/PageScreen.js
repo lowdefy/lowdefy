@@ -157,6 +157,15 @@ function PageScreen({ path, query = '' }) {
     }, [fullPath, route.key, session])
   );
 
+  // While the screen is mounted, a sync at a screen change keeps its page's version (mountPage).
+  useEffect(() => {
+    if (pageId === null) return undefined;
+    const unmountPage = session.mountPage(pageId);
+    return () => {
+      unmountPage();
+    };
+  }, [pageId, session]);
+
   // Once per visit, and again when every screen is rebuilt (a new build, or a dev server rebuild):
   // fetch the page when it is not cached, or when it is built per request. A fetched version that
   // differs from the one shown replaces it on this screen (LowdefyPage).

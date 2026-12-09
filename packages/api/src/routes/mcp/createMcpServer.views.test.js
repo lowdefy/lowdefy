@@ -30,6 +30,9 @@ const NOW = new Date('2026-11-12T10:00:00Z').getTime();
 const originalBetterAuthUrl = process.env.BETTER_AUTH_URL;
 
 const logger = {
+  child() {
+    return this;
+  },
   debug: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),

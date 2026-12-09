@@ -16,6 +16,7 @@
 
 import { redactErrorResponse } from '@lowdefy/api';
 import { expectedAnswers, isExpectedError } from '@lowdefy/errors';
+import { type } from '@lowdefy/helpers';
 import { HTTPException } from 'hono/http-exception';
 
 // The codes of expected outcomes that a client acts on, sent beside name and message.
@@ -45,6 +46,13 @@ function createErrorHandler({ basePath = '', logger }) {
     // either. isExpectedError decides which errors those are; expectedAnswers (@lowdefy/errors)
     // only gives the answer, the same one on every server.
     if (isExpectedError(error)) {
+      // A UserError carrying buildId is a page call from another build to a request or
+      // endpoint this build does not have (@lowdefy/api missingConfigError): 409 with the
+      // server's buildId, which the client reads to reload once onto this build. The
+      // logOtherBuild middleware logs it.
+      if (path.startsWith('/api/') && error.name === 'UserError' && !type.isNone(error.buildId)) {
+        return c.json({ name: error.name, message: error.message, buildId: error.buildId }, 409);
+      }
       // A name expectedErrorNames gains before this table does is still a refusal: a 400.
       const { status, warning, text } = expectedAnswers[error.name] ?? expectedAnswers.UserError;
       const detail = error.name === 'UserError' ? ` - ${error.message}` : '';
@@ -70,10 +78,14 @@ function createErrorHandler({ basePath = '', logger }) {
       return error.getResponse();
     }
     const context = c.get('lowdefyContext');
-    if (context) {
-      await context.handleError(error);
-    } else {
-      logger.error(error);
+    // Logged where it happened already, such as a fault a request plugin reported with
+    // reportError and then threw: not logged again here.
+    if (error.handled !== true) {
+      if (context) {
+        await context.handleError(error);
+      } else {
+        logger.error(error);
+      }
     }
     if (path.startsWith('/api/')) {
       return c.json(redactErrorResponse(context, error), 500);

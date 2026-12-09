@@ -50,6 +50,7 @@ import createAuthLogger from './createAuthLogger.js';
 import createMcpAccessTokenClaims from './createMcpAccessTokenClaims.js';
 import createOnAPIError from './createOnAPIError.js';
 import createSendEmail from './createSendEmail.js';
+import detachFromRequest from './detachFromRequest.js';
 import { CLIENT_ADDRESS_HEADER } from './handleAuthRequest.js';
 import modelNames from './modelNames.js';
 import renderAuthEmail from '../../email/renderAuthEmail.js';
@@ -147,8 +148,10 @@ const MCP_OAUTH_SCOPES = ['mcp:read', 'mcp:write', 'offline_access'];
 //
 // Every query BetterAuth put on the verify URL - token, callbackURL, and the
 // newUserCallbackURL / errorCallbackURL it adds when the caller supplied them -
-// is copied onto the landing URL, because the action reads its defaults back out
-// of the page query. The origin comes from the verify URL rather than
+// is written into the landing URL's fragment, as a query string, because the
+// action reads its defaults back out of it. A browser never sends the fragment,
+// so the token stays out of every request log, firewall log and Referer header
+// on the way; MagicLinkVerify then posts it (handleAuthRequest). The origin comes from the verify URL rather than
 // baseUrlOrigin: on the zero-config path (no BETTER_AUTH_URL) baseUrlOrigin is
 // undefined while BetterAuth has already derived the request's origin here.
 function buildMagicLinkUrl({ authConfig, config, url }) {
@@ -158,9 +161,7 @@ function buildMagicLinkUrl({ authConfig, config, url }) {
   }
   const verifyUrl = new URL(url);
   const landingUrl = new URL(`${config.basePath ?? ''}${landingPage}`, verifyUrl.origin);
-  verifyUrl.searchParams.forEach((value, key) => {
-    landingUrl.searchParams.set(key, value);
-  });
+  landingUrl.hash = verifyUrl.searchParams.toString();
   return landingUrl.href;
 }
 
@@ -195,6 +196,7 @@ function getBetterAuthConfig({
   logger,
   mcpJson,
   plugins,
+  runInBackground = detachFromRequest,
   secrets,
 }) {
   if (type.isNone(getAuth)) {
@@ -365,6 +367,14 @@ function getBetterAuthConfig({
       // function result verbatim as a plain string (no ObjectId/UUID-binary
       // coercion), so all ids are plain UUID strings that native reads match.
       database: { generateId: () => randomUUID() },
+      // Where the sign-in email sends run, so the response never waits on the
+      // mail server. A send is the one slow step an admitted address takes and a
+      // refused one skips, so awaiting it would let response time tell the two
+      // apart. BetterAuth hands its own background sends (the one-time code)
+      // here, and sendMagicLink does the same. The host supplies the function: a
+      // serverless platform passes its waitUntil so the send outlives the
+      // response; a long-lived server needs only the detach default.
+      backgroundTasks: { handler: runInBackground },
     },
     plugins: [],
   };
@@ -471,34 +481,40 @@ function getBetterAuthConfig({
         disableSignUp: authConfig.magicLink.disableSignUp,
         sendMagicLink: async ({ email, url }) => {
           const context = createSystemContext({ auth: getAuth() });
-          await runReportingFaults({
-            context,
-            run: async () => {
-              // One email serves both paths when the code is also configured: mail
-              // security that pre-fetches links burns the single-use magic-link
-              // token before the person clicks, and the code they type into the tab
-              // they started from survives that. createVerificationOTP is the
-              // plugin's server-only mint - it stores the sign-in code and returns
-              // it, sending nothing - so the code rides on the link email instead of
-              // arriving as a second one.
-              const otpVars = emailOTPEnabled
-                ? {
-                    otp: await getAuth().api.createVerificationOTP({
-                      body: { email, type: 'sign-in' },
-                    }),
-                    expiresIn: authConfig.emailOTP.expiresIn,
-                  }
-                : {};
-              const { subject, html, text } = await renderAuthEmail({
-                flow: 'magicLink',
-                vars: { url: buildMagicLinkUrl({ authConfig, config, url }), ...otpVars },
-                authEmailConfig: authConfig.email,
-                baseURL: baseUrlOrigin,
-                context,
-              });
-              await sendEmail({ to: email, subject, html, text, context });
-            },
-          });
+          // Not awaited, so an admitted address answers as fast as a refused one
+          // (see backgroundTasks above). runReportingFaults has already sent a
+          // fault to the error sink by the time it rejects, so the catch only
+          // keeps the rejection from being unhandled.
+          runInBackground(
+            runReportingFaults({
+              context,
+              run: async () => {
+                // One email serves both paths when the code is also configured: mail
+                // security that pre-fetches links burns the single-use magic-link
+                // token before the person clicks, and the code they type into the tab
+                // they started from survives that. createVerificationOTP is the
+                // plugin's server-only mint - it stores the sign-in code and returns
+                // it, sending nothing - so the code rides on the link email instead of
+                // arriving as a second one.
+                const otpVars = emailOTPEnabled
+                  ? {
+                      otp: await getAuth().api.createVerificationOTP({
+                        body: { email, type: 'sign-in' },
+                      }),
+                      expiresIn: authConfig.emailOTP.expiresIn,
+                    }
+                  : {};
+                const { subject, html, text } = await renderAuthEmail({
+                  flow: 'magicLink',
+                  vars: { url: buildMagicLinkUrl({ authConfig, config, url }), ...otpVars },
+                  authEmailConfig: authConfig.email,
+                  baseURL: baseUrlOrigin,
+                  context,
+                });
+                await sendEmail({ to: email, subject, html, text, context });
+              },
+            }).catch(() => {})
+          );
         },
       })
     );
