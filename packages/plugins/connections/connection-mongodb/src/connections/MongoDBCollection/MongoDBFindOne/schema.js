@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBFindOne',
@@ -27,13 +29,11 @@ export default {
         type: 'MongoDBFindOne request property "query" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBFindOne request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBFindOne',
+      call: 'findOne',
+      description: "Settings for the driver's findOne call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBFindOne request properties should be an object.',

@@ -596,20 +596,20 @@ test('request options not an object', async () => {
 test('request update options not an object', async () => {
   const request = { update: {}, filter: {}, options: { update: 'update' } };
   expect(() => validate({ schema, data: request })).toThrow(
-    'MongoDBVersionedUpdateOne request property option "update" should be an object.'
+    'MongoDBVersionedUpdateOne request property "options.update" should be an object.'
   );
 });
 
 test('request find options not an object', async () => {
   const request = { update: {}, filter: {}, options: { find: 'find' } };
   expect(() => validate({ schema, data: request })).toThrow(
-    'MongoDBVersionedUpdateOne request property option "find" should be an object.'
+    'MongoDBVersionedUpdateOne request property "options.find" should be an object.'
   );
 });
 
 test('request insert options not an object', async () => {
   const request = { update: {}, filter: {}, options: { insert: 'insert' } };
   expect(() => validate({ schema, data: request })).toThrow(
-    'MongoDBVersionedUpdateOne request property option "insert" should be an object.'
+    'MongoDBVersionedUpdateOne request property "options.insert" should be an object.'
   );
 });

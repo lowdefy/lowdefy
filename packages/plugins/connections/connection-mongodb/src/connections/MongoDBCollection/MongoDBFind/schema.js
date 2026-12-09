@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBFind',
@@ -27,13 +29,11 @@ export default {
         type: 'MongoDBFind request property "query" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBFind request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBFind',
+      call: 'find',
+      description: "Settings for the driver's find call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBFind request properties should be an object.',

@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBUpdateOne',
@@ -34,13 +36,12 @@ export default {
         type: 'MongoDBUpdateOne request property "update" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBUpdateOne request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBUpdateOne',
+      call: 'updateOne',
+      description:
+        "Settings for the driver's updateOne call (findOneAndUpdate when the connection has a change log).",
+    }),
     disableNoMatchError: {
       type: 'boolean',
       description:

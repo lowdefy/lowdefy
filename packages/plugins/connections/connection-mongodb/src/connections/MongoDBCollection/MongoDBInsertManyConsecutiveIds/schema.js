@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBInsertManyConsecutiveIds',
@@ -33,13 +35,11 @@ export default {
         type: 'MongoDBInsertManyConsecutiveIds request property "docs" should be an array.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBInsertManyConsecutiveIds request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBInsertManyConsecutiveIds',
+      call: 'bulkWrite',
+      description: "Settings for the driver's insertMany call.",
+    }),
     prefix: {
       type: 'string',
       description: 'Prefix to add to _id.',
