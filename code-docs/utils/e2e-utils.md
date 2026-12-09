@@ -1,6 +1,10 @@
 # @lowdefy/e2e-utils
 
-Playwright testing utilities for Lowdefy applications with a locator-first API.
+Playwright testing utilities with a locator-first API, kept as Lowdefy's own tool for the block e2e
+suites. Apps test pages and endpoints with journeys (`packages/docs/testing/config-tests.md`); the
+app-facing docs pages and the `lowdefy-e2e` scaffold command were retired (LDF-1022, decision
+`e2e-utils-not-for-apps`), and `packages/docs/testing/e2e-utils-migration.md` moves an app's specs
+to journeys.
 
 **Source:** `packages/utils/e2e-utils/`
 **Updated:** 2026-02-11
@@ -8,11 +12,11 @@ Playwright testing utilities for Lowdefy applications with a locator-first API.
 
 ## Purpose
 
-Provides e2e testing infrastructure for Lowdefy apps:
+Provides the e2e testing infrastructure every block package's e2e suite runs on, and the `runtime`
+and `targets` exports the journey runner shares:
 
 - Locator-first API for blocks, requests, state, and URL
 - Request mocking (static and inline)
-- Scaffold command for project setup
 - Block helper factory for type-specific interactions
 
 ## Architecture Overview
@@ -94,16 +98,16 @@ ldf.mock.request('id', { response }); // Inline mocking
 
 ### Core (`src/core/`)
 
-| File              | Purpose                                                               |
-| ----------------- | --------------------------------------------------------------------- |
-| `navigation.js`   | `goto()`, `waitForPage()` - navigation with Lowdefy ready detection   |
-| `requests.js`     | Request state access, `toFinish()`, `toHavePayload()` assertions      |
-| `state.js`        | State access via `page.evaluate()` into `window.lowdefy`              |
-| `url.js`          | URL and query parameter assertions                                    |
-| `validation.js`   | Block validation state access                                         |
-| `locators.js`     | Common locator patterns                                               |
-| `verifyServer.js` | Checks the server on a port is this app's e2e build (`globalSetup`)   |
-| `userCookie.js`   | Set/clear `lowdefy_e2e_user` cookie via `browserContext.addCookies()` |
+| File              | Purpose                                                                |
+| ----------------- | ---------------------------------------------------------------------- |
+| `navigation.js`   | `goto()`, `waitForPage()` - navigation, ready once the page onInit ran |
+| `requests.js`     | Request state access, `toFinish()`, `toHavePayload()` assertions       |
+| `state.js`        | State access via `page.evaluate()` into `window.lowdefy`               |
+| `url.js`          | URL and query parameter assertions                                     |
+| `validation.js`   | Block validation state access                                          |
+| `locators.js`     | Common locator patterns                                                |
+| `verifyServer.js` | Checks the server on a port is this app's e2e build (`globalSetup`)    |
+| `userCookie.js`   | Set/clear `lowdefy_e2e_user` cookie via `browserContext.addCookies()`  |
 
 ### Proxy (`src/proxy/`)
 
@@ -120,15 +124,6 @@ ldf.mock.request('id', { response }); // Inline mocking
 | ---------------------- | --------------------------------------- |
 | `createMockManager.js` | Per-test mock state, route interception |
 | `loadStaticMocks.js`   | Parses mocks.yaml, applies wildcards    |
-
-### Init (`src/init/`)
-
-| File                 | Purpose                                     |
-| -------------------- | ------------------------------------------- |
-| `index.js`           | CLI entry point (`npx @lowdefy/e2e-utils`)  |
-| `detectApps.js`      | Finds Lowdefy apps in `app/` or `apps/`     |
-| `generateFiles.js`   | Creates e2e folder structure from templates |
-| `updateGitignore.js` | Adds test artifacts to .gitignore           |
 
 ### Config (`src/config.js`)
 
@@ -499,19 +494,6 @@ src/
 │   └── verifyServer.js
 ├── fixtures/
 │   └── index.js                # Playwright test.extend()
-├── init/
-│   ├── index.js                # CLI entry
-│   ├── detectApps.js
-│   ├── generateFiles.js
-│   ├── updateGitignore.js
-│   └── templates/
-│       ├── playwright.config.js.template
-│       ├── example.spec.js.template
-│       ├── fixtures.js.template
-│       ├── mocks.yaml.template
-│       ├── mongodb.spec.js.template
-│       ├── env.e2e.template
-│       └── README.md.template
 ├── mocking/
 │   ├── index.js
 │   ├── createMockManager.js
@@ -531,8 +513,7 @@ src/
 ```
 @lowdefy/blocks-antd    # Block e2e helpers
 @lowdefy/blocks-basic   # Block e2e helpers
-js-yaml                 # Parse mocks.yaml
-prompts                 # CLI prompts
+yaml                    # Parse mocks.yaml
 
 peerDependencies:
 @playwright/test        # Testing framework

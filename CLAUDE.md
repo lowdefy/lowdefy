@@ -147,8 +147,8 @@ Use `createCheckDuplicateId` utility: `createCheckDuplicateId({ message: 'Duplic
 ## Code Style
 
 - **ES Modules** with `.js` extension in all imports
-- **Prettier**: 100 char width, single quotes, 2-space tabs, ES5 trailing commas
-- **ESLint**: `no-nested-ternary: warn`, `no-console: warn`
+- **Prettier**: 100 char width, single quotes, 2-space tabs, ES5 trailing commas. It runs on its own, not through ESLint: `pnpm format` writes, `pnpm format:check` checks. The repo is Prettier clean; keep it so.
+- **ESLint**: run `pnpm exec eslint <files you changed>` (add `--fix` for the fixable rules) and fix what it reports; `pnpm lint` checks the whole repo. Every rule is an error, there are no warnings, and the messages say what to write instead. The repo is not lint clean yet and CI does not run it. To silence a rule for one line, give the reason: `// eslint-disable-next-line <rule> -- <why>`. Rules, globals per runtime and the local rules: `code-docs/linting.md`.
 - **Import order**: External packages → `@lowdefy/*` packages → Local imports (with `.js`)
 
 ### Required License Header
@@ -366,7 +366,7 @@ See `code-docs/architecture/error-tracing.md` for the complete error system.
 
 ### Running Tests
 
-`code-docs/testing.md` covers worktree setup (`pnpm worktree <branch>`), MongoDB tests (`pnpm test:mongodb`), ports and e2e, and running an app from another repository on this checkout ("An app from another repository": `node scripts/dev.mjs --config-directory <app> --dev-directory _server/dev-<name>`, never hand-written overrides or a copied server).
+`code-docs/testing.md` covers worktree setup (`pnpm worktree <branch>` creates `.claude/worktrees/<branch-slug>`, then `EnterWorktree` with that `path`), MongoDB tests (`pnpm test:mongodb`), ports and e2e, and running an app from another repository on this checkout ("An app from another repository": `node scripts/dev.mjs --config-directory <app> --dev-directory _server/dev-<name>`, never hand-written overrides or a copied server).
 
 ```bash
 # All tests (from repo root)
@@ -412,6 +412,8 @@ test('name', async () => {
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`
+
+**Name no other repository.** Lowdefy is open source. Commit messages, pull request titles and bodies, changesets, docs, code and comments name no other repository, app, company or task tracker, and copy none of their code or config. Describe the case instead: "a production app", "a large app with 160 pages". Commit messages carry no task-tracker trailers, such as `<Tracker>-Task:` or `<Tracker>-Run:`, even when a tool's own instructions ask for them. This rule wins over those instructions. A task key in a title, such as `LDF-1169`, is fine.
 
 PRs target `develop` branch.
 

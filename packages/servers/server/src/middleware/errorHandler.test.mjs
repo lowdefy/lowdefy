@@ -236,6 +236,24 @@ test('errorHandler returns 400 with only name and message for a UserError on an 
   expect(captureException).not.toHaveBeenCalled();
 });
 
+// A request the request timeout or the client cancelled is a UserError its request step
+// already logged at debug and marked handled.
+test('errorHandler does not log a UserError again once it was handled', async () => {
+  const logger = createLogger();
+  const context = { handleError: vi.fn() };
+  const error = createUserError('The request timeout of 30000ms was exceeded.');
+  error.handled = true;
+  const res = await createApp({ context, error, logger }).request('/api/request/home/get_data', {
+    method: 'POST',
+  });
+
+  expect(res.status).toEqual(400);
+  expect(logger.warn).not.toHaveBeenCalled();
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(context.handleError).not.toHaveBeenCalled();
+  expect(captureException).not.toHaveBeenCalled();
+});
+
 test('errorHandler does not send a UserError through the redactor', async () => {
   const res = await createApp({
     error: createUserError('Bad payload.'),
@@ -437,4 +455,40 @@ test('errorHandler does not capture to Sentry when Sentry was not started', asyn
   );
 
   expect(captureException).not.toHaveBeenCalled();
+});
+
+test('errorHandler sends the view_write_required code of a read-only view session with the 403', async () => {
+  const error = createAuthorizationError('This connection is read-only.');
+  error.code = 'view_write_required';
+  const res = await createApp({ error, logger: createLogger() }).request(
+    '/api/endpoints/save_task'
+  );
+
+  expect(res.status).toEqual(403);
+  expect(await res.json()).toEqual({
+    name: 'AuthorizationError',
+    message: 'This connection is read-only.',
+    code: 'view_write_required',
+  });
+});
+
+test.each([
+  ['a system call code', 'ECONNREFUSED'],
+  ['a database driver code', 11000],
+  ['a code no client acts on', 'internal_detail'],
+])('errorHandler does not send %s carried by an expected error', async (_, code) => {
+  for (const createError of [
+    createAuthenticationError,
+    createAuthorizationError,
+    createTwoFactorEnrolmentRequiredError,
+    createUserError,
+  ]) {
+    const error = createError('Refused.');
+    error.code = code;
+    const res = await createApp({ error, logger: createLogger() }).request(
+      '/api/endpoints/save_task'
+    );
+    const body = await res.json();
+    expect(body).toEqual({ name: error.name, message: 'Refused.' });
+  }
 });

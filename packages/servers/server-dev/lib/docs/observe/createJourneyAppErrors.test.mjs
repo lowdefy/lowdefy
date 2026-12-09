@@ -21,9 +21,8 @@ vi.doMock('./waitForClientErrorReports.js', () => ({ default: async () => {} }))
 const { default: createJourneyAppErrors } = await import('./createJourneyAppErrors.js');
 const { default: installStepObserver } = await import('./installStepObserver.js');
 const { default: readStepObserver } = await import('./readStepObserver.js');
-const { recordRunError, registerRunBuffer, releaseRunBuffer } = await import(
-  '../runErrorBuffers.js'
-);
+const { recordRunError, registerRunBuffer, releaseRunBuffer } =
+  await import('../runErrorBuffers.js');
 
 const origin = 'http://localhost:3227';
 const run = { run: '20261005T120000Z-ae0001', journey: null };
@@ -396,4 +395,54 @@ test('a failed fetch with no aborted request still fails a goto step', async () 
     during: () => recordRunError(clientEntry({ message: 'Failed to fetch at onboarding-step-2.' })),
   });
   expect(findings.map((finding) => finding.kind)).toEqual(['client-error']);
+});
+
+const callSteps = [
+  { call: { endpoint: 'orders-cancel' } },
+  { expect: { status: 500 } },
+  { expect: { error: 'duplicate key' } },
+];
+
+test('an expect.error after a call claims the app error the call caused, past the expects between', async () => {
+  const { results, failure } = await judgeSteps({
+    steps: callSteps,
+    during: (index) => {
+      if (index === 0) recordRunError(serverEntry({ message: 'E11000 duplicate key error' }));
+    },
+  });
+  expect(failure).toBeUndefined();
+  expect(results.map((result) => result.status)).toEqual(['ok', 'ok', 'ok']);
+});
+
+test('an expect.error after a call passes with no app error, since it read the answer', async () => {
+  const { failure } = await judgeSteps({ steps: callSteps });
+  expect(failure).toBeUndefined();
+});
+
+test('an app error a call caused that its expect.error does not claim fails the call', async () => {
+  const { results, failure } = await judgeSteps({
+    steps: callSteps,
+    during: (index) => {
+      if (index === 0) recordRunError(serverEntry({ message: 'Connection lost' }));
+    },
+  });
+  expect(failure).toEqual(
+    expect.objectContaining({
+      index: 0,
+      step: { call: { endpoint: 'orders-cancel' } },
+      kind: 'app-error',
+      actual: ['server-error: Connection lost'],
+    })
+  );
+  expect(results.map((result) => result.status)).toEqual(['failed', 'ok', 'ok']);
+});
+
+test('an app error a call caused with no expect.error after it fails the call', async () => {
+  const { failure } = await judgeSteps({
+    steps: [{ call: { endpoint: 'orders-cancel' } }, { expect: { status: 500 } }],
+    during: (index) => {
+      if (index === 0) recordRunError(serverEntry({ message: 'Connection lost' }));
+    },
+  });
+  expect(failure).toEqual(expect.objectContaining({ index: 0, kind: 'app-error' }));
 });

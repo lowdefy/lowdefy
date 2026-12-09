@@ -191,6 +191,151 @@ test('aggregation with $out throws on a tenant connection even when write is all
   );
 });
 
+async function populateTextCollection(collection, index = { organization_id: 1, body: 'text' }) {
+  await populateTestMongoDb({
+    collection,
+    documents: [
+      { _id: 'a1', organization_id: 'org_a', body: 'red apple' },
+      { _id: 'a2', organization_id: 'org_a', body: 'green pear' },
+      { _id: 'b1', organization_id: 'org_b', body: 'red apple pie' },
+    ],
+  });
+  const { collection: testCollection, client } = await getTestCollection({ collection });
+  // The default is a tenant-prefixed text index: MongoDB serves it only when
+  // the query carries an equality on organization_id, which the wall's merged
+  // clause supplies.
+  await testCollection.createIndex(index);
+  await client.close();
+}
+
+test('aggregation starting with a $text match runs and only returns tenant docs', async () => {
+  const collection = 'tenantIsolationText';
+  await populateTextCollection(collection);
+  const connection = makeConnection(collection, { read: true });
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [
+        { $match: { $text: { $search: 'apple' } } },
+        { $sort: { score: { $meta: 'textScore' }, _id: 1 } },
+      ],
+    },
+    connection,
+    tenant,
+  });
+  expect(res).toEqual([{ _id: 'a1', organization_id: 'org_a', body: 'red apple' }]);
+});
+
+test('a $text match can not be widened across the wall by its own $or', async () => {
+  const collection = 'tenantIsolationTextOr';
+  await populateTextCollection(collection);
+  const connection = makeConnection(collection, { read: true });
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [
+        {
+          $match: {
+            $and: [{ $text: { $search: 'apple pear' } }, { $or: [{ _id: 'a2' }, { _id: 'b1' }] }],
+          },
+        },
+        { $project: { organization_id: 1 } },
+      ],
+    },
+    connection,
+    tenant,
+  });
+  expect(res).toEqual([{ _id: 'a2', organization_id: 'org_a' }]);
+});
+
+test('a $text aggregation on a text index without the tenant field only returns tenant docs', async () => {
+  // On a plain text index MongoDB would serve the search for every
+  // organization: the merged tenant clause is the only separation.
+  const collection = 'tenantIsolationTextPlainIndex';
+  await populateTextCollection(collection, { body: 'text' });
+  const connection = makeConnection(collection, { read: true });
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [{ $match: { $text: { $search: 'apple pear' } } }, { $sort: { _id: 1 } }],
+    },
+    connection,
+    tenant,
+  });
+  expect(res).toEqual([
+    { _id: 'a1', organization_id: 'org_a', body: 'red apple' },
+    { _id: 'a2', organization_id: 'org_a', body: 'green pear' },
+  ]);
+});
+
+test('table query: a base pipeline starting with a $text match only returns tenant rows', async () => {
+  const collection = 'tenantIsolationTableQueryText';
+  await populateTextCollection(collection, { body: 'text' });
+  const res = await MongoDBTableQuery({
+    request: {
+      fields: { body: { type: 'text' } },
+      pipeline: [{ $match: { $text: { $search: 'apple' } } }],
+    },
+    connection: makeConnection(collection, { read: true }),
+    tenant,
+  });
+  expect(res.total).toBe(1);
+  expect(res.rows.map((row) => row._id)).toEqual(['a1']);
+});
+
+test('aggregation with an authored organization_id in a $text match throws', async () => {
+  const connection = makeConnection('tenantIsolationText', { read: true });
+  await expect(
+    MongoDBAggregation({
+      request: {
+        pipeline: [{ $match: { $text: { $search: 'apple' }, organization_id: 'org_b' } }],
+      },
+      connection,
+      tenant,
+    })
+  ).rejects.toThrow('Tenant field "organization_id" can not be set in a $match stage');
+});
+
+test('$lookup and $unionWith sub-pipelines starting with a $text match only read tenant docs', async () => {
+  const collection = 'tenantIsolationTextSub';
+  const textCollection = 'tenantIsolationTextSubTarget';
+  await populateTestMongoDb({
+    collection,
+    documents: [
+      { _id: 'a0', organization_id: 'org_a' },
+      { _id: 'b0', organization_id: 'org_b' },
+    ],
+  });
+  await populateTextCollection(textCollection);
+  const connection = makeConnection(collection, { read: true });
+  const res = await MongoDBAggregation({
+    request: {
+      pipeline: [
+        {
+          $lookup: {
+            from: textCollection,
+            as: 'found',
+            pipeline: [{ $match: { $text: { $search: 'apple' } } }, { $project: { _id: 1 } }],
+          },
+        },
+        {
+          $unionWith: {
+            coll: textCollection,
+            pipeline: [
+              { $match: { $text: { $search: 'apple' } } },
+              { $project: { organization_id: 1 } },
+            ],
+          },
+        },
+        { $sort: { _id: 1 } },
+      ],
+    },
+    connection,
+    tenant,
+  });
+  expect(res).toEqual([
+    { _id: 'a0', organization_id: 'org_a', found: [{ _id: 'a1' }] },
+    { _id: 'a1', organization_id: 'org_a' },
+  ]);
+});
+
 test('aggregation with a $geoNear first stage is refused without tenant: authored', async () => {
   const connection = makeConnection('tenantIsolationGeoNear', { read: true });
   await expect(

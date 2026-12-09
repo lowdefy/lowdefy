@@ -54,7 +54,7 @@ afterAll(() => {
 test('runLowdefyBuild sets LOWDEFY_BUILD_SKIP_PLUGIN_CHECKS when skipPluginChecks is set', async () => {
   await runLowdefyBuild({ context: createContext({ skipPluginChecks: true }), directory: '/srv' });
   const { args, processOptions } = mockSpawnProcess.mock.calls[0][0];
-  expect(args).toEqual(['run', 'build:lowdefy']);
+  expect(args).toEqual(['--config.verify-deps-before-run=false', 'run', 'build:lowdefy']);
   expect(processOptions.cwd).toEqual('/srv');
   expect(processOptions.env.LOWDEFY_BUILD_SKIP_PLUGIN_CHECKS).toEqual('true');
   expect(processOptions.env.LOWDEFY_BUILD_REF_RESOLVER).toEqual('resolver.js');

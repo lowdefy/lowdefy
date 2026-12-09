@@ -16,6 +16,8 @@
 
 import { validate } from '@lowdefy/ajv';
 import MongoDBBulkWrite from './MongoDBBulkWrite.js';
+import findLogCollectionRecordTestMongoDb from '../../../../test/findLogCollectionRecordTestMongoDb.js';
+import getTestCollection from '../../../../test/getTestCollection.js';
 import populateTestMongoDb from '../../../../test/populateTestMongoDb.js';
 import { beforeAll, expect, test } from 'vitest';
 
@@ -473,4 +475,61 @@ test('replaceOne', async () => {
     upsertedCount: 0,
     upsertedIds: {},
   });
+});
+
+test('bulkWrite of one updateOne on a changeLog connection logs one record', async () => {
+  const logCollection = 'bulkWriteLog';
+  const updateOperations = [
+    {
+      updateOne: {
+        filter: { _id: 'updateOne_logged' },
+        update: { $set: { v: 'afterLog' } },
+        upsert: true,
+      },
+    },
+  ];
+  const connection = {
+    databaseUri,
+    databaseName,
+    collection,
+    changeLog: { collection: logCollection, meta: { meta: true } },
+    write: true,
+  };
+  const res = await MongoDBBulkWrite({
+    request: { operations: updateOperations, options: { ordered: true } },
+    blockId: 'blockId',
+    connection,
+    connectionId: 'connectionId',
+    pageId: 'pageId',
+    payload: { payload: true },
+    requestId: 'bulkWriteLogged',
+  });
+  expect(res).toEqual({
+    insertedCount: 0,
+    insertedIds: {},
+    matchedCount: 0,
+    modifiedCount: 0,
+    deletedCount: 0,
+    upsertedCount: 1,
+    upsertedIds: { 0: 'updateOne_logged' },
+  });
+  const logged = await findLogCollectionRecordTestMongoDb({
+    logCollection,
+    requestId: 'bulkWriteLogged',
+  });
+  expect(logged).toMatchObject({
+    args: { operations: updateOperations, options: { ordered: true } },
+    blockId: 'blockId',
+    connectionId: 'connectionId',
+    pageId: 'pageId',
+    payload: { payload: true },
+    requestId: 'bulkWriteLogged',
+    response: { matchedCount: 0, upsertedCount: 1, upsertedIds: { 0: 'updateOne_logged' } },
+    type: 'MongoDBBulkWrite',
+    meta: { meta: true },
+  });
+  expect(logged.timestamp).toBeInstanceOf(Date);
+  const { collection: testLog, client } = await getTestCollection({ collection: logCollection });
+  expect(await testLog.countDocuments({ requestId: 'bulkWriteLogged' })).toBe(1);
+  await client.close();
 });

@@ -42,12 +42,10 @@ let createChannelRegistry;
 let createWebSocketConnection;
 
 beforeAll(async () => {
-  ({ default: createChannelRegistry } = await import(
-    '../routes/websocket/createChannelRegistry.js'
-  ));
-  ({ default: createWebSocketConnection } = await import(
-    '../routes/websocket/createWebSocketConnection.js'
-  ));
+  ({ default: createChannelRegistry } =
+    await import('../routes/websocket/createChannelRegistry.js'));
+  ({ default: createWebSocketConnection } =
+    await import('../routes/websocket/createWebSocketConnection.js'));
 });
 
 const GENERIC_MESSAGE = 'Something went wrong.';
@@ -555,6 +553,7 @@ const mcpJson = {
   configured: true,
   hasPublicTool: true,
   endpoints: [{ id: 'get-customer', scope: 'mcp:read' }],
+  views: { configured: false, pages: {}, sources: [] },
 };
 
 function createMcpContext({ thrown }) {

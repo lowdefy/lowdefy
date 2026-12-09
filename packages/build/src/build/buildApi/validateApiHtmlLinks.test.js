@@ -17,6 +17,7 @@
 import { vi, expect, test } from 'vitest';
 
 import validateApiHtmlLinks from './validateApiHtmlLinks.js';
+import setNonEnumerableProperty from '../../utils/setNonEnumerableProperty.js';
 
 function createContext() {
   return { handleWarning: vi.fn() };
@@ -58,4 +59,28 @@ test('validateApiHtmlLinks accepts links to existing pages and apps without endp
   });
   validateApiHtmlLinks({ components: { pages: [] }, context });
   expect(context.handleWarning).not.toHaveBeenCalled();
+});
+
+test('validateApiHtmlLinks reports each link on the node whose string holds it', () => {
+  const context = createContext();
+  const step = { ':return': '<a data-page-id="missing">x</a>' };
+  setNonEnumerableProperty(step, '~k', 's1');
+  validateApiHtmlLinks({
+    components: {
+      api: [
+        {
+          '~k': 'e1',
+          endpointId: 'log-event',
+          title: '<a data-page-id="gone">x</a>',
+          routine: [step],
+        },
+      ],
+      pages: [{ pageId: 'home' }],
+    },
+    context,
+  });
+  expect(context.handleWarning.mock.calls.map(([warning]) => warning.configKey)).toEqual([
+    'e1',
+    's1',
+  ]);
 });
