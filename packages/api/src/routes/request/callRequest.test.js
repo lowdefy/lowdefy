@@ -24,6 +24,7 @@ import {
   AuthorizationError,
   ConfigError,
   RequestError,
+  UserError,
 } from '@lowdefy/errors';
 
 const { _date, _payload, _secret, _user } = operatorsServer;
@@ -291,6 +292,36 @@ test('request does not exist', async () => {
   await expect(callRequest(context, params)).rejects.toThrow(
     'Request "doesNotExist" does not exist.'
   );
+});
+
+test('a request the current build lacks, called from another build, is refused as from another build', async () => {
+  mockReadConfigFile.mockImplementation(defaultReadConfigImp());
+  const otherBuildContext = testContext({
+    appMeta: { buildId: 'build-2' },
+    connections,
+    headers: { 'x-lowdefy-build': 'build-1' },
+    readConfigFile: mockReadConfigFile,
+    operators,
+    secrets,
+  });
+  const call = callRequest(otherBuildContext, { ...defaultParams, requestId: 'doesNotExist' });
+  await expect(call).rejects.toThrow(UserError);
+  await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
+});
+
+test('a request the current build has runs for a call from another build', async () => {
+  mockReadConfigFile.mockImplementation(defaultReadConfigImp());
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const otherBuildContext = testContext({
+    appMeta: { buildId: 'build-2' },
+    connections,
+    headers: { 'x-lowdefy-build': 'build-1' },
+    readConfigFile: mockReadConfigFile,
+    operators,
+    secrets,
+  });
+  const res = await callRequest(otherBuildContext, defaultParams);
+  expect(res.success).toBe(true);
 });
 
 test('request does not have a connectionId', async () => {

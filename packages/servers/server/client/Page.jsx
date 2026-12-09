@@ -20,6 +20,7 @@ import Client from '@lowdefy/client';
 import createRouter from '@lowdefy/client/adapters/createRouter.js';
 import createWebHost from '@lowdefy/client/host/createWebHost.js';
 import createLinkComponent from '@lowdefy/client/adapters/Link.js';
+import isBehindServerBuild from '@lowdefy/client/isBehindServerBuild.js';
 import { createUrl } from '@lowdefy/client/adapters/url.js';
 import Head from '@lowdefy/client/adapters/Head.js';
 import recordCallerStamp from '@lowdefy/client/recordCallerStamp.js';
@@ -78,6 +79,24 @@ function Page({ auth, config, lowdefy }) {
       // re-resolve per navigation.
       if (path === pageRef.current.matchedPath && pageRef.current.pageConfig.dynamic !== true) {
         rerender();
+        return;
+      }
+      // A request or endpoint call was answered from a newer build: this page
+      // kept running, and the navigation away from it is when the tab moves
+      // onto the current build, with a full load of the target (the page input
+      // a Link carries does not survive it). The router has already pushed the
+      // target URL, so a reload lands on it with its hash. shouldReloadForBuild
+      // allows one reload per server build, so a rolling deploy answering from
+      // mixed builds does not full-load every navigation.
+      if (
+        isBehindServerBuild({ lowdefy }) &&
+        shouldReloadForBuild({
+          bundleBuildId: appMeta.buildId,
+          serverBuildId: lowdefy._internal.serverBuildId,
+          window,
+        })
+      ) {
+        window.location.reload();
         return;
       }
       const fetchPath = getFetchPath({ path, rootConfig: config.rootConfig });

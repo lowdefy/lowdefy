@@ -84,9 +84,15 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
   const listeners = new Set();
   let currentPath = '/';
   let currentInstanceId = null;
+  // The build the server last answered a request or endpoint call from (noteServerBuild), and the
+  // build the session last synced for because of it, so it syncs once per server build.
+  let serverBuildId = null;
+  let syncedForBuildId = null;
   let homeRequestsTaken = 0;
   let syncing = null;
   const pageLoads = new Map();
+  // How many mounted screens show each page (mountPage).
+  const mountedPages = new Map();
 
   function getState() {
     return state;
@@ -147,7 +153,8 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     failures.forEach(({ error }) => reportShellError({ error, session: { getState } }));
   }
 
-  async function runSync() {
+  // keepMounted: leave the pages that mounted screens show at the version they hold.
+  async function runSync({ keepMounted }) {
     const [rootResult, user] = await Promise.all([
       fetchRoot({ apiBase, etag: state.rootEtag, fetchWithAuth }),
       fetchUser({ apiBase, fetchWithAuth }),
@@ -178,13 +185,17 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
       ...(callerChanged || state.lowdefy === null ? newGeneration(buildId) : {}),
       ...(callerChanged ? { homeRequests: state.homeRequests + 1 } : {}),
     });
-    await fetchChangedPages({ cacheKey, entries: getChangedEntries({ pages, root }) });
+    const changed = getChangedEntries({ pages, root });
+    await fetchChangedPages({
+      cacheKey,
+      entries: keepMounted ? changed.filter(({ pageId }) => !mountedPages.has(pageId)) : changed,
+    });
   }
 
   // One sync at a time: a build change met by several requests at once syncs once.
-  function sync() {
+  function sync({ keepMounted = false } = {}) {
     if (syncing === null) {
-      syncing = runSync().finally(() => {
+      syncing = runSync({ keepMounted }).finally(() => {
         syncing = null;
       });
     }
@@ -248,14 +259,35 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     return pageLoads.get(loadKey);
   }
 
+  // A screen showing the page was mounted; returns the function for its unmount. Screens under the
+  // focused one in a stack, and other tabs, stay mounted and hold what the user entered, so a sync
+  // at a screen change keeps their pages. When the last screen of a page goes, the page moves onto
+  // the version the root names, so its next visit shows that.
+  function mountPage(pageId) {
+    mountedPages.set(pageId, (mountedPages.get(pageId) ?? 0) + 1);
+    return () => {
+      const count = mountedPages.get(pageId) - 1;
+      if (count > 0) {
+        mountedPages.set(pageId, count);
+        return null;
+      }
+      mountedPages.delete(pageId);
+      const { cacheKey, pages, root } = state;
+      const entries = getChangedEntries({ pages, root }).filter(
+        (entry) => entry.pageId === pageId && pages[pageId] !== undefined
+      );
+      return fetchChangedPages({ cacheKey, entries });
+    };
+  }
+
   // A path no mobile page has: { surface: 'web' } when the server has a web page there.
   async function fetchOtherPage(path) {
     return fetchPage({ apiBase, fetchWithAuth, path });
   }
 
-  // The core's onBuildChanged: a page request was refused for another build and could not be
-  // retried (its page changed with the build). Like the web's reload: sync, then rebuild every
-  // screen on the current route.
+  // The core's onBuildChanged: a page request was refused for another build (the current build
+  // no longer has it) and could not be retried (its page changed with the build). Like the web's
+  // reload: sync, then rebuild every screen on the current route.
   async function handleBuildChanged() {
     await sync();
     setState(newGeneration(state.buildId));
@@ -277,14 +309,55 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     }
   }
 
-  // The entry the page a request is for, read from a /api/request/<pageId>/<requestId> URL.
-  function getRequestPageEntry(url) {
+  // The page a request is for, read from a /api/request/<pageId>/<requestId> URL: its hash in the
+  // root's index, and keptBuildId, the build of the version the shell holds when that is an older
+  // one (a mounted screen keeps it, or its new version is not fetched yet), else null.
+  function getRequestPage(url) {
     const match = /\/api\/request\/([^/]+)\//.exec(url);
     if (match === null || state.root === null) {
       return null;
     }
     const pageId = decodeURIComponent(match[1]);
-    return state.root.pageIndex.find((entry) => entry.pageId === pageId) ?? null;
+    const entry = state.root.pageIndex.find((item) => item.pageId === pageId);
+    if (entry === undefined) {
+      return null;
+    }
+    const held = state.pages[pageId];
+    const isOlder = held !== undefined && !type.isNone(entry.hash) && held.hash !== entry.hash;
+    return { hash: entry.hash, keptBuildId: isOlder ? held.buildId : null };
+  }
+
+  // The build a request or endpoint response named (x-lowdefy-build, createShellFetch). The server
+  // runs a call from an earlier build, so this is how the shell learns a deploy went out. A
+  // response naming no build leaves the last one in place.
+  function noteServerBuild(buildId) {
+    if (type.isNone(buildId)) {
+      return;
+    }
+    serverBuildId = buildId;
+  }
+
+  // The focused screen: its route (path and query) and its route instance, which keys its page
+  // context. Moving to another screen after a response named a newer build syncs the root and the
+  // changed pages, once per server build. A page a mounted screen shows keeps its version until its
+  // last screen is unmounted (mountPage): a new version rebuilds the page's context in place, which
+  // would throw away what the user entered (LowdefyPage). Returns the sync, or null when there is
+  // none.
+  function setCurrentPath(path, instanceId = null) {
+    const movedScreen = instanceId !== currentInstanceId;
+    currentPath = path;
+    currentInstanceId = instanceId;
+    const behind =
+      !type.isNone(serverBuildId) && !type.isNone(state.buildId) && serverBuildId !== state.buildId;
+    if (!movedScreen || !behind || syncedForBuildId === serverBuildId) {
+      return null;
+    }
+    syncedForBuildId = serverBuildId;
+    return sync({ keepMounted: true }).catch((error) => {
+      // Tried again at the next screen change.
+      syncedForBuildId = null;
+      reportShellError({ error, session: { getState } });
+    });
   }
 
   // True once for each home request: the frame that is mounted when it comes goes home.
@@ -302,17 +375,14 @@ function createAppSession({ apiBase, app, cacheStore, fetch, kv, tokenStore }) {
     fetchOtherPage,
     getCurrentInstanceId: () => currentInstanceId,
     getCurrentPath: () => currentPath,
-    getRequestPageEntry,
+    getRequestPage,
     getState,
     handleBuildChanged,
     handleCallerChanged,
     loadPage,
-    // The focused screen: its route (path and query) and its route instance, which keys its page
-    // context.
-    setCurrentPath: (path, instanceId = null) => {
-      currentPath = path;
-      currentInstanceId = instanceId;
-    },
+    mountPage,
+    noteServerBuild,
+    setCurrentPath,
     start,
     subscribe,
     sync,

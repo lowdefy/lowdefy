@@ -246,14 +246,15 @@ test('CORS: an app whose public URL is not pinned has no view origin and sends n
   expect(corsHeaders(res)).toEqual([]);
 });
 
-test('refuseOtherBuild answers a view on an old build with a 409 the view can read', async () => {
+test('a view call from an old build runs, and its answer names this build with CORS headers', async () => {
   const res = await createApp().request('/api/request/home/get_data', {
     method: 'POST',
     headers: { origin: viewOrigin, 'x-lowdefy-build': 'build-0', 'x-test-view-session': 'true' },
   });
-  expect(res.status).toEqual(409);
+  expect(res.status).toEqual(200);
   expect(res.headers.get('access-control-allow-origin')).toEqual(viewOrigin);
-  expect(await res.json()).toEqual(expect.objectContaining({ buildId: 'build-1' }));
+  expect(res.headers.get('x-lowdefy-build')).toEqual('build-1');
+  expect(await res.json()).toEqual({ ok: true });
 });
 
 // Every /api route the app registers, as a request that reaches it. app.use

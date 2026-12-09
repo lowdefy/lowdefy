@@ -107,6 +107,9 @@ function createLowdefyCore({ apiBase, auth, basePath, host, lowdefy, rootConfig,
       dispatch: () => undefined,
     },
     router: host.router,
+    // The build the server last answered a call from (recordServerBuild). Like
+    // callerStamp it names the session, so it outlives a dev config reload.
+    serverBuildId: lowdefy._internal?.serverBuildId ?? null,
   };
   lowdefy.apiBase = apiBase ?? basePath;
   lowdefy.apiResponses = {};

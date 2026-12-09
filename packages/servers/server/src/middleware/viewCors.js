@@ -24,9 +24,9 @@
 // CORS header and the browser keeps the response from the page that sent it.
 //
 // Vary: Origin goes on every response, since the headers differ by origin.
-// Headers are set after next() so a refusal, a 409 from refuseOtherBuild, an
-// error and a timeout carry them too: without them the view cannot read why
-// the call failed.
+// Headers are set after next() so a refusal, the 409 for a call to a request or
+// endpoint this build no longer has, an error and a timeout carry them too:
+// without them the view cannot read why the call failed.
 const ALLOW_METHODS = 'GET, POST';
 const ALLOW_HEADERS = 'authorization, content-type, x-lowdefy-build';
 const EXPOSE_HEADERS = 'x-lowdefy-caller';

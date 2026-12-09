@@ -58,8 +58,9 @@ function ViewApp({ host, loadBuild, start }) {
   usageDataRef.current.user = shown.user?.id;
   const logUsage = useMemo(() => createLogUsage({ host, usageDataRef }), []);
 
-  // buildId is sent with every request and endpoint call so the server refuses
-  // calls from a view still running an earlier build.
+  // buildId is sent with every request and endpoint call so the server can
+  // refuse a call to a request or endpoint the current build no longer has
+  // (@lowdefy/client-core request.js).
   const lowdefy = useMemo(
     () => ({ buildId: appMeta.buildId, eventCallback: logUsage }),
     [shown.generation]

@@ -15,7 +15,7 @@
 */
 
 import { vi, beforeEach, expect, test } from 'vitest';
-import { AuthenticationError, ConfigError } from '@lowdefy/errors';
+import { AuthenticationError, ConfigError, UserError } from '@lowdefy/errors';
 
 import getEndpointConfig from './getEndpointConfig.js';
 import testContext from '../../test/testContext.js';
@@ -114,4 +114,29 @@ test('getEndpointConfig throws ConfigError on a miss for a system context', asyn
   await expect(getEndpointConfig(context, { endpointId: 'missing' })).rejects.toThrow(
     'API Endpoint "missing" does not exist.'
   );
+});
+
+test('getEndpointConfig refuses a miss from another build as from another build', async () => {
+  const context = testContext({
+    appMeta: { buildId: 'build-2' },
+    logger,
+    readConfigFile,
+    user: { id: 'user_1' },
+  });
+  const call = getEndpointConfig(context, { callerBuildId: 'build-1', endpointId: 'missing' });
+  await expect(call).rejects.toThrow(UserError);
+  await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
+});
+
+test('getEndpointConfig keeps "does not exist" for a lookup that passes no caller build', async () => {
+  // A routine's CallApi, a cron run or an agent tool looks endpoints up without
+  // the page call's build, so a miss there stays a config error.
+  const context = testContext({
+    appMeta: { buildId: 'build-2' },
+    headers: { 'x-lowdefy-build': 'build-1' },
+    logger,
+    readConfigFile,
+    user: { id: 'user_1' },
+  });
+  await expect(getEndpointConfig(context, { endpointId: 'missing' })).rejects.toThrow(ConfigError);
 });

@@ -14,7 +14,7 @@
   limitations under the License.
 */
 
-import { vi, beforeEach, expect, test } from 'vitest';
+import { vi, beforeEach, describe, expect, test } from 'vitest';
 import { AuthenticationError, ConfigError, UserError } from '@lowdefy/errors';
 
 import callEndpoint from './callEndpoint.js';
@@ -552,4 +552,87 @@ test('the endpoint debug log names the call by ids and leaves the payload out', 
     ['debug', 'info', 'warn', 'error'].flatMap((level) => logger[level].mock.calls)
   );
   expect(logged).not.toContain('8001015009087');
+});
+
+describe('a page call from another build', () => {
+  const readConfigFile = vi.fn((path) => {
+    if (path === 'api/public_ep.json') {
+      return {
+        endpointId: 'public_ep',
+        type: 'Api',
+        auth: { public: true },
+        routine: { ':return': 'public_data' },
+      };
+    }
+    if (path === 'api/schema_ep.json') {
+      return {
+        endpointId: 'schema_ep',
+        type: 'Api',
+        auth: { public: true },
+        payloadSchema: { type: 'object', required: ['quantity'] },
+        routine: { ':return': 'ran' },
+      };
+    }
+    if (path === 'api/internal_ep.json') {
+      return {
+        endpointId: 'internal_ep',
+        type: 'InternalApi',
+        auth: { public: true },
+        routine: { ':return': 'secret' },
+      };
+    }
+    return null;
+  });
+  function otherBuildContext({ authEnforcement = null, user = { id: 'user_1' } } = {}) {
+    return testContext({
+      appMeta: { buildId: 'build-2' },
+      authEnforcement,
+      headers: { 'x-lowdefy-build': 'build-1' },
+      logger,
+      readConfigFile,
+      user,
+    });
+  }
+  const params = (endpointId) => ({ blockId: 'b', endpointId, pageId: 'p', payload: {} });
+
+  test('runs an endpoint the current build has', async () => {
+    const result = await callEndpoint(otherBuildContext(), params('public_ep'));
+    expect(result.success).toBe(true);
+  });
+
+  test.each(['missing_ep', 'internal_ep'])(
+    'refuses %s as from another build, with the server build',
+    async (endpointId) => {
+      const call = callEndpoint(otherBuildContext(), params(endpointId));
+      await expect(call).rejects.toThrow(UserError);
+      await expect(call).rejects.toMatchObject({ buildId: 'build-2' });
+    }
+  );
+
+  test('answers a payload the current payloadSchema rejects as a config error, with no reload', async () => {
+    // A 409 would reload the tab and throw away what the user entered.
+    const call = callEndpoint(otherBuildContext(), params('schema_ep'));
+    await expect(call).rejects.toThrow(ConfigError);
+    await expect(call).rejects.not.toHaveProperty('buildId');
+  });
+
+  test('runs a payload the current payloadSchema accepts', async () => {
+    const result = await callEndpoint(otherBuildContext(), {
+      ...params('schema_ep'),
+      payload: { quantity: 2 },
+    });
+    expect(result.success).toBe(true);
+    expect(result.response).toBe('ran');
+  });
+
+  test.each(['missing_ep', 'internal_ep'])(
+    "tells an anonymous human on an auth'd app to authenticate for %s",
+    async (endpointId) => {
+      const call = callEndpoint(
+        otherBuildContext({ authEnforcement: { public: false }, user: null }),
+        params(endpointId)
+      );
+      await expect(call).rejects.toThrow(AuthenticationError);
+    }
+  );
 });

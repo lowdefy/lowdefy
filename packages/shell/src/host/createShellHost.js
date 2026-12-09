@@ -31,8 +31,9 @@ const network = {
 /**
  * The @lowdefy/client-core host for one app in the shell. Calls are signed in with the session
  * token as a bearer token. The core's build and caller handling lands on the session: a page
- * request refused for another build is retried by `fetch` (createShellFetch) or rebuilds the
- * screens (onBuildChanged); another caller resets the app (onCallerChanged).
+ * request refused for another build (one the current build no longer has) is retried by `fetch`
+ * (createShellFetch) or rebuilds the screens (onBuildChanged); another caller resets the app
+ * (onCallerChanged).
  */
 const clipboard = {
   setString: (text) => Clipboard.setStringAsync(text),

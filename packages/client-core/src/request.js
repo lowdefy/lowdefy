@@ -24,20 +24,29 @@ import getAuthorizationHeaders from './auth/getAuthorizationHeaders.js';
 import NonJsonResponseError from './NonJsonResponseError.js';
 import parseJsonObject from './parseJsonObject.js';
 import recordCallerStamp from './recordCallerStamp.js';
+import recordServerBuild from './recordServerBuild.js';
 import shouldReloadForAuthError from './shouldReloadForAuthError.js';
 import shouldReloadForBuild from './shouldReloadForBuild.js';
 import shouldReloadForCaller from './shouldReloadForCaller.js';
+import shouldReloadForSignedOutBuild from './shouldReloadForSignedOutBuild.js';
 
-// buildId is the build this bundle was made from. The production server
-// refuses a call from another build with a 409 before running anything, since
-// an old page's payload can be the wrong shape for the new build's request and
-// still be written. The host then moves once onto the current build
-// (host.onBuildChanged; a reload on the web). The promise never settles: the
-// page is being replaced, and a rejection would run the action's catch actions
-// and report the refusal as an error. Only the production client carries a
-// build id; the server lets a call naming none through (dev and e2e pages,
-// third-party webhooks). A fetch the browser cancels as the page unloads is
-// held instead of thrown (awaitUnlessUnloading).
+// buildId is the build this bundle was made from, sent as x-lowdefy-build.
+// The production server runs a call from a tab on an earlier build like any
+// other: the request or endpoint validates what it relies on, as it must for
+// callers that send no build. Each answer names the server's build, which is
+// recorded (recordServerBuild), so the tab moves onto the current build at its
+// next page navigation rather than in the middle of an action, and nothing the
+// page holds is lost. Only a call to a request or endpoint the current build no
+// longer has is refused; the host then moves once onto the current build
+// (host.onBuildChanged; a reload on the web). The refusal is a 409, or a 401
+// for a signed-out caller on an app with auth, whom the server does not tell
+// which ids exist: a 401 from another build with no user rendered counts as the
+// refusal too (shouldReloadForSignedOutBuild). The promise never settles:
+// the page is being replaced, and a rejection would run the action's catch
+// actions and report the refusal as an error. Only the production client
+// carries a build id; the server treats a call naming none as before (dev and
+// e2e pages, third-party webhooks). A fetch the browser cancels as the page
+// unloads is held instead of thrown (awaitUnlessUnloading).
 //
 // lowdefy.user is the caller the page renders. The host also moves onto the
 // server's caller (host.onCallerChanged; a reload on the web) when the server
@@ -88,6 +97,8 @@ async function request({
     return new Promise(() => {});
   }
   recordCallerStamp({ lowdefy, serverCaller });
+  const serverBuildId = res.headers.get('x-lowdefy-build');
+  recordServerBuild({ lowdefy, serverBuildId });
   if (!res.ok) {
     const text = await awaitUnlessUnloading({ lowdefy, promise: res.text() });
     const body = parseJsonObject(text);
@@ -119,6 +130,18 @@ async function request({
       })
     ) {
       host.onCallerChanged(parseCallerStamp(serverCaller));
+      return new Promise(() => {});
+    }
+    if (
+      shouldReloadForSignedOutBuild({
+        bundleBuildId: buildId,
+        error,
+        serverBuildId,
+        sessionStorage: host.sessionStorage,
+        user,
+      })
+    ) {
+      host.onBuildChanged({ serverBuildId });
       return new Promise(() => {});
     }
     throw error;

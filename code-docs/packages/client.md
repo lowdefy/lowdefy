@@ -36,6 +36,7 @@ import Client from '@lowdefy/client';
 The platform-free half of the client lives in `@lowdefy/client-core` (`packages/client-core`):
 the request layer (`request.js`, `createCallRequest.js`, `createCallAPI.js`,
 `createHandleError.js`), the build and caller stamp checks (`shouldReloadForBuild.js`,
+`shouldReloadForSignedOutBuild.js`, `recordServerBuild.js`, `isBehindServerBuild.js`,
 `shouldReloadForCaller.js`, `shouldReloadForAuthError.js`, `claimCallerReload.js`,
 `recordCallerStamp.js`), the websocket client, the auth methods, `storage/`, the page lifecycle
 manager, `getActiveLocale.js` and `getContextKey.js`. A native renderer shares it with the web one.
@@ -64,16 +65,19 @@ holding its Better Auth session token. Then:
 - a 401 to any call that sent the token clears the store and calls `onCallerChanged`
   (`auth/endBearerSession.js`), and `Logout` clears it after sign-out;
 - endpoint calls send no `x-lowdefy-build`, so a server build change never refuses them; page
-  requests still do.
+  requests still send it, and the server refuses one only when the current build no longer has
+  that request. The shell reads the build each response names and syncs onto a newer one when
+  the user next moves to another screen, keeping the pages mounted screens show
+  (`createShellFetch`, the session's `setCurrentPath` and `mountPage`).
 
 On the web, `Client` takes its host as a prop and `initLowdefyContext.js` builds the browser host
 when it is given none (`host/createWebHost.js`): the
 window's `fetch`, `localStorage` and `sessionStorage`, the page origin for the websocket URL, and
 `window.location.reload()` for a build or caller change. It then adds the web renderer's parts:
 `Icon`, `ShortcutBadge`, `Link`, `setupLink` and the HTML enhancements. The server templates
-import `claimCallerReload`, `recordCallerStamp`, `shouldReloadForBuild`, `shouldReloadForCaller`
-and `adapters/url.js` from `@lowdefy/client`, which binds the first three to
-`window.sessionStorage`.
+import `claimCallerReload`, `isBehindServerBuild`, `recordCallerStamp`, `shouldReloadForBuild`,
+`shouldReloadForCaller` and `adapters/url.js` from `@lowdefy/client`, which binds
+`claimCallerReload`, `shouldReloadForBuild` and `shouldReloadForCaller` to `window.sessionStorage`.
 
 ### The view host
 

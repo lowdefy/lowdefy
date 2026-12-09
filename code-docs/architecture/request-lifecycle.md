@@ -631,7 +631,7 @@ A page shown as an MCP App view calls the app from its host's origin with a bear
 - **`/api/request`.** `authorizeViewRequest` runs before the request lookup: the request's page must be a view page. On a grant without `mcp:write`, `authorizeViewRequestResolver` runs only a resolver whose meta is `checkRead: true` and not `checkWrite: true`, and `authorizeViewRequestProperties` refuses `$out` and `$merge`. Both also run for a request step in a routine (`handleRequest`).
 - **`/api/endpoints`.** `authorizeViewEndpoint` runs before the endpoint lookup, for the POST route and for link endpoints: the id must be listed for a view page in `mcp.json`. After the role check, `authorizeViewWrite` refuses an endpoint whose listed scope is not `mcp:read` on a read-only grant. Auth steps and `CallAgent` steps are held to the grant too (`authorizeViewAuthStep`, `handleAgentCall`).
 - **The refusal.** A write refused for the grant is an `AuthorizationError` with `code: 'view_write_required'`, the one code the error handler passes through in the body.
-- **Two new routes.** `GET /api/view/boot` is public and never stored. `GET /api/view/root` answers a view session only, is `no-store` and carries the caller stamp. Both keep the request timeout; neither goes through `refuseOtherBuild`.
+- **Two new routes.** `GET /api/view/boot` is public and never stored. `GET /api/view/root` answers a view session only, is `no-store` and carries the caller stamp. Both keep the request timeout; neither is stamped with `x-lowdefy-build` or logged by `logOtherBuild`.
 
 ## Webhook endpoints (`webhook: true`)
 
