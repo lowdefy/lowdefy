@@ -108,6 +108,20 @@ test('refusePayloadOperators allow paths apply to every element of an array on t
   );
 });
 
+test('refusePayloadOperators allow paths do not allow their parent or a key that only shares a prefix', () => {
+  const allow = { allow: ['messages', 'context.schema'] };
+  expect(refusal({ context: { $ne: null } }, allow).message).toContain(
+    'Found one at "context.$ne".'
+  );
+  expect(refusal({ messagesOld: { $ne: null } }, allow).message).toContain(
+    'Found one at "messagesOld.$ne".'
+  );
+  expect(refusal({ context: { schemaX: { $gt: '' } } }, allow).message).toContain(
+    'Found one at "context.schemaX.$gt".'
+  );
+  expect(refusal({ $where: '1', messages: [] }, allow).message).toContain('Found one at "$where".');
+});
+
 test('refusePayloadOperators never puts a value in the message', () => {
   const error = refusal({ email: { $regex: 'secret-value@example.com' } });
   expect(error.message).not.toContain('secret-value');

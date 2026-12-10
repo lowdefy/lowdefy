@@ -252,7 +252,7 @@ It applies to every caller that sent its payload from outside the app's own serv
 The message names the endpoint and the path of the first refused key, never its value:
 
 ```
-Endpoint "get_order" refuses payload keys that start with "$". Found one at "order_id".
+Endpoint "get_order" refuses payload keys that start with "$". Found one at "order_id.$ne".
 ```
 
 Payloads the app's own config builds on the server are not checked for `$` keys: a `CallApi` step (detached or not), a scheduled run's `schedule.payload`, agent and MCP hooks, auth hooks and `CallAgent` steps. Their declared `payloadSchema` is still enforced. Webhook bodies are not checked either (see [Webhook Endpoints](#webhook-endpoints)).
