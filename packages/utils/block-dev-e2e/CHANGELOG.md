@@ -1,5 +1,11 @@
 # @lowdefy/block-dev-e2e
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/e2e-utils@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

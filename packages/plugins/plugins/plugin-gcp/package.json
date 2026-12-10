@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/plugin-gcp",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "license": "Apache-2.0",
   "description": "Lowdefy Google Cloud Platform connections.",
   "homepage": "https://lowdefy.com",
@@ -52,11 +52,11 @@
   },
   "dependencies": {
     "@google-cloud/storage": "9.0.0",
-    "@lowdefy/errors": "8.0.0",
-    "@lowdefy/helpers": "8.0.0"
+    "@lowdefy/errors": "8.1.0",
+    "@lowdefy/helpers": "8.1.0"
   },
   "devDependencies": {
-    "@lowdefy/ajv": "8.0.0",
+    "@lowdefy/ajv": "8.1.0",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.22",
     "vitest": "5.1.0"

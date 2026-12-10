@@ -1,5 +1,14 @@
 # @lowdefy/client-core
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/engine@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/logger@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

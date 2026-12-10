@@ -1,5 +1,18 @@
 # Change Log
 
+## 8.1.0
+
+### Patch Changes
+
+- Updated dependencies [dc060c7]
+  - @lowdefy/test-utils@8.1.0
+  - @lowdefy/journey-headless@8.1.0
+  - @lowdefy/ajv@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/logger@8.1.0
+  - @lowdefy/node-utils@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

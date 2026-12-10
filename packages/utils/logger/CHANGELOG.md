@@ -1,5 +1,12 @@
 # @lowdefy/logger
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+
 ## 8.0.0
 
 ### Patch Changes

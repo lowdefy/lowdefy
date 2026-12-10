@@ -1,5 +1,34 @@
 # Change Log
 
+## 8.1.0
+
+### Minor Changes
+
+- b3650b8: feat: MongoDB requests check their `options` against the driver's settings
+
+  The MongoDB driver ignores a setting it does not know, so a misspelt `maxTimeMs`, or `maxTimeMS: "30000"`, ran the query with no time limit and no warning. Each MongoDB request's `options` now lists the settings its driver call takes, with their types, and a request with any other key fails with an error that names it, such as `Request "MongoDBFind" property "maxTimeMs" is not allowed.`
+
+  - `maxTimeMS`, `batchSize`, `skip` and the other counts must be whole numbers; `readPreference` and `readConcern` must be one of their modes or levels; `collation` needs a `locale`; `writeConcern` takes `w`, `journal` and `wtimeoutMS`.
+  - `MongoDBVersionedUpdateOne` checks `options.find`, `options.insert` and `options.update` the same way, and rejects any other key under `options`.
+  - `session`, and the settings the driver deprecates and ignores (`timeoutMS`, `timeoutMode`, `oplogReplay`), are rejected.
+  - `MongoDBUpdateOne` and `MongoDBDeleteOne` take only the settings that both of their calls take (`updateOne` and `findOneAndUpdate`, `deleteOne` and `findOneAndDelete`), so the request behaves the same with or without a change log. `MongoDBDeleteOne` no longer takes `ordered`, and `MongoDBFindOne` no longer takes `limit`, `batchSize` or `noCursorTimeout`, which those calls never used.
+  - The connection's `options` (MongoClient settings, already passed to the driver) is now declared in the connection schema.
+
+  Check your apps for MongoDB requests whose `options` hold a key the request docs don't list: those requests now fail until the key is fixed or removed. An `options` key whose value is an operator is checked once the operator has run.
+
+### Patch Changes
+
+- 770e14d: fix: An endpoint's routine runs to the end after its request times out or its client leaves
+
+  In 8.0.0, once a request timed out, or on the Node server its client disconnected, its routine stopped at the next step and skipped its `:catch` and `:finally`. A routine's steps are separate writes with no transaction around them, so a stop could leave data half-written with no cleanup: an approval saved without its audit event and without the `:catch` that undoes it, or a lock never released. MongoDB aggregations and AxiosHttp calls, which can also write, were cancelled mid-way too.
+
+  Now a routine runs every step, `:catch` and `:finally` to the end, as it did before 8.0.0. `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne`, `MongoDBTableQuery` and `AxiosHttp` run to their end. To stop a slow query when its request times out, set `maxTimeMS` in the request's `options` below `config.requestTimeout`. Use an `async: true` endpoint or a detached call for work that takes longer than the request timeout.
+
+  AI calls are still cancelled when their request times out or their client leaves, and a cancelled request is still logged once at debug, not as a fault.
+
+- @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

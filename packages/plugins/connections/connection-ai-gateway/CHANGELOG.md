@@ -1,5 +1,11 @@
 # @lowdefy/connection-ai-gateway
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/ai-utils@8.1.0
+
 ## 8.0.0
 
 ### Patch Changes

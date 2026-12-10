@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/operators-diff",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "license": "Apache-2.0",
   "description": "",
   "homepage": "https://lowdefy.com",
@@ -46,7 +46,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@lowdefy/operators": "8.0.0"
+    "@lowdefy/operators": "8.1.0"
   },
   "devDependencies": {
     "@swc/cli": "0.8.2",

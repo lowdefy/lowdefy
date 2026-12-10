@@ -1,5 +1,21 @@
 # @lowdefy/journey-headless
 
+## 8.1.0
+
+### Patch Changes
+
+- Updated dependencies [dc060c7]
+  - @lowdefy/test-utils@8.1.0
+  - @lowdefy/engine@8.1.0
+  - @lowdefy/client@8.1.0
+  - @lowdefy/client-core@8.1.0
+  - @lowdefy/blocks-antd@8.1.0
+  - @lowdefy/block-utils@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/node-utils@8.1.0
+  - @lowdefy/nunjucks@8.1.0
+
 ## 8.0.0
 
 ### Minor Changes

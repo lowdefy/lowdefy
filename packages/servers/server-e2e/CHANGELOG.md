@@ -1,5 +1,37 @@
 # @lowdefy/server-e2e
 
+## 8.1.0
+
+### Patch Changes
+
+- Updated dependencies [b3650b8]
+- Updated dependencies [770e14d]
+  - @lowdefy/connection-mongodb@8.1.0
+  - @lowdefy/api@8.1.0
+  - @lowdefy/connection-axios-http@8.1.0
+  - @lowdefy/client@8.1.0
+  - @lowdefy/layout@8.1.0
+  - @lowdefy/actions-core@8.1.0
+  - @lowdefy/blocks-aggrid@8.1.0
+  - @lowdefy/blocks-antd@8.1.0
+  - @lowdefy/blocks-antd-x@8.1.0
+  - @lowdefy/blocks-basic@8.1.0
+  - @lowdefy/blocks-captcha@8.1.0
+  - @lowdefy/blocks-echarts@8.1.0
+  - @lowdefy/blocks-loaders@8.1.0
+  - @lowdefy/blocks-markdown@8.1.0
+  - @lowdefy/blocks-table@8.1.0
+  - @lowdefy/blocks-tiptap@8.1.0
+  - @lowdefy/operators-js@8.1.0
+  - @lowdefy/operators-nunjucks@8.1.0
+  - @lowdefy/operators-uuid@8.1.0
+  - @lowdefy/websockets-core@8.1.0
+  - @lowdefy/block-utils@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/logger@8.1.0
+  - @lowdefy/node-utils@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

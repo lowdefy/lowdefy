@@ -1,5 +1,31 @@
 # Change Log
 
+## 8.1.0
+
+### Patch Changes
+
+- 20d3ceb: fix(build): `_ref` and `_var` must be the only key in their object
+
+  `_ref` and `_var` replace the whole object they are in, and any other key beside them was dropped without a word. An object with `_ref` or `_var` and another key now fails the build, with the file and line. The usual mistake is writing `vars` beside `_ref` instead of inside it: write `_ref: { path, vars }`. A `default` beside `_var` goes inside its arguments: `_var: { key, default }`. Config with this mistake was already being built without those keys, so it was not doing what it says.
+
+- ef55491: fix(build): Resolve a `_var` at the root of `_ref` vars
+
+  A `_ref` whose whole `vars` is a `_var` (`vars: { _var: config }`, in string or `{ key, default }` form) now passes the parent's var as the referenced file's vars. Since 4.7.0 the file got a var literally named `_var` instead, so every `_var` it read fell back to its default without an error. Config that passes vars this way had been getting defaults since 4.7.0 and gets the parent's values again once rebuilt. The root `_var` must give an object: a list, string or other value fails the build, and a var that is not set or is null gives a warning and passes no vars. A dev page build now resolves a page's vars the same way as the full build.
+
+- @lowdefy/codemods@8.1.0
+  - @lowdefy/operators@8.1.0
+  - @lowdefy/blocks-basic@8.1.0
+  - @lowdefy/blocks-loaders@8.1.0
+  - @lowdefy/operators-js@8.1.0
+  - @lowdefy/ai-utils@8.1.0
+  - @lowdefy/ajv@8.1.0
+  - @lowdefy/block-utils@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/node-utils@8.1.0
+  - @lowdefy/nunjucks@8.1.0
+  - @lowdefy/style-native@8.1.0
+
 ## 8.0.0
 
 ### Major Changes
