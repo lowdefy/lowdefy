@@ -104,6 +104,8 @@ _ref:
                 - `payload: object`: The operators to be used inside of the request. __Operators are evaluated on the client__.
                 - `connectionId: string`: __Required__ - The `id` of the connection that should be used.
                 - `properties: object`: The settings passed to the request. Make use of [`_payload`](/_payload) operator to use operators that were evaluated in `payload` mentioned above. __Operators are evaluated on the server__.
+                - `payloadSchema: object`: A [JSON Schema](https://json-schema.org/) the payload must match, checked on the server before any operator in `properties` runs. See [Payload safety](#payload-safety).
+                - `payloadOperators: 'allow' | object`: Accept payload keys that start with `$`, which are refused by default. `allow` accepts them in the whole payload, `{ allow: [paths] }` only under the named dot paths. See [Opting out with payloadOperators](#opting-out-with-payloadoperators).
 
                 ###### Requests definition example:
                 ```yaml
@@ -125,6 +127,154 @@ _ref:
                       # ...
                 properties:
                   # ...
+                ```
+
+                ## Payload safety
+
+                A request runs on the server with whatever payload it is sent. The page builds the payload, but every request is also an HTTP endpoint that anyone who can open the page can call with a payload of their own, and on a public page that is anyone. URL query values are parsed as JSON, so a link to `?id={"$ne":null}` makes `_url_query: id` an object, and a signed-in user who opens it sends that object from their own browser. Treat every value a request reads with `_payload` as user input.
+
+                Take this request on a public page:
+
+                ```yaml
+                id: get_invitation
+                type: MongoDBFindOne
+                connectionId: invitations
+                payload:
+                  invitation_id:
+                    _url_query: id
+                properties:
+                  query:
+                    _id:
+                      _payload: invitation_id
+                ```
+
+                Sent `{ invitation_id: { $ne: null } }`, it would match the first invitation, and `$regex` or `$gt` would walk the collection. Lowdefy refuses that payload, and a `payloadSchema` refuses everything else the request does not expect.
+
+                ### Keys that start with `$` are refused
+
+                A payload that holds an object key starting with `$`, at any depth, is refused with a `400` before any operator runs. The message names the request and the path of the key, never its value:
+
+                ```
+                Request "get_invitation" refuses payload keys that start with "$". Found one at "invitation_id".
+                ```
+
+                The refusal needs no config. It applies wherever a caller's own data becomes a payload: page requests, endpoint calls from a page, an API client, an MCP client or an agent tool, link endpoints, websocket subscriptions, an agent chat's `urlQuery`, `pathParams` and shared state, and a Dynamic block's `urlQuery`. Payloads the app's own config builds on the server (`CallApi` steps, schedules, agent, MCP and auth hooks) and [webhook](/api#webhook-endpoints) bodies are not checked. See [Payload Operators](/api#payload-operators) for endpoints.
+
+                The refusal stops MongoDB operators. It does not check values: a string where a number belongs, a status the user may not set, a field name sent to a sort, an extra key, and a string starting with `$` in an aggregation expression all pass it. A `payloadSchema` checks those.
+
+                ### Declare a payloadSchema
+
+                `payloadSchema` is a [JSON Schema](https://json-schema.org/) the payload must match. The server checks it after the `$` refusal and before any operator in `properties` runs, with the same Ajv instance as endpoint schemas and [`ValidateSchema` steps](/api#validating-data-as-a-routine-step).
+
+                ```yaml
+                id: get_invitation
+                type: MongoDBFindOne
+                connectionId: invitations
+                payload:
+                  invitation_id:
+                    _url_query: id
+                payloadSchema:
+                  type: object
+                  required: [invitation_id]
+                  additionalProperties: false
+                  properties:
+                    invitation_id:
+                      type: string
+                properties:
+                  query:
+                    _id:
+                      _payload: invitation_id
+                ```
+
+                Type every key the request reads:
+
+                - An id: `type: string` (or the `_oid` object shape for an [ObjectId](/MongoDB)), so it can never be an object or an array.
+                - A status, a stage or a field name a sort or column picker sends: an `enum` of the values the user may send.
+                - A string used in an aggregation expression: a `pattern` such as `'^[^$]'`, or wrap it in `$literal` (see [Payload values in aggregation pipelines](#payload-values-in-aggregation-pipelines)).
+                - An object used as a filter: list the fields it may hold under `properties`, with `additionalProperties: false`. `minProperties` alone still lets a caller filter on any field, and learn a value one guess at a time from whether records come back.
+                - Keys the request does not read: `additionalProperties: false`.
+                - A value read from the URL with [`_url_query`](/_url_query): it can be an object or an array, so type it like any other.
+
+                A payload that does not match is refused with a message that names the request, the failing location and the reason, for example:
+
+                ```
+                Payload for request "get_invitation" does not match its payloadSchema at /invitation_id: must be string.
+                ```
+
+                A page request is called by its own page, so its page's config built the payload: the refusal is a config error at the request, as when a page's `CallAPI` breaks an endpoint's schema. A journey that hits it fails, and outside development the page sees the generic server error. A schema Ajv cannot compile fails the build. The schema stays on the server: the page config the browser receives carries neither `payloadSchema` nor `payloadOperators`. A request shared with `_ref` carries its `payloadSchema` with it, as it carries `payload`.
+
+                ### Payload values in aggregation pipelines
+
+                In an aggregation expression a string that starts with `$` is a field path and one that starts with `$$` is a variable. A payload value `"$password_hash"` placed in `$addFields`, `$project`, `$group`, `$lookup.let` or `$expr` copies the hash into the result, and `"$$ROOT"` copies the whole document. No `$` key is involved, so the refusal does not catch it. Wrap the value in `$literal`, or type it in `payloadSchema` as a non-string or a string with a `pattern`:
+
+                ```yaml
+                id: orders_with_label
+                type: MongoDBAggregation
+                connectionId: orders
+                payload:
+                  label:
+                    _state: label
+                payloadSchema:
+                  type: object
+                  properties:
+                    label:
+                      type: string
+                properties:
+                  pipeline:
+                    - $match:
+                        org_id:
+                          _user: organization.id
+                    - $addFields:
+                        label:
+                          $literal:
+                            _payload: label
+                ```
+
+                In `$match` outside `$expr`, a string is compared as a value, not read as a field path, so `$match: { status: { _payload: status } }` needs only the key typed in the schema.
+
+                ### Query builders
+
+                A page that lets users choose filters, operators, fields or sorts should not send MongoDB syntax. Use a [`Table`](/Table) in server mode with [`MongoDBTableQuery`](/MongoDB): the table sends its view, and the request compiles it on the server against a `fields` allow-list, refusing fields, operators and values the allow-list does not name.
+
+                ### Opting out with payloadOperators
+
+                A request or endpoint that must receive `$` keys opts out on itself. There is no app or connection setting.
+
+                ```yaml
+                # The whole payload: a query builder sending MongoDB syntax
+                payloadOperators: allow
+
+                # Named dot paths only: relayed data that is stored, never used as a query
+                payloadOperators:
+                  allow:
+                    - messages
+                    - context.schema
+                ```
+
+                - `payloadOperators: allow` accepts `$` keys anywhere in the payload. The caller can then send any MongoDB syntax the request passes on: `$where` and `$function` run JavaScript on the database server, `$lookup` inside a pipeline reads other collections, and a filter can match on any field. Use it only when the request reads nothing the caller may not see.
+                - `payloadOperators: { allow: [paths] }` accepts `$` keys only under the named dot paths, and everything below them. A path through an array applies to every element. Next to an allowed `messages`, `conversationId: { $ne: null }` is still refused. Use it for data the request stores and never uses as a query, such as an agent chat's messages.
+
+                The build warns (`payload-expression`) when a `_payload` under an allowed path sits in a `filter`, `query` or `pipeline` property.
+
+                ### Other connections
+
+                The `$` refusal answers MongoDB operators only. Raw SQL in [Knex](/Knex) requests, [Elasticsearch](/Elasticsearch) query bodies and [`AxiosHttp`](/AxiosHttp) URLs built from `_payload` are covered by `payloadSchema` alone. Type each value, give a string spliced into a URL or query a `pattern` or an `enum`, and pass Knex values as bindings rather than joining them into the SQL.
+
+                ### Build warnings
+
+                Two build warnings point at payloads worth checking. Both name the request or endpoint and its config location, and neither fails the build.
+
+                - `payload-schema`: a request on a public page, or a public endpoint that is not an `InternalApi` or a webhook, reads `_payload` and declares no `payloadSchema`. On a public page there is no sign-in and no tenant wall, so any value the request does not expect reads data. Fix it by declaring a `payloadSchema`. A later release will make this an error in production builds.
+                - `payload-expression`: a `_payload` value sits in a MongoDB aggregation expression (an expression stage, `$expr`, `$lookup.let`, `$graphLookup.startWith`, or an update pipeline), where a string starting with `$` is likely read as a field reference, or a `_payload` under a `payloadOperators` allowed path sits in a `filter`, `query` or `pipeline`. Fix it with `$literal`, or by typing the key in `payloadSchema` as a non-string or a string with a `pattern`. It is a heuristic: it does not follow `_step`, `_state`, `_item` or operator wrappers around `_payload`, and it never becomes an error.
+
+                Silence either on purpose on one request or endpoint with [`~ignoreBuildChecks`](/lowdefy-schema):
+
+                ```yaml
+                id: search_public_listings
+                type: MongoDBAggregation
+                connectionId: listings
+                ~ignoreBuildChecks:
+                  - payload-schema
                 ```
 
                 ## Request Action
@@ -334,6 +484,12 @@ _ref:
                         payload:
                           id:
                             _state: user_id
+                        payloadSchema:
+                          type: object
+                          required: [id]
+                          properties:
+                            id:
+                              type: integer
                         properties:
                           url:
                             _string.concat:
@@ -397,6 +553,12 @@ _ref:
                         payload:
                           id:
                             _state: user_id
+                        payloadSchema:
+                          type: object
+                          required: [id]
+                          properties:
+                            id:
+                              type: integer
                         properties:
                           url:
                             _string.concat:
@@ -457,5 +619,5 @@ _ref:
                   - `connections` define links to other services, like connecting to a database. They are defined at the root of the lowdefy configuration.
                   - `requests` use connections to make a call to the connected external services.
                   - Use the `payload` object on a request to pass data such as state values from the app client to the server as required.
+                  - Declare a `payloadSchema` that types every value the request reads with `_payload`: a caller can send any payload.
                   - Use the [`_secret`](/_secret) operator to reference API keys or other secrets as required - do not code secrets into your config or commit secrets to your config source control.
-
