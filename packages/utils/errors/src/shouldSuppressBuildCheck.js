@@ -25,6 +25,7 @@ import readKeyMapEntry from './readKeyMapEntry.js';
 export const VALID_CHECK_SLUGS = {
   'state-refs': 'Undefined _state reference warnings',
   'payload-refs': 'Undefined _payload reference warnings',
+  'payload-schema': 'Public page requests and endpoints that read _payload with no payloadSchema',
   'step-refs': 'Undefined _step reference warnings',
   'link-refs': 'Invalid Link action page reference warnings',
   'request-refs': 'Invalid Request action reference warnings',

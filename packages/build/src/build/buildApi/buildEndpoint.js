@@ -20,6 +20,7 @@ import buildRoutine from './buildRoutine/buildRoutine.js';
 import resolveEndpointSchedules from './resolveEndpointSchedules.js';
 import validateDecideBranches from './validateDecideBranches.js';
 import validateEndpoint from './validateEndpoint.js';
+import validateEndpointPayloadSchema from './validateEndpointPayloadSchema.js';
 import validateStepReferences from './validateStepReferences.js';
 import validateTenantNoneRead from '../validateTenantNoneRead.js';
 
@@ -65,6 +66,8 @@ function buildEndpoint({ endpoint, index, context, checkDuplicateEndpointId, env
   // Validate Decide answers read and compared by the routine against the
   // questions the step declares
   validateDecideBranches({ endpoint, context });
+
+  validateEndpointPayloadSchema({ endpoint, context });
 
   endpoint.id = `endpoint:${endpoint.endpointId}`;
 }
