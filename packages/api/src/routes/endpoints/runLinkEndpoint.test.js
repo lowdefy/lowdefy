@@ -306,3 +306,28 @@ test('a link endpoint with payloadOperators allow accepts a query with "$" keys'
   });
   expect(answer.status).toBe(302);
 });
+
+test('a link endpoint with allowed payload paths still answers 400 for "$" keys outside them', async () => {
+  const endpoints = {
+    files: linkEndpoint('files', {
+      payloadOperators: { allow: ['query.filter'] },
+      routine: presign,
+    }),
+  };
+  const context = createContext({ endpoints, authEnforcement: protectedApp, user: { id: 'u1' } });
+  const allowed = await runLinkEndpoint(context, {
+    segments: ['files', 'x.png'],
+    query: { filter: { $gt: 1 } },
+  });
+  expect(allowed.status).toBe(302);
+  expect(
+    await runLinkEndpoint(context, {
+      segments: ['files', 'x.png'],
+      query: { filter: { a: 1 }, id: { $ne: null } },
+    })
+  ).toEqual({ status: 400 });
+  expect(logger.debug).toHaveBeenCalledWith(
+    { event: 'debug_link_payload_refused', endpointId: 'files' },
+    'Endpoint "files" refuses payload keys that start with "$". Found one at "query.id.$ne".'
+  );
+});

@@ -887,3 +887,28 @@ test('tools/call passes a response with "$" keys to the afterToolCall hook unche
   expect(result.isError).toBeFalsy();
   expect(hookCalls[0].response).toEqual({ filter: { $in: ['a'] } });
 });
+
+test('tools/call answers "$" keys nested deep or inside an array element with isError', async () => {
+  const context = createHookContext({
+    user: { id: 'user_1', roles: ['support'] },
+    mcpAuth: memberMcpAuth(['mcp:read']),
+  });
+  const server = await createMcpServer({ context });
+  const client = await connectClient(server);
+
+  const nested = await client.callTool({
+    name: 'get-customer',
+    arguments: { customerId: 'c_1', filter: { a: { b: { $gt: '' } } } },
+  });
+  expect(nested.isError).toBe(true);
+  expect(nested.content[0].text).toContain('Found one at "filter.a.b.$gt".');
+
+  const inArray = await client.callTool({
+    name: 'get-customer',
+    arguments: { customerId: 'c_1', ids: ['a', { $regex: '.*' }] },
+  });
+  expect(inArray.isError).toBe(true);
+  expect(inArray.content[0].text).toContain('Found one at "ids[1].$regex".');
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(mockRecordRequest).not.toHaveBeenCalled();
+});
