@@ -12,6 +12,21 @@ payload:
     _url_query: true
   url:
     _location: href
+payloadSchema:
+  type: object
+  additionalProperties: false
+  properties:
+    session_id:
+      type: [string, 'null']
+    page_id:
+      type: [string, 'null']
+    url_query:
+      type: [object, 'null']
+    url:
+      type: [string, 'null']
+    email:
+      type: [string, 'null']
+      maxLength: 320
 properties:
   doc:
     _id:
