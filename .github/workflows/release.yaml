@@ -129,9 +129,10 @@ jobs:
 
       # Attempt the publish, but do not trust its exit code: `changeset publish` exits non-zero
       # when any one package fails, after publishing the rest, and skips versions already on
-      # npm, which is what a re-run sees. The verify step below is the real gate.
+      # npm, which is what a re-run sees. The verify step below is the real gate, and reads
+      # this output to fail at once on a package npm refused.
       - name: Publish to npm
-        run: pnpm release:publish || true
+        run: pnpm release:publish 2>&1 | tee "$RUNNER_TEMP/publish.log" || true
         env:
           NPM_CONFIG_PROVENANCE: 'true'
 
@@ -139,6 +140,8 @@ jobs:
       # version. Missing anything fails the job (a real failure — re-run after fixing).
       - name: Verify all packages published
         run: node scripts/verify-published.mjs
+        env:
+          PUBLISH_LOG: ${{ runner.temp }}/publish.log
 
       - name: Resolve release version
         id: version
