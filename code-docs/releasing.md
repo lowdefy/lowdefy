@@ -27,7 +27,7 @@ develop merged into main", "Release 7.x: other push to main" or "Release 7.x: ru
    on npm, which is what a re-run sees.
 3. `scripts/verify-published.mjs` is the real gate: every publishable package (every
    non-private workspace package, minus the `ignore` list in `.changeset/config.json`) must be
-   on npm at its local version. A missing one fails the job; fix the cause and re-run it.
+   published at its local version. A missing one fails the job; fix the cause and re-run it.
 4. The `publish` job tags the commit and creates a draft GitHub release.
 5. The `report` job runs last, whatever happened before it, and writes the outcome
    (`scripts/report-release.mjs`) to the run summary and as one comment on the merged release
@@ -35,13 +35,17 @@ develop merged into main", "Release 7.x: other push to main" or "Release 7.x: ru
    the failed jobs and steps, with links and what to do, when it did not. A re-run edits the
    same comment. **To see whether a release went out, read that comment.**
 
-`scripts/verify-published.mjs` waits up to about twenty minutes for npm to show every
-package: npm accepts a version well before it can be read, and from 7.2.0 to 8.1.0 every
-release had packages still unreadable after five minutes. If it still fails with every
-package sent, re-run the failed jobs once `npm view <package>@<version>` finds the ones it
-lists. A package the "Publish to npm" step shows `E404 Not Found - PUT` for will never appear,
-so the check reads that step's output and fails as soon as such a package is confirmed
-missing: see [When a release fails with E404](#when-a-release-fails-with-e404).
+npm can take several minutes to show a version it accepted (from 7.2.0 to 8.1.0 every
+release had packages still unreadable five minutes after publishing), so the check does not
+wait for npm to show what this run published. `changeset publish` creates a local
+`<name>@<version>` git tag for each package npm accepted, or already showed, and those count as
+published. The job's checkout fetches no tags and never pushes these, so they can only come
+from this run. Only packages without a tag are looked up on npm, for up to about five minutes:
+on a re-run, publish skips and does not tag the versions an earlier attempt published. If it
+still fails on a re-run soon after the attempt that published them, re-run the failed jobs once
+`npm view <package>@<version>` finds them. If the "Publish to npm" step shows
+`E404 Not Found - PUT` for the missing packages, waiting won't help: see
+[When a release fails with E404](#when-a-release-fails-with-e404).
 
 The "CI" run on the "Publish new release" pull request shows as failed with no jobs. The
 changesets action opens that pull request as `github-actions[bot]`, GitHub holds any run the bot
