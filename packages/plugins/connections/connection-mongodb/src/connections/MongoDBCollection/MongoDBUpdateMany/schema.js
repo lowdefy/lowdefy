@@ -14,6 +14,8 @@
   limitations under the License.
 */
 
+import optionsSchema from '../optionsSchema.js';
+
 export default {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Lowdefy Request Schema - MongoDBUpdateMany',
@@ -34,13 +36,11 @@ export default {
         type: 'MongoDBUpdateMany request property "update" should be an object.',
       },
     },
-    options: {
-      type: 'object',
-      description: 'Optional settings.',
-      errorMessage: {
-        type: 'MongoDBUpdateMany request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBUpdateMany',
+      call: 'updateMany',
+      description: "Settings for the driver's updateMany call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBUpdateMany request properties should be an object.',

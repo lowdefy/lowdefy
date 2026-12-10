@@ -13,6 +13,7 @@
   See the License for the specific language governing permissions and
   limitations under the License.
 */
+import optionsSchema from '../optionsSchema.js';
 import fieldTypes from '../MongoDBTableQuery/fieldTypes.js';
 
 const fieldTypeNames = Object.keys(fieldTypes);
@@ -208,14 +209,11 @@ export default {
         minimum: 'MongoDBTableChanges request property "maxChanges" should be at least 1.',
       },
     },
-    options: {
-      type: 'object',
-      description:
-        'Optional bulkWrite settings, for example writeConcern, bypassDocumentValidation or comment.',
-      errorMessage: {
-        type: 'MongoDBTableChanges request property "options" should be an object.',
-      },
-    },
+    options: optionsSchema({
+      requestType: 'MongoDBTableChanges',
+      call: 'bulkWrite',
+      description: "Settings for the driver's bulkWrite call.",
+    }),
   },
   errorMessage: {
     type: 'MongoDBTableChanges request properties should be an object.',

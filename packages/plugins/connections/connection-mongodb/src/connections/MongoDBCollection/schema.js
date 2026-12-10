@@ -83,6 +83,14 @@ export default {
         },
       },
     },
+    options: {
+      type: 'object',
+      description:
+        'MongoClient settings, for example maxPoolSize or readPreference. The driver rejects a setting it does not know when it connects.',
+      errorMessage: {
+        type: 'MongoDBCollection connection property "options" should be an object.',
+      },
+    },
     read: {
       type: 'boolean',
       default: true,

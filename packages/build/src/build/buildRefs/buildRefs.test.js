@@ -749,6 +749,277 @@ vars:
     });
   });
 
+  test('buildRefs resolves a var at the root of vars in the parent scope', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: parent.yaml
+  vars:
+    config:
+      roles:
+        - a`,
+      },
+      {
+        path: 'parent.yaml',
+        content: `
+stringForm:
+  _ref:
+    path: check.yaml
+    vars:
+      _var: config
+objectForm:
+  _ref:
+    path: check.yaml
+    vars:
+      _var:
+        key: config
+        default:
+          roles:
+            - default`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+roles:
+  _var:
+    key: roles
+    default: []`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors).toEqual([]);
+    expect(res).toEqual({
+      stringForm: { roles: ['a'] },
+      objectForm: { roles: ['a'] },
+    });
+  });
+
+  test('buildRefs uses the default of a var at the root of vars when the parent does not set it', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: check.yaml
+  vars:
+    _var:
+      key: config
+      default:
+        roles:
+          - default`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+roles:
+  _var:
+    key: roles
+    default: []`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors).toEqual([]);
+    expect(res).toEqual({ roles: ['default'] });
+  });
+
+  test('buildRefs warns and passes no vars when a var at the root of vars is not set', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: check.yaml
+  vars:
+    _var: missing`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+roles:
+  _var:
+    key: roles
+    default: []`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors).toEqual([]);
+    expect(mockLogWarn.mock.calls).toEqual([
+      [
+        '_var "missing" at the root of _ref vars is not set or is null, so the referenced file gets no vars and each _var in it takes its default.',
+      ],
+    ]);
+    expect(res).toEqual({ roles: [] });
+  });
+
+  test('buildRefs reports an error when a var at the root of vars is not an object', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: parent.yaml
+  vars:
+    text: not an object
+    list:
+      - a`,
+      },
+      {
+        path: 'parent.yaml',
+        content: `
+text:
+  _ref:
+    path: check.yaml
+    vars:
+      _var: text
+list:
+  _ref:
+    path: check.yaml
+    vars:
+      _var: list`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+roles:
+  _var:
+    key: roles
+    default: []
+first:
+  _var: '0'`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors.map((error) => error.message).sort()).toEqual([
+      '_var "list" at the root of _ref vars must be an object, since it becomes the referenced file\'s vars. Received ["a"].',
+      '_var "text" at the root of _ref vars must be an object, since it becomes the referenced file\'s vars. Received "not an object".',
+    ]);
+    expect(res).toEqual({
+      text: { roles: [], first: null },
+      list: { roles: [], first: null },
+    });
+  });
+
+  test('buildRefs reports an error for keys beside a var at the root of vars', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: parent.yaml
+  vars:
+    config:
+      title: From config`,
+      },
+      {
+        path: 'parent.yaml',
+        content: `
+_ref:
+  path: check.yaml
+  vars:
+    _var: config
+    title: Beside`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+title:
+  _var: title`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors.map((error) => error.message)).toEqual([
+      '_var must be the only key in its object, but this one also has "title". _var replaces the whole object, so those keys would be dropped.',
+    ]);
+    expect(mockLogWarn).not.toHaveBeenCalled();
+    expect(res).toEqual({ title: null });
+  });
+
+  test('buildRefs reports an error for keys beside a _ref', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+block:
+  _ref: check.yaml
+  vars:
+    title: Users`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+title:
+  _var: title`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors.map((error) => error.message)).toEqual([
+      '_ref must be the only key in its object, but this one also has "vars". _ref replaces the whole object, so those keys would be dropped. Ref options such as vars go inside it: _ref: { path, vars }.',
+    ]);
+    expect(res).toEqual({ block: null });
+  });
+
+  test('buildRefs reports an error for keys beside a _var', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: check.yaml
+  vars:
+    title: Users`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+title:
+  _var: title
+  default: Untitled`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors.map((error) => error.message)).toEqual([
+      '_var must be the only key in its object, but this one also has "default". _var replaces the whole object, so those keys would be dropped.',
+    ]);
+    expect(res).toEqual({ title: null });
+  });
+
+  test('buildRefs reports an error for a var at the root of vars with an invalid argument', async () => {
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: check.yaml
+  vars:
+    _var: 5`,
+      },
+      {
+        path: 'check.yaml',
+        content: `
+roles:
+  _var:
+    key: roles
+    default: []`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors).toHaveLength(1);
+    expect(context.errors[0].message).toBe(
+      '_var operator takes a string or object with "key" field as arguments.'
+    );
+    expect(res).toEqual({ roles: [] });
+  });
+
   test('buildRefs use a ref in var, with a var from parent as a var', async () => {
     const files = [
       {
@@ -2108,6 +2379,45 @@ heading:
     expect(res).toEqual({ heading: 'Users' });
   });
 
+  test('component ref resolves a var at the root of its vars', async () => {
+    context.modules = {
+      layout: {
+        id: 'layout',
+        manifest: {
+          components: [{ id: 'page', component: { heading: { _var: 'title' } } }],
+        },
+        moduleRoot: '/mod',
+        packageRoot: '/mod',
+        vars: {},
+        moduleDependencies: {},
+      },
+    };
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  path: parent.yaml
+  vars:
+    config:
+      title: Users`,
+      },
+      {
+        path: 'parent.yaml',
+        content: `
+_ref:
+  module: layout
+  component: page
+  vars:
+    _var: config`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors).toEqual([]);
+    expect(res).toEqual({ heading: 'Users' });
+  });
+
   test('component ref without ~deferredFrom resolves consumer vars (JIT path)', async () => {
     context.modules = {
       layout: {
@@ -2217,6 +2527,55 @@ color:
     ];
     mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
     const res = await buildRefs({ context });
+    expect(res).toEqual({ heading: 'Users', color: 'red' });
+  });
+
+  test('component ref vars reach an inner _ref whose vars are a root var', async () => {
+    const componentContent = {
+      _ref: { path: '/mod/components/page.yaml', vars: { _var: 'config' } },
+    };
+    Object.defineProperty(componentContent, '~deferredFrom', {
+      value: '/mod/module.lowdefy.yaml',
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+    context.modules = {
+      layout: {
+        id: 'layout',
+        manifest: {
+          components: [{ id: 'page', component: componentContent }],
+        },
+        moduleRoot: '/mod',
+        packageRoot: '/mod',
+        vars: {},
+        moduleDependencies: {},
+      },
+    };
+    const files = [
+      {
+        path: 'lowdefy.yaml',
+        content: `
+_ref:
+  module: layout
+  component: page
+  vars:
+    title: Users
+    config:
+      color: red`,
+      },
+      {
+        path: '/mod/components/page.yaml',
+        content: `
+heading:
+  _var: title
+color:
+  _var: color`,
+      },
+    ];
+    mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+    const res = await buildRefs({ context });
+    expect(context.errors).toEqual([]);
     expect(res).toEqual({ heading: 'Users', color: 'red' });
   });
 

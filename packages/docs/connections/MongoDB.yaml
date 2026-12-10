@@ -130,7 +130,7 @@ _ref:
               - `exclude: string[]`: Fields, as dot paths, whose values change log records never hold, for example `[pin_hash, tokens.refresh]` when the collection must store a credential. Each copy a record makes of a document or a write (`before`, `after`, `args.doc`, `args.docs`, each update operator or pipeline stage, each `MongoDBBulkWrite` operation, each stage of a `MongoDBAggregation` pipeline that sets fields (`$set`, `$addFields`, `$project`, `$group`, `$replaceRoot`, `$replaceWith`, `$documents`, the `output` of `$fill`, `$setWindowFields`, `$bucket` and `$bucketAuto`, a `$unionWith`, `$lookup` or `$facet` pipeline and `$merge`'s `whenMatched` pipeline), and `MongoDBTableChanges`' changeset and operations) has `"[excluded]"` in place of the field's value, so the record still shows that a write set it. A path through an array names the field in each element (`sessions.token` excludes `token` in every element of `sessions`, and `MongoDBTableChanges` in array mode excludes the item field `token`), and an update key at or under a path is excluded too (`tokens.refresh.value` and `sessions.$.token` both are). In an update pipeline, `$mergeObjects` and `$literal` documents are walked, and any other expression that sets a field above an excluded path is logged as `"[excluded]"` as a whole. Name `_enrich`, or `_enrich.<columnKey>` for one column, to leave enrichment cell values out of the enrichment requests' records. An aggregation stage that sets no field from a value it holds (`$match`, `$sort`, `$limit`, `$skip`, `$sample`, `$unwind`, `$graphLookup`, `$densify`, `$geoNear`, `$count`, `$sortByCount`, `$unset`, `$redact` and the search stages) is logged as it is, and any other stage is logged as `"[excluded]"` as a whole. The filter, `let` variables and the request payload are logged as they are, so keep secrets out of them.
             - `read: boolean`: Default: `true` - Allow read operations like find on the collection.
             - `write: boolean`: Default: `false` - Allow write operations like update on the collection.
-            - `options: object`: See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/interfaces/mongoclientoptions.html) for more information.
+            - `options: object`: MongoClient settings, for example `maxPoolSize` or `readPreference`. The driver rejects a setting it does not know when it connects. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/interfaces/mongoclientoptions.html) for more information.
 
             #### Connection pooling
 
@@ -217,30 +217,35 @@ _ref:
 
             #### Properties
             - `pipeline: object[]`: __Required__ - Array containing all the aggregation framework commands for the execution.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#aggregate) for more information. Supported settings are:
-              - `allowDiskUse: boolean`: Default: `false` - Allow disk use on the MongoDB server to store temporary results for the aggregation.
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `batchSize: number`: The number of documents to return per batch.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `bypassDocumentValidation: boolean`: Default: `false` - Allow driver to bypass schema validation in MongoDB 3.2 or higher.
-              - `checkKeys: boolean`: The serializer will check if keys are valid.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string`: Add a [comment](https://docs.mongodb.com/manual/reference/operator/query/comment/index.html) to the aggregation. These comments are visible in the MongoDB profile log, making them easier to interpret.
-              - `dbName: string`: The database name.
-              - `explain: boolean`: Specifies to return the information on the processing of the pipeline.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `hint: string | object`: Add an index selection hint to an aggregation command.
-              - `ignoreUndefined: boolean`: Default: `true` - Serialize will not emit undefined fields.
-              - `let: object`: Specifies an object with a list of variables. This allows you to improve command readability by separating the variables from the query text.
-              - `maxAwaitTimeMS: number`: The maximum amount of time for the server to wait on new documents to satisfy a tailable cursor query.
-              - `maxTimeMS: number`: Specifies a cumulative time limit in milliseconds for processing operations on the cursor.
-              - `noResponse: boolean`: Admin command option.
-              - `readConcern: object`: Specifies the level of isolation for read operations.
-              - `readPreference: string | object`: The read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern to use with the $out or $merge stage.
+            - `options: object`: Optional settings for the driver's `aggregate` call. Settings the driver does not take are rejected. Supported settings are:
+              - `allowDiskUse: boolean`: Allow stages that run out of memory to write temporary files to disk.
+              - `authdb: string`: The database to authenticate against for this command.
+              - `batchSize: number`: Documents per batch from the server.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `bypassDocumentValidation: boolean`: Skip the collection's document validation.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `cursor: object`: Cursor settings for the aggregate command.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxAwaitTimeMS: number`: How long a tailable cursor or change stream waits for new data, in milliseconds.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `out: string`: The collection to write the aggregation result to.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -298,9 +303,31 @@ _ref:
                 - `upsert: object`: Insert document if no match is found.
                 - `collation: object`: Specify collation settings for update operation.
                 - `hint: object | string`: An optional hint for query optimization.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#aggregate) for more information. Supported settings are:
-              - `ordered: boolean`: Default: `true` - A boolean specifying whether the mongod instance should perform an ordered or unordered operation execution.
-              - `writeConcern: object`: An object that expresses the write concern to use.
+            - `options: object`: Optional settings for the driver's `bulkWrite` call. Settings the driver does not take are rejected. Supported settings are:
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `bypassDocumentValidation: boolean`: Skip the collection's document validation.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `forceServerObjectId: boolean`: Let the server create _id values instead of the driver.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `ordered: boolean`: Stop at the first failed write instead of running the rest.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -349,27 +376,30 @@ _ref:
 
             #### Properties
             - `filter: object`: __Required__ - The filter used to select the document to update.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#deletemany) for more information. Supported settings are:
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `checkKeys: boolean`: Default: `false` - If true, will throw if bson documents start with $ or include a . in any key value.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string`: A user-provided comment to attach to this command.
-              - `dbName: string`: The database name.
-              - `explain: boolean`: Specifies the verbosity mode for the explain output.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `hint: string | object`: An optional hint for query optimization.
-              - `ignoreUndefined: boolean`: Default: `false` - Specify if the BSON serializer should ignore undefined fields.
-              - `let: object`: Map of parameter names and values that can be accessed using `$$var` (requires MongoDB 5.0).
-              - `maxTimeMS: number`: Specifies a cumulative time limit in milliseconds for processing operations on the cursor.
-              - `noResponse: boolean`: Admin command option.
-              - `ordered: boolean`: If true, when an insert fails, don't execute the remaining writes. If false, continue with remaining inserts when one fails.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: string | object`: The read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `deleteMany` call. Settings the driver does not take are rejected. Supported settings are:
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `ordered: boolean`: Stop at the first failed write instead of running the rest.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -393,27 +423,29 @@ _ref:
 
             #### Properties
             - `filter: object`: __Required__ - The filter used to select the document to update.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#deleteone) for more information. Supported settings are:
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `checkKeys: boolean`: Default: `false` - If true, will throw if bson documents start with $ or include a . in any key value.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string`: A user-provided comment to attach to this command.
-              - `dbName: string`: The database name.
-              - `explain: boolean`: Specifies the verbosity mode for the explain output.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `hint: string | object`: An optional hint for query optimization.
-              - `ignoreUndefined: boolean`: Default: `false` - Specify if the BSON serializer should ignore undefined fields.
-              - `let: object`: Map of parameter names and values that can be accessed using `$$var` (requires MongoDB 5.0).
-              - `maxTimeMS: number`: Specifies a cumulative time limit in milliseconds for processing operations on the cursor.
-              - `noResponse: boolean`: Admin command option.
-              - `ordered: boolean`: If true, when an insert fails, don't execute the remaining writes. If false, continue with remaining inserts when one fails.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: string | object`: The read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `deleteOne` call (`findOneAndDelete` when the connection has a change log). Settings the driver does not take are rejected. Supported settings are:
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -803,43 +835,45 @@ _ref:
 
             #### Properties
             - `query: object`: __Required__ - A MongoDB query object.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#find) for more information. Supported settings are:
-              - `allowDiskUse: boolean`: Allows disk use for blocking sort operations exceeding 100MB memory. (MongoDB 3.2 or higher)
-              - `allowPartialResults: boolean`: For queries against a sharded collection, allows the command (or subsequent getMore commands) to return partial results, rather than an error, if one or more queried shards are available.
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `awaitData: boolean`: Specify if the cursor is a tailable-await cursor. Requires `tailable` to be true.
-              - `batchSize: number`: Set the batchSize for the getMoreCommand when iterating over the query results.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `checkKeys: boolean`: The serializer will check if keys are valid.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string | object`: Add a [comment](https://docs.mongodb.com/manual/reference/operator/query/comment/index.html) to the query. These comments are visible in the MongoDB profile log, making them easier to interpret.
-              - `dbName: string`: The database name.
-              - `explain: boolean`: Specifies the verbosity mode for the explain output.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `hint: string | object`: Tell the query to use specific indexes in the query. Object of indexes to use, `{'_id':1}`.
-              - `ignoreUndefined: boolean`: Default: `true` - Serialize will not emit undefined fields.
-              - `let: object`: Map of parameter names and values that can be accessed using `$$var` (requires MongoDB 5.0).
-              - `limit: number`: Sets the limit of documents returned in the query.
-              - `max: object`: The exclusive upper bound for a specific index.
-              - `maxAwaitTimeMS: number`: The maximum amount of time for the server to wait on new documents to satisfy a tailable cursor query. Requires `tailable` and `awaitData` to be true.
-              - `maxTimeMS: number`: Number of milliseconds to wait before aborting the command.
-              - `min: object`: The inclusive lower bound for a specific index.
-              - `noCursorTimeout: boolean`: The server normally times out idle cursors after an inactivity period (10 minutes) to prevent excess memory use. Set this option to prevent that.
-              - `noResponse: boolean`: Admin command option.
-              - `projection: object`: The fields to return in the query. Object of fields to either include or exclude (one of, not both), `{'a':1, 'b': 1}` or `{'a': 0, 'b': 0}`.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: string | object`: The preferred read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `returnKey: boolean`: If true, returns only the index keys in the resulting documents.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `showRecordId: boolean`: Determine whether to return the record identifier for each document. If true, adds a field $recordId to the returned documents.
-              - `singleBatch: boolean`: Default: `false` - Determines whether to close the cursor after the first batch.
-              - `skip: number`: Set to skip N documents ahead in your query (useful for pagination).
-              - `sort: array | object`: Set to sort the documents coming back from the query.
-              - `tailable: boolean`: Specify if the cursor is tailable.
-              - `timeout: boolean`: Specify if the cursor can timeout.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `find` call. Settings the driver does not take are rejected. Supported settings are:
+              - `allowDiskUse: boolean`: Allow stages that run out of memory to write temporary files to disk.
+              - `allowPartialResults: boolean`: On a sharded cluster, return what the reachable shards have instead of an error when some shards are unavailable.
+              - `authdb: string`: The database to authenticate against for this command.
+              - `awaitData: boolean`: On a tailable cursor, wait for new data instead of returning none.
+              - `batchSize: number`: Documents per batch from the server.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `limit: number`: The most documents to return.
+              - `max: object`: The exclusive upper bound for the index used, as { field: value }.
+              - `maxAwaitTimeMS: number`: How long a tailable cursor or change stream waits for new data, in milliseconds.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `min: object`: The inclusive lower bound for the index used, as { field: value }.
+              - `noCursorTimeout: boolean`: Keep the cursor open on the server when it is idle.
+              - `projection: object`: The fields to return, as { field: 1 } or { field: 0 }.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `returnKey: boolean`: Return only the index keys of the matched documents.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `showRecordId: boolean`: Add each document's record id as "$recordId".
+              - `singleBatch: boolean`: Close the cursor after the first batch.
+              - `skip: number`: Documents to skip before returning any.
+              - `sort: object | array | string`: The sort order, as { field: 1 | -1 }, a field name, or a list of [field, direction] pairs.
+              - `tailable: boolean`: Keep the cursor open on a capped collection after its last document.
+              - `timeout: boolean`: Let the server close the cursor when it is idle.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
 
             #### Examples
 
@@ -871,43 +905,42 @@ _ref:
 
             #### Properties
             - `query: object`: __Required__ - A MongoDB query object.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#findone) for more information. Supported settings are:
-              - `allowDiskUse: boolean`: Allows disk use for blocking sort operations exceeding 100MB memory. (MongoDB 3.2 or higher)
-              - `allowPartialResults: boolean`: For queries against a sharded collection, allows the command (or subsequent getMore commands) to return partial results, rather than an error, if one or more queried shards are available.
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `awaitData: boolean`: Specify if the cursor is a tailable-await cursor. Requires `tailable` to be true.
-              - `batchSize: number`: Set the batchSize for the getMoreCommand when iterating over the query results.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `checkKeys: boolean`: The serializer will check if keys are valid.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string | object`: Add a [comment](https://docs.mongodb.com/manual/reference/operator/query/comment/index.html) to the query. These comments are visible in the MongoDB profile log, making them easier to interpret.
-              - `dbName: string`: The database name.
-              - `explain: boolean`: Specifies the verbosity mode for the explain output.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `hint: string | object`: Tell the query to use specific indexes in the query. Object of indexes to use, `{'_id':1}`.
-              - `ignoreUndefined: boolean`: Default: `true` - Serialize will not emit undefined fields.
-              - `let: object`: Map of parameter names and values that can be accessed using `$$var` (requires MongoDB 5.0).
-              - `limit: number`: Sets the limit of documents returned in the query.
-              - `max: object`: The exclusive upper bound for a specific index.
-              - `maxAwaitTimeMS: number`: The maximum amount of time for the server to wait on new documents to satisfy a tailable cursor query. Requires `tailable` and `awaitData` to be true.
-              - `maxTimeMS: number`: Number of milliseconds to wait before aborting the command.
-              - `min: object`: The inclusive lower bound for a specific index.
-              - `noCursorTimeout: boolean`: The server normally times out idle cursors after an inactivity period (10 minutes) to prevent excess memory use. Set this option to prevent that.
-              - `noResponse: boolean`: Admin command option.
-              - `projection: object`: The fields to return in the query. Object of fields to either include or exclude (one of, not both), `{'a':1, 'b': 1}` or `{'a': 0, 'b': 0}`.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: string | object`: The preferred read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `returnKey: boolean`: If true, returns only the index keys in the resulting documents.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `showRecordId: boolean`: Determine whether to return the record identifier for each document. If true, adds a field $recordId to the returned documents.
-              - `singleBatch: boolean`: Default: `false` - Determines whether to close the cursor after the first batch.
-              - `skip: number`: Set to skip N documents ahead in your query (useful for pagination).
-              - `sort: array | object`: Set to sort the documents coming back from the query.
-              - `tailable: boolean`: Specify if the cursor is tailable.
-              - `timeout: boolean`: Specify if the cursor can timeout.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `findOne` call. Settings the driver does not take are rejected. Supported settings are:
+              - `allowDiskUse: boolean`: Allow stages that run out of memory to write temporary files to disk.
+              - `allowPartialResults: boolean`: On a sharded cluster, return what the reachable shards have instead of an error when some shards are unavailable.
+              - `authdb: string`: The database to authenticate against for this command.
+              - `awaitData: boolean`: On a tailable cursor, wait for new data instead of returning none.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `max: object`: The exclusive upper bound for the index used, as { field: value }.
+              - `maxAwaitTimeMS: number`: How long a tailable cursor or change stream waits for new data, in milliseconds.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `min: object`: The inclusive lower bound for the index used, as { field: value }.
+              - `projection: object`: The fields to return, as { field: 1 } or { field: 0 }.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `returnKey: boolean`: Return only the index keys of the matched documents.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `showRecordId: boolean`: Add each document's record id as "$recordId".
+              - `singleBatch: boolean`: Close the cursor after the first batch.
+              - `skip: number`: Documents to skip before returning any.
+              - `sort: object | array | string`: The sort order, as { field: 1 | -1 }, a field name, or a list of [field, direction] pairs.
+              - `tailable: boolean`: Keep the cursor open on a capped collection after its last document.
+              - `timeout: boolean`: Let the server close the cursor when it is idle.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
 
             #### Examples
 
@@ -936,7 +969,7 @@ _ref:
             - `doc: object`: __Required__ - The document to be inserted. The `_id` is assigned by the request.
             - `prefix: string`: __Required__ - Prefix to add to the id, for example `INV`.
             - `length: number`: The numeric part of the id is zero-padded to this number of digits. If omitted, the number is not padded.
-            - `options: object`: Optional settings passed to the insert. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#insertone) for more information.
+            - `options: object`: Optional settings for the driver's `insertOne` call. Takes the same settings as `MongoDBInsertOne`; others are rejected.
 
             #### Examples
 
@@ -960,27 +993,31 @@ _ref:
 
             #### Properties
             - `docs: object[]`: __Required__ - The array of documents to be inserted.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#insertmany) for more information. Supported settings are:
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `bypassDocumentValidation: boolean`: Default: `false` - Allow driver to bypass schema validation in MongoDB 3.2 or higher
-              - `checkKeys: boolean`: Default: `true` - If true, will throw if bson documents start with $ or include a . in any key value.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string | object`: Add a [comment](https://docs.mongodb.com/manual/reference/operator/query/comment/index.html) to the query. These comments are visible in the MongoDB profile log, making them easier to interpret.
-              - `dbName: string`: The database name.
-              - `explain: object`: Specifies the verbosity mode for the explain output.
-              - `forcesServerObjectId: boolean`: Default: `false` - Force server to assign _id values instead of driver.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `ignoreUndefined: boolean`: Default: `false` - Specify if the BSON serializer should ignore undefined fields.
-              - `maxTimeMS: number`: Number of milliseconds to wait before aborting the command.
-              - `noResponse: boolean`: Admin command option.
-              - `ordered: boolean`: If true, when an insert fails, don't execute the remaining writes. If false, continue with remaining inserts when one fails.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: object`: The preferred read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `insertMany` call. Settings the driver does not take are rejected. Supported settings are:
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `bypassDocumentValidation: boolean`: Skip the collection's document validation.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `forceServerObjectId: boolean`: Let the server create _id values instead of the driver.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `ordered: boolean`: Stop at the first failed write instead of running the rest.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -1011,7 +1048,7 @@ _ref:
             - `docs: object[]`: __Required__ - The documents to be inserted. The `_id` values are assigned by the request.
             - `prefix: string`: __Required__ - Prefix to add to the ids, for example `INV`.
             - `length: number`: The numeric part of each id is zero-padded to this number of digits. If omitted, the numbers are not padded.
-            - `options: object`: Optional settings passed to the insert. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#insertmany) for more information.
+            - `options: object`: Optional settings for the driver's `insertMany` call. Takes the same settings as `MongoDBInsertMany`; others are rejected.
 
             #### Examples
 
@@ -1034,26 +1071,29 @@ _ref:
 
             #### Properties
             - `doc: object`: __Required__ - The document to be inserted.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#insertone) for more information. Supported settings are:
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `bypassDocumentValidation: boolean`: Default: `false` - Allow driver to bypass schema validation in MongoDB 3.2 or higher
-              - `checkKeys: boolean`: Default: `true` - If true, will throw if bson documents start with $ or include a . in any key value.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string | object`: Add a [comment](https://docs.mongodb.com/manual/reference/operator/query/comment/index.html) to the query. These comments are visible in the MongoDB profile log, making them easier to interpret.
-              - `dbName: string`: The database name.
-              - `explain: object`: Specifies the verbosity mode for the explain output.
-              - `forcesServerObjectId: boolean`: Default: `false` - Force server to assign _id values instead of driver.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `ignoreUndefined: boolean`: Default: `false` - Specify if the BSON serializer should ignore undefined fields.
-              - `maxTimeMS: number`: Number of milliseconds to wait before aborting the command.
-              - `noResponse: boolean`: Admin command option.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: object`: The preferred read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `insertOne` call. Settings the driver does not take are rejected. Supported settings are:
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `bypassDocumentValidation: boolean`: Skip the collection's document validation.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `forceServerObjectId: boolean`: Let the server create _id values instead of the driver.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -1203,7 +1243,7 @@ _ref:
             - `insertDefaults: object`: Values every added row gets, for example `{ created_by: { _user: id } }` or a created date. `fields` can not write them. Keys may be dot paths. See Scope fields.
             - `ordered: boolean`: Default: `true` - Run the operations in order and stop at the first error. `false` (collection mode only) runs every operation and reports every error.
             - `maxChanges: integer`: Default: `1000` - The most row changes one request may apply (updated, added, removed and moved rows, plus order entries). A larger changeset throws.
-            - `options: object`: Optional `bulkWrite` settings, for example `writeConcern`, `bypassDocumentValidation` or `comment`. See `MongoDBBulkWrite`.
+            - `options: object`: Optional `bulkWrite` settings, for example `writeConcern`, `bypassDocumentValidation` or `comment`. Takes the same settings as `MongoDBBulkWrite`; others are rejected.
 
             #### Examples
 
@@ -1499,7 +1539,7 @@ _ref:
             - `timezone: string`: Default: `UTC` - The IANA time zone, for example `Europe/London`, whose days date filters compare. See Filters.
             - `project: boolean`: Default: `true` - Return only `_id`, the `fields` paths and `returnFields` in each row. Set it to `false` to return the documents as the base pipeline leaves them.
             - `returnFields: string[]`: More dot paths each row returns, for values that cells read without a field of their own, for example an avatar `srcField` or a link `labelField`.
-            - `options: object`: Optional aggregate settings, for example `collation`, `maxTimeMS` (default `10000`), `allowDiskUse` or `hint`. See `MongoDBAggregation`.
+            - `options: object`: Optional aggregate settings, for example `collation`, `maxTimeMS` (default `10000`), `allowDiskUse` or `hint`. Takes the same settings as `MongoDBAggregation`; others are rejected.
 
             #### Examples
 
@@ -1622,18 +1662,32 @@ _ref:
             #### Properties
             - `filter: object`: __Required__ - The filter used to select the document to update.
             - `update: object | object[]`: __Required__ - The update operations to be applied to the document.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/3.3/api/Collection.html#updateOne) for more information. Supported settings are:
-              - `arrayFilters: string[]`: Array filters for the [`$[<identifier>]`](https://docs.mongodb.com/manual/reference/operator/update/positional-filtered/) array update operator.
-              - `bypassDocumentValidation: boolean`: Default: `false` - Allow driver to bypass schema validation in MongoDB 3.2 or higher.
-              - `checkKeys: boolean`: Default: `false` - If true, will throw if bson documents start with $ or include a . in any key value.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `forceServerObjectId: boolean`: Force server to assign _id values instead of driver.
-              - `hint: object`: An optional hint for query optimization.
-              - `ignoreUndefined: boolean`: Default: `false` - Specify if the BSON serializer should ignore undefined fields.
-              - `j: boolean`: Specify a journal write concern.
-              - `upsert: boolean`: Default: `false` - Insert document if no match is found.
-              - `w: number | string`: The write concern.
-              - `wtimeout: number`: The write concern timeout.
+            - `options: object`: Optional settings for the driver's `updateMany` call. Settings the driver does not take are rejected. Supported settings are:
+              - `arrayFilters: object[]`: Filters that choose which array elements an update operator changes.
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `bypassDocumentValidation: boolean`: Skip the collection's document validation.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `upsert: boolean`: Insert a document when no document matches the filter.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -1683,29 +1737,33 @@ _ref:
             - `filter: object`: __Required__ - The filter used to select the document to update.
             - `update: object | object[]`: __Required__ - The update operations to be applied to the document.
             - `disableNoMatchError: boolean`: Default: `false` - Do not throw an error when no document matches the filter.
-            - `options: object`: Optional settings. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#updateone) for more information. Supported settings are:
-              - `arrayFilters: object[]`: _Array_ - Array filters for the [`$[<identifier>]`](https://docs.mongodb.com/manual/reference/operator/update/positional-filtered/) array update operator.
-              - `authdb: string`: Specifies the authentication information to be used.
-              - `bsonRegExp: boolean`: Return the BSON regular expressions as BSONRegExp instances.
-              - `bypassDocumentValidation: boolean`: Default: `false` - Allow driver to bypass schema validation in MongoDB 3.2 or higher.
-              - `checkKeys: boolean`: Default: `false` - If true, will throw if bson documents start with $ or include a . in any key value.
-              - `collation: object`: Specify collation (MongoDB 3.4 or higher) settings for update operation.
-              - `comment: string | object`: A user-provided comment to attach to this command.
-              - `dbName: string`: The database name.
-              - `explain: object`: Specifies the verbosity mode for the explain output.
-              - `fullResponse: boolean`: Return the full server response for the command.
-              - `hint: string | object`: An optional hint for query optimization.
-              - `ignoreUndefined: boolean`: Default: `false` - Specify if the BSON serializer should ignore undefined fields.
-              - `let: object`: Map of parameter names and values that can be accessed using `$$var` (requires MongoDB 5.0).
-              - `maxTimeMS: number`: Number of milliseconds to wait before aborting the command.
-              - `noResponse: boolean`: Admin command option.
-              - `readConcern: object`: Specify a read concern and level for the collection. (only MongoDB 3.2 or higher supported).
-              - `readPreference: object`: The preferred read preference.
-              - `retryWrites: boolean`: Should retry failed writes.
-              - `serializeFunctions: boolean`: Default: `false` - Serialize the javascript functions.
-              - `upsert: boolean`: Default: `false` - Insert document if no match is found.
-              - `willRetryWrites: boolean`: Option whether to retry writes.
-              - `writeConcern: object`: An object that expresses the write concern.
+            - `options: object`: Optional settings for the driver's `updateOne` call (`findOneAndUpdate` when the connection has a change log). Settings the driver does not take are rejected. Supported settings are:
+              - `arrayFilters: object[]`: Filters that choose which array elements an update operator changes.
+              - `authdb: string`: The database to authenticate against for this command.
+              - `bsonRegExp: boolean`: Return regular expressions as BSONRegExp values.
+              - `bypassDocumentValidation: boolean`: Skip the collection's document validation.
+              - `checkKeys: boolean`: Check that document keys hold no "$" and no ".".
+              - `collation: object`: Language rules for comparing strings.
+              - `comment: any`: A comment for this command, shown in the database profiler and logs.
+              - `dbName: string`: The database to run this command on.
+              - `enableUtf8Validation: boolean`: Validate the UTF-8 strings in returned documents.
+              - `explain: boolean | string | object`: Return how the server runs the command instead of its result: true, a verbosity, or { verbosity, maxTimeMS }.
+              - `fieldsAsRaw: object`: Fields to return as raw BSON buffers.
+              - `hint: string | object`: The index to use, by name or by key pattern.
+              - `ignoreUndefined: boolean`: Leave out fields whose value is undefined instead of writing null.
+              - `let: object`: Variables that the command can read as $$name.
+              - `maxTimeMS: number`: How long the server may run the command, in milliseconds, before it stops it with an error. 0 means no limit.
+              - `promoteBuffers: boolean`: Return binary values as Node.js Buffers.
+              - `promoteLongs: boolean`: Return 64-bit integers as numbers when they fit.
+              - `promoteValues: boolean`: Return BSON numbers as JavaScript numbers.
+              - `raw: boolean`: Return documents as raw BSON buffers.
+              - `readConcern: string | object`: Which data a read sees: a level, or { level }.
+              - `readPreference: string | object`: Which replica set members a read may use: a mode, or { mode, tags, maxStalenessSeconds, hedge }. "secondaryPreferred" moves reads off the primary.
+              - `serializeFunctions: boolean`: Serialize functions in documents.
+              - `sort: object | array | string`: The sort order, as { field: 1 | -1 }, a field name, or a list of [field, direction] pairs.
+              - `upsert: boolean`: Insert a document when no document matches the filter.
+              - `useBigInt64: boolean`: Return 64-bit integers as BigInt values.
+              - `writeConcern: object`: How many replica set members must confirm a write: { w, journal, wtimeoutMS }.
 
             #### Examples
 
@@ -1765,10 +1823,10 @@ _ref:
             - `filter: object`: __Required__ - The filter used to select the document to version and update.
             - `update: object | object[]`: __Required__ - The update operations to be applied to the new copy of the document.
             - `disableNoMatchError: boolean`: Default: `false` - Do not throw an error when no document matches the filter.
-            - `options: object`: Optional settings for each underlying operation:
-              - `find: object`: Options for the find one operation. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#findone).
-              - `insert: object`: Options for the insert one operation that creates the version copy. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#insertone).
-              - `update: object`: Options for the update operation. See the [driver documentation](https://mongodb.github.io/node-mongodb-native/4.0/classes/collection.html#updateone).
+            - `options: object`: Optional settings for each driver call. Any other key, in `options` or in each of these, is rejected:
+              - `find: object`: Settings for the `findOne` call that reads the matched document. Takes the same settings as `MongoDBFindOne`.
+              - `insert: object`: Settings for the `insertOne` call that creates the version copy. Takes the same settings as `MongoDBInsertOne`.
+              - `update: object`: Settings for the update call. Takes the same settings as `MongoDBUpdateOne`.
 
             #### Examples
 
