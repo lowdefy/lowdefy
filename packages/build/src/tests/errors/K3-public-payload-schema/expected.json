@@ -1,0 +1,32 @@
+{
+  "tests": [
+    {
+      "mode": "dev",
+      "warnings": [
+        "Request \"no_payload_key\" on public page \"home\" reads _payload but declares no payloadSchema",
+        "Request \"with_payload_key\" on public page \"home\" reads _payload but declares no payloadSchema",
+        "Public endpoint \"open_api\" reads _payload but declares no payloadSchema"
+      ],
+      "noWarnings": [
+        "\"with_schema\"",
+        "\"no_read\"",
+        "\"ignored\"",
+        "\"private_request\"",
+        "\"open_api_with_schema\"",
+        "\"open_api_ignored\"",
+        "\"open_internal\"",
+        "\"open_webhook\"",
+        "\"private_api\""
+      ]
+    },
+    {
+      "mode": "prod",
+      "warnings": [
+        "Request \"no_payload_key\" on public page \"home\" reads _payload but declares no payloadSchema",
+        "Request \"with_payload_key\" on public page \"home\" reads _payload but declares no payloadSchema",
+        "Public endpoint \"open_api\" reads _payload but declares no payloadSchema"
+      ],
+      "noErrors": ["payloadSchema"]
+    }
+  ]
+}
