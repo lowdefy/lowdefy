@@ -72,9 +72,26 @@ test('refusePayloadOperators does not walk into a Date, an ObjectId or a Decimal
     at: Object.assign(new Date('2026-01-01T00:00:00.000Z'), { $x: 1 }),
     id: Object.assign(new ObjectId(), { $x: 1 }),
     amount: Object.assign(Decimal128.fromString('1.5'), { $x: 1 }),
-    error: Object.assign(new Error('x'), { $x: 1 }),
   };
   expect(refusal(payload)).toBe(null);
+});
+
+test('refusePayloadOperators walks an Error, since a deserialized "~e" holds the caller keys', () => {
+  expect(refusal({ id: Object.assign(new Error('x'), { $ne: null }) }).message).toContain(
+    'Found one at "id.$ne".'
+  );
+  const error = Object.assign(new Error('x'), { received: { a: { $gt: 1 } } });
+  expect(refusal({ error }).message).toContain('Found one at "error.received.a.$gt".');
+  expect(refusal({ error }, { allow: ['error.received'] })).toBe(null);
+  const cause = Object.assign(new Error('cause'), { $where: 'x' });
+  expect(refusal({ error: Object.assign(new Error('x'), { cause }) }).message).toContain(
+    'Found one at "error.cause.$where".'
+  );
+});
+
+test('refusePayloadOperators passes an Error with no "$" keys', () => {
+  const error = Object.assign(new Error('x'), { received: { a: 1 }, configKey: 'k' });
+  expect(refusal({ error })).toBe(null);
 });
 
 test('refusePayloadOperators with payloadOperators allow passes every key', () => {

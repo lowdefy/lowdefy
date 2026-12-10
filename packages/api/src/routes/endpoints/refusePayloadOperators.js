@@ -39,6 +39,13 @@ function isPlainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
+// The serializer's "~e" reviver turns a caller's { "~e": { ... } } into an Error that holds the
+// caller's own keys, so an Error is walked as a plain object is. Other class instances (a Date,
+// ObjectId or Decimal128) cannot hold keys a caller chose, so they are never entered.
+function isWalkedObject(value) {
+  return isPlainObject(value) || type.isError(value);
+}
+
 // Built only for the refused key, from the end, so a deep payload costs nothing until then.
 function formatPath(node) {
   const segments = [];
@@ -65,8 +72,8 @@ function formatPath(node) {
 // matches every record), and once a payload has crossed the wire the server cannot tell one its
 // page built from a crafted one, so it is a UserError: a 400 with one warning line.
 //
-// Only plain objects and arrays are walked, so a Date, Error, ObjectId or Decimal128 value is
-// never entered. allow is the target's payloadOperators: 'allow' accepts every key, and
+// Plain objects, Errors (isWalkedObject) and arrays are walked, so a Date, ObjectId or Decimal128
+// value is never entered. allow is the target's payloadOperators: 'allow' accepts every key, and
 // { allow: [paths] } accepts the named dot paths and everything under them, where a path
 // through an array applies to every element. The message names the subject and the path of the
 // first refused key, never a value.
@@ -101,7 +108,7 @@ function refusePayloadOperators({ payload, allow, subject }) {
       for (let index = value.length - 1; index >= 0; index -= 1) {
         stack.push({ parent: node, key: null, index, value: value[index], depth, allowPath });
       }
-    } else if (isPlainObject(value)) {
+    } else if (isWalkedObject(value)) {
       const keys = Object.keys(value);
       for (let index = keys.length - 1; index >= 0; index -= 1) {
         const childKey = keys[index];

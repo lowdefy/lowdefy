@@ -1190,6 +1190,60 @@ test('callRequest passes "$" keys under allowed payload paths and refuses them e
   ).rejects.toThrow('Found one at "conversationId.$ne".');
 });
 
+test('callRequest refuses "$" keys a serialized Error marker carries', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig() })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await expect(
+    callRequest(context, {
+      ...defaultParams,
+      payload: { id: { '~e': { $ne: null } } },
+    })
+  ).rejects.toThrow('Found one at "id.$ne".');
+  expect(mockTestRequest).not.toHaveBeenCalled();
+});
+
+test('callRequest passes a serialized Error with no "$" keys', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({ properties: { error: { _payload: 'error' } } }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await callRequest(context, {
+    ...defaultParams,
+    payload: { error: { '~e': { name: 'Error', message: 'boom', received: { a: 1 } } } },
+  });
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest refuses a serialized Error whose received holds a "$" key unless the path is allowed', async () => {
+  const payload = {
+    error: { '~e': { name: 'Error', message: 'boom', received: { $gt: 1 } } },
+  };
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({ properties: { error: { _payload: 'error' } } }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await expect(callRequest(context, { ...defaultParams, payload })).rejects.toThrow(
+    'Found one at "error.received.$gt".'
+  );
+
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadOperators: { allow: ['error.received'] },
+        properties: { error: { _payload: 'error' } },
+      }),
+    })
+  );
+  await callRequest(context, { ...defaultParams, payload });
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
 test('callRequest passes a serialized Date in the payload', async () => {
   mockReadConfigFile.mockImplementation(
     defaultReadConfigImp({
