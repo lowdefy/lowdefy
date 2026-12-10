@@ -105,7 +105,7 @@ Sent `{ invitation_id: { $ne: null } }`, it would match the first invitation, an
 A payload that holds an object key starting with `$`, at any depth, is refused with a `400` before any operator runs. The message names the request and the path of the key, never its value:
 
 ```
-Request "get_invitation" refuses payload keys that start with "$". Found one at "invitation_id".
+Request "get_invitation" refuses payload keys that start with "$". Found one at "invitation_id.$ne".
 ```
 
 The refusal needs no config. It applies wherever a caller's own data becomes a payload: page requests, endpoint calls from a page, an API client, an MCP client or an agent tool, link endpoints, websocket subscriptions, an agent chat's `urlQuery`, `pathParams` and shared state, and a Dynamic block's `urlQuery`. Payloads the app's own config builds on the server (`CallApi` steps, schedules, agent, MCP and auth hooks) and [webhook](/api#webhook-endpoints) bodies are not checked. See [Payload Operators](/api#payload-operators) for endpoints.

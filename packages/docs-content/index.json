@@ -3030,7 +3030,7 @@
         "concepts/core/connections-and-requests.yaml",
         "version.yaml"
       ],
-      "hash": "907d3dfcda69678641fba1ac9e89914b340c04698e69e1836b183578e565db3d"
+      "hash": "ed6259ed859c37d4be6f0e48618ea9ea9385826d3fe51dbf11aa55b125342ef8"
     },
     "concepts/events-and-actions": {
       "files": [
@@ -3119,7 +3119,7 @@
         "concepts/advanced/api.yaml",
         "version.yaml"
       ],
-      "hash": "1d4bc6fadcd54918e82b66a31143fe4d709c86b1d0f9ec45b8481a7ddc9b7dcd"
+      "hash": "9c61e4f4dcfc5e5797d789d3f08064fea500d39160201fb1142342ccfa12e53e"
     },
     "concepts/mobile-apps": {
       "files": [
