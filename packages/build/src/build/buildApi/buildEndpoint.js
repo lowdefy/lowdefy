@@ -21,6 +21,7 @@ import resolveEndpointSchedules from './resolveEndpointSchedules.js';
 import validateDecideBranches from './validateDecideBranches.js';
 import validateEndpoint from './validateEndpoint.js';
 import validateEndpointPayloadSchema from './validateEndpointPayloadSchema.js';
+import validateEndpointPayloadExpressions from '../payloadExpressions/validateEndpointPayloadExpressions.js';
 import validateStepReferences from './validateStepReferences.js';
 import validateTenantNoneRead from '../validateTenantNoneRead.js';
 
@@ -68,6 +69,9 @@ function buildEndpoint({ endpoint, index, context, checkDuplicateEndpointId, env
   validateDecideBranches({ endpoint, context });
 
   validateEndpointPayloadSchema({ endpoint, context });
+  // Warn on _payload values MongoDB likely reads as field references, and on allowed payload
+  // paths read in a query
+  validateEndpointPayloadExpressions({ endpoint, context });
 
   endpoint.id = `endpoint:${endpoint.endpointId}`;
 }

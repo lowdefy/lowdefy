@@ -20,6 +20,7 @@ import validateCallApiRefs from './validateCallApiRefs.js';
 import validateDynamicBlockRefs from './validateDynamicBlockRefs.js';
 import validateLinkReferences from './validateLinkReferences.js';
 import validateOrgClientActionRefs from './validateOrgClientActionRefs.js';
+import validatePagePayloadExpressions from '../payloadExpressions/validatePagePayloadExpressions.js';
 import validatePayloadReferences from './validatePayloadReferences.js';
 import validateRequestPayloadSchemas from './validateRequestPayloadSchemas.js';
 import validateServerStateReferences from './validateServerStateReferences.js';
@@ -72,6 +73,7 @@ function validatePageReferences({ components, pages, pageIds, context }) {
     validateStateReferences({ page, context });
     validatePayloadReferences({ page, context });
     validateRequestPayloadSchemas({ page, context });
+    validatePagePayloadExpressions({ page, context });
     validateServerStateReferences({ page, context });
   });
 }

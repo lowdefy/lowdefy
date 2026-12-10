@@ -26,6 +26,8 @@ export const VALID_CHECK_SLUGS = {
   'state-refs': 'Undefined _state reference warnings',
   'payload-refs': 'Undefined _payload reference warnings',
   'payload-schema': 'Public page requests and endpoints that read _payload with no payloadSchema',
+  'payload-expression':
+    'Payload values in MongoDB aggregation expressions, and allowed payload paths read in a query',
   'step-refs': 'Undefined _step reference warnings',
   'link-refs': 'Invalid Link action page reference warnings',
   'request-refs': 'Invalid Request action reference warnings',
