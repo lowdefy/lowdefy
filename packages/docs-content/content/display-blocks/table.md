@@ -272,6 +272,19 @@ requests:
         _event: shared
       view:
         _event: view
+    payloadSchema:
+      type: object
+      required: [id, title]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        shared:
+          type: boolean
+        view:
+          type: object
     properties:
       filter:
         _id:
@@ -299,6 +312,12 @@ requests:
     payload:
       id:
         _event: id
+    payloadSchema:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
     properties:
       filter:
         _id:
@@ -315,6 +334,15 @@ requests:
         _event: rowKey
       stage:
         _event: value
+    payloadSchema:
+      type: object
+      required: [_id, stage]
+      additionalProperties: false
+      properties:
+        _id:
+          type: string
+        stage:
+          enum: [lead, qualified, won, lost] # the column's options
     properties:
       filter:
         _id:
@@ -335,6 +363,12 @@ requests:
     payload:
       _id:
         _event: rowKey
+    payloadSchema:
+      type: object
+      required: [_id]
+      properties:
+        _id:
+          type: string
     properties:
       filter:
         _id:
@@ -967,6 +1001,12 @@ requests:
     payload:
       recipe_id:
         _url_query: id
+    payloadSchema:
+      type: object
+      required: [recipe_id]
+      properties:
+        recipe_id:
+          type: string
     properties:
       pipeline:
         - $match:
@@ -989,6 +1029,14 @@ requests:
         _url_query: id
       changes:
         _state: items
+    payloadSchema:
+      type: object
+      required: [recipe_id, changes]
+      properties:
+        recipe_id:
+          type: string
+        changes:
+          type: object
     properties:
       array:
         documentId:
@@ -1426,7 +1474,7 @@ routine:
       _step: deals_page
 ```
 
-**Fields from the page.** `data.payload` adds fields to every fetch event, beside `startRow`, `view` and the rest, for a filter the page keeps outside the table's view, such as a region picked above the table. Kept out of the view, it never ends up in a saved view's filter. The table's own fields win on a clash, and a changed payload starts the rows again from the top. Read the fields in the request or routine with `_event` or `_payload`, and check them there like any other input.
+**Fields from the page.** `data.payload` adds fields to every fetch event, beside `startRow`, `view` and the rest, for a filter the page keeps outside the table's view, such as a region picked above the table. Kept out of the view, it never ends up in a saved view's filter. The table's own fields win on a clash, and a changed payload starts the rows again from the top. Read the fields in the request or routine with `_event` or `_payload`, and type them in its `payloadSchema` like any other input.
 
 ```yaml
 data:

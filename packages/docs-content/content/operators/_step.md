@@ -15,6 +15,13 @@ The id of a step that has already been executed in the current API routine.
 
 ###### Using a step response:
 ```yaml
+payloadSchema:
+  type: object
+  required: [email]
+  properties:
+    email:
+      type: string
+      format: email
 routine:
   - id: get_user
     type: MongoDBFindOne
@@ -31,6 +38,13 @@ Returns: The complete response object returned by the `get_user` step.
 
 ###### Using dot notation to access nested properties:
 ```yaml
+payloadSchema:
+  type: object
+  required: [email]
+  properties:
+    email:
+      type: string
+      format: email
 routine:
   - id: get_user
     type: MongoDBFindOne

@@ -64,6 +64,8 @@ Request types:
 - KnexBuilder
 - KnexRaw
 
+Pass payload values as builder arguments or `parameters`, which Knex sends as bindings, and never join them into a `query` string. The refusal of payload keys that start with `$` protects MongoDB queries, not SQL, so a value used as an identifier (a column or table name, a sort direction) is covered only by the request's [`payloadSchema`](/connections-and-requests#payload-safety): give it an `enum`.
+
 ### KnexBuilder
 
 #### Properties
@@ -82,6 +84,12 @@ connectionId: knex
 payload:
   name:
     _state: name
+payloadSchema:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
 properties:
   query:
     - select:
@@ -102,6 +110,12 @@ connectionId: knex
 payload:
   name:
     _state: name
+payloadSchema:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
 properties:
   tableName: users
   query:
@@ -158,6 +172,12 @@ connectionId: knex
 payload:
   selected_name:
     _state: selected_name
+payloadSchema:
+  type: object
+  required: [selected_name]
+  properties:
+    selected_name:
+      type: string
 properties:
   query: select * from users where name = :name
   parameters:
@@ -174,6 +194,12 @@ connectionId: knex
 payload:
   selected_name:
     _state: selected_name
+payloadSchema:
+  type: object
+  required: [selected_name]
+  properties:
+    selected_name:
+      type: string
 properties:
   query: select * from users where name = ?
   parameters:

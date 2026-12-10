@@ -122,6 +122,14 @@ requests:
         _path_params: space
       ticket_id:
         _path_params: ticket_id
+    payloadSchema:
+      type: object
+      required: [space, ticket_id]
+      properties:
+        space:
+          type: string
+        ticket_id:
+          type: string
     properties:
       query:
         space:

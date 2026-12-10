@@ -83,6 +83,16 @@ api:
   - id: save-conversation
     type: Api
     description: Persist the conversation to MongoDB.
+    payloadSchema:
+      type: object
+      required: [conversationId, messages]
+      properties:
+        conversationId:
+          type: string
+        messages:
+          type: array
+        userId:
+          type: string
     routine:
       - id: save
         type: MongoDBUpdateOne
@@ -106,6 +116,8 @@ api:
           options:
             upsert: true
 ```
+
+Treat `messages` and anything else the model wrote (`text`, `steps`, `toolCalls`, `toolResults`) as opaque data: store it, and never put it in a `filter`, `query` or `pipeline`. Tool inputs inside messages can hold keys that start with `$`. A hook's payload is built on the server, so it is not checked for such keys, but an endpoint a page calls with the messages, such as one that saves a chat thread, is: it declares `payloadOperators: { allow: [messages] }` to accept them there and nowhere else. See [Opting out with payloadOperators](/connections-and-requests#opting-out-with-payloadoperators).
 
 ## Generating Titles
 
@@ -290,6 +302,14 @@ api:
   - id: save-conversation
     type: Api
     description: Save the conversation after each response.
+    payloadSchema:
+      type: object
+      required: [conversationId, messages]
+      properties:
+        conversationId:
+          type: string
+        messages:
+          type: array
     routine:
       - id: save
         type: MongoDBUpdateOne

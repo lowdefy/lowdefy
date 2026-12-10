@@ -20,6 +20,17 @@ requests:
     payload:
       job_id:
         _state: job_id
+    payloadSchema:
+      type: object
+      required: [job_id]
+      properties:
+        job_id:
+          type: object # the ObjectId insertedId, as { _oid }
+          required: [_oid]
+          additionalProperties: false
+          properties:
+            _oid:
+              type: string
     properties:
       query:
         _id:
