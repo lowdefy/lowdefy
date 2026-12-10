@@ -199,12 +199,55 @@ test('runEndpoint refuses every endpoint when agent write access is disabled', a
   expect(result).toEqual({
     refused: true,
     reason:
-      'Api endpoint routines are not classified read-only — a routine can write, call other endpoints and send notifications — so running one needs agent write access.',
-    howToEnable: 'Set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
+      "Api endpoint routines are not classified read-only — a routine can write, call other endpoints and send notifications — so running one on the dev server's databases needs agent write access.",
+    howToEnable:
+      'Pass "data" to run it on a data set\'s own database, which needs no opt-in, or set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
   });
   expect(mockCreateLowdefyContext).not.toHaveBeenCalled();
   expect(mockGetEndpointConfig).not.toHaveBeenCalled();
   expect(mockCallEndpoint).not.toHaveBeenCalled();
+});
+
+test('runEndpoint runs on a data set without agent write access', async () => {
+  mockIsWriteRequestsAllowed.mockResolvedValue(false);
+  const session = { id: 'session1', state: 'open' };
+  const close = vi.fn(async () => {});
+  mockReadDataSet.mockResolvedValue({ name: 'crm', users: { member: { id: 'u_member' } } });
+  mockOpenDataSession.mockResolvedValue({ cookie: 'session1', session, close });
+
+  const result = await runEndpoint({
+    endpointId: 'create_order',
+    user: 'member',
+    data: 'crm',
+    honoContext,
+  });
+
+  expect(result.refused).toBe(false);
+  expect(result.response).toEqual({ orderId: 'o_1' });
+  expect(mockCreateLowdefyContext).toHaveBeenCalledWith(
+    expect.objectContaining({ dataSession: session })
+  );
+  expect(mockIsWriteRequestsAllowed).not.toHaveBeenCalled();
+});
+
+test('runEndpoint with system: true runs on a data set without agent write access', async () => {
+  mockIsWriteRequestsAllowed.mockResolvedValue(false);
+  const session = { id: 'session1', state: 'open' };
+  mockReadDataSet.mockResolvedValue({ name: 'crm', users: {} });
+  mockOpenDataSession.mockResolvedValue({ cookie: 'session1', session, close: async () => {} });
+
+  const result = await runEndpoint({
+    endpointId: 'purge_stale',
+    system: true,
+    data: 'crm',
+    honoContext,
+  });
+
+  expect(result.refused).toBe(false);
+  expect(mockRunDetachedEndpoint).toHaveBeenCalledTimes(1);
+  expect(mockCreateLowdefyContext).toHaveBeenCalledWith(
+    expect.objectContaining({ dataSession: session })
+  );
 });
 
 test('runEndpoint refuses a write-gated endpoint for an impersonated caller too', async () => {

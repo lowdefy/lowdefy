@@ -35,6 +35,8 @@ query.schema = { type: 'object', required: ['sql'] };
 query.meta = { checkRead: true, checkWrite: false };
 const execute = vi.fn(async () => ({ changed: 1 }));
 execute.meta = { checkRead: false, checkWrite: true };
+const modelCreate = vi.fn(() => ({ provider: 'real' }));
+const generate = vi.fn(async () => ({ text: 'real' }));
 
 const connections = {
   SMTP: { schema: {}, meta: { dataSet: 'external' }, requests: { SMTPMailSend: send } },
@@ -42,6 +44,11 @@ const connections = {
   // Declares nothing, as Knex, Redis and Elasticsearch do.
   Sql: { schema: {}, requests: { SqlQuery: query, SqlExecute: execute } },
   Mcp: { meta: { dataSet: 'external' } },
+  Anthropic: {
+    meta: { dataSet: 'external' },
+    create: modelCreate,
+    requests: { GenerateText: generate },
+  },
 };
 const context = { scrubSecrets: (value) => value.replace('s3cret', '[REDACTED]') };
 const args = {
@@ -85,6 +92,16 @@ test('createSessionConnections sinks an external type and leaves the gate readin
   expect(session.sunk[0].connectionId).toEqual('mail');
   expect(await resolvers.MongoDBCollection.requests.MongoDBFind(args)).toEqual(['row']);
   expect(find).toHaveBeenCalledWith(args);
+});
+
+test("createSessionConnections refuses an agent provider's create in the map requests and agents read, so an agent cannot call the real service", () => {
+  const { gate, resolvers } = build();
+  expect(() => resolvers.Anthropic.create({ connection: {} })).toThrow(
+    'Connection type Anthropic cannot run under data set "billing"'
+  );
+  expect(() => gate.Anthropic.create({ connection: {} })).toThrow('data set "billing"');
+  expect(modelCreate).not.toHaveBeenCalled();
+  expect(connections.Anthropic.create).toBe(modelCreate);
 });
 
 test('createSessionConnections answers a stubbed request from its stub and records it, without the connection properties', async () => {

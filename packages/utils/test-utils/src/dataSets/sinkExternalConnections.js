@@ -16,6 +16,7 @@
 
 import { type } from '@lowdefy/helpers';
 
+import createRefusingCreate from './createRefusingCreate.js';
 import describeSunkRequest from './describeSunkRequest.js';
 
 // The loopback hosts the dev server's own mail capture listens on (LOWDEFY_DEV_SMTP_PORT).
@@ -39,17 +40,22 @@ function isDevMailCapture({ connectionType, connection }) {
 // place real mail and HTTP are stopped, in the process that would send them, so a branch a click
 // never takes, or an id an operator computes, cannot reach out either. It leaves the resolver's
 // schema and meta in place, so the request is still validated, read-checked and write-checked
-// as for real. Types with no request resolvers (an Mcp config container) have nothing to sink
-// and stay refused by the step rails. Returns a new map; the plugin map is never mutated.
+// as for real. An external type's create, which builds an agent's model client or an MCP server's
+// config, refuses instead (createRefusingCreate): the agent would call the service itself, with no
+// request here to record. Returns a new map; the plugin map is never mutated.
 function sinkExternalConnections({ context, connections, session }) {
   const sunk = {};
-  Object.entries(connections).forEach(([connectionType, definition]) => {
+  Object.entries(connections).forEach(([connectionType, plugin]) => {
+    const connectionExternal = plugin?.meta?.dataSet === 'external';
+    let definition = plugin;
+    if (connectionExternal && type.isFunction(plugin.create)) {
+      definition = { ...plugin, create: createRefusingCreate({ connectionType, session }) };
+    }
     const requests = definition?.requests;
     if (!type.isObject(requests)) {
       sunk[connectionType] = definition;
       return;
     }
-    const connectionExternal = definition?.meta?.dataSet === 'external';
     let anySunk = false;
     const sunkRequests = {};
     Object.entries(requests).forEach(([requestType, resolver]) => {

@@ -21,6 +21,7 @@ import { UserError } from '@lowdefy/errors';
 import { type } from '@lowdefy/helpers';
 
 import buildPageIfNeeded, { syncBuildSignals } from '../server/jitPageBuilder.js';
+import describeWriteRefusal from './describeWriteRefusal.js';
 import fitResponse from './fitResponse.js';
 import isWriteRequestsAllowed from './isWriteRequestsAllowed.js';
 import mapPageBuildErrors from './mapPageBuildErrors.js';
@@ -43,13 +44,14 @@ function getRequestType({ pageId, requestId }) {
 }
 
 // Executes a page request the same way POST /api/request/<pageId>/<requestId>
-// does (src/routes/request.js), but gated for agent use: requests whose type
-// is not declared read-only (checkWrite: false in requestSchemas.json meta)
-// are refused unless the app opts in via lowdefy.yaml's
-// cli.agentTools.allowWriteRequests. Never throws — errors and refusals are
-// returned as data so an agent can reason about them. `user` and `data` name
-// the caller as a journey's do (see resolveToolCaller); a data set runs the
-// request on that data set's own database.
+// does (src/routes/request.js), but gated for agent use: on the dev server's
+// own databases, a request whose type is not declared read-only is refused
+// unless the app opts in via lowdefy.yaml's cli.agentTools.allowWriteRequests.
+// Never throws — errors and refusals are returned as data so an agent can
+// reason about them. `user` and `data` name the caller as a journey's do (see
+// resolveToolCaller); a data set runs the request on that data set's own
+// database, with a request that would reach an outside service recorded
+// rather than sent (createSessionConnections), so it needs no opt-in.
 async function runRequest({
   pageId,
   requestId,
@@ -111,16 +113,19 @@ async function runRequest({
   const requestSchemas = readBuildArtifact({ name: 'plugins/requestSchemas.json' }) ?? {};
   const meta = requestSchemas[requestType]?.meta ?? {};
 
-  if (meta.checkWrite !== false) {
+  // Read-only is checkRead: true with checkWrite not true, as @lowdefy/api's
+  // authorizeViewRequestResolver reads it. checkWrite: false alone only says
+  // the connection has no write switch to check: an HTTP call or a mail send
+  // declares it and still writes.
+  const readOnly = meta.checkRead === true && meta.checkWrite !== true;
+  if (!readOnly && type.isUndefined(caller.dataSet)) {
     const allowed = await isWriteRequestsAllowed();
     if (!allowed) {
       return {
         refused: true,
-        reason:
-          meta.checkWrite === true
-            ? `Request type "${requestType}" performs writes (checkWrite: true) and agent write access is disabled.`
-            : `Request type "${requestType}" has no declared read/write meta, so it is treated as a write for safety.`,
-        howToEnable: 'Set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
+        reason: describeWriteRefusal({ requestType, meta }),
+        howToEnable:
+          'Pass "data" to run it on a data set\'s own database, which needs no opt-in, or set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
       };
     }
   }

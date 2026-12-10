@@ -26,8 +26,12 @@ import withDataSession from './withDataSession.js';
 // Executes an Api endpoint routine the same way POST /api/endpoints/<endpointId>
 // does (src/routes/endpoints.js), but gated for agent use. Endpoints are not
 // classified read/write - a routine has no checkWrite meta and a single routine
-// can read, write and call other endpoints - so running one always needs the
-// app's explicit opt-in via lowdefy.yaml's cli.agentTools.allowWriteRequests.
+// can read, write and call other endpoints - so running one on the dev
+// server's own databases needs the app's explicit opt-in via lowdefy.yaml's
+// cli.agentTools.allowWriteRequests. A run on a data set needs none: it reads
+// and writes only that data set's databases, a request that would reach an
+// outside service is recorded rather than sent, and an agent, which would call
+// its model provider and MCP servers itself, fails (createSessionConnections).
 // Never throws for outcomes an agent should reason about: refusals, a :reject
 // or :throw in the routine, and faults that escape callEndpoint (auth
 // refusals, missing connections, InternalApi endpoints) all come back as data.
@@ -82,14 +86,17 @@ async function runEndpoint({
     throw new UserError(`run_endpoint: ${caller.error}`);
   }
 
-  const allowed = await isWriteRequestsAllowed();
-  if (!allowed) {
-    return {
-      refused: true,
-      reason:
-        'Api endpoint routines are not classified read-only — a routine can write, call other endpoints and send notifications — so running one needs agent write access.',
-      howToEnable: 'Set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
-    };
+  if (type.isUndefined(caller.dataSet)) {
+    const allowed = await isWriteRequestsAllowed();
+    if (!allowed) {
+      return {
+        refused: true,
+        reason:
+          "Api endpoint routines are not classified read-only — a routine can write, call other endpoints and send notifications — so running one on the dev server's databases needs agent write access.",
+        howToEnable:
+          'Pass "data" to run it on a data set\'s own database, which needs no opt-in, or set cli.agentTools.allowWriteRequests: true in lowdefy.yaml (dev only).',
+      };
+    }
   }
 
   const ran = await withDataSession({

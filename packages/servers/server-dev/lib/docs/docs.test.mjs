@@ -477,7 +477,7 @@ test('runRequest refuses when the requestId does not exist on the page', async (
   expect(mockCallRequest).not.toHaveBeenCalled();
 });
 
-test('runRequest allows a request type with checkWrite: false without the write opt-in', async () => {
+test('runRequest allows a read-only request type (checkRead: true, checkWrite: false) without the write opt-in', async () => {
   mockCallRequest.mockResolvedValueOnce({
     id: 'req-read',
     success: true,
