@@ -14,6 +14,8 @@ The `_var` operator gets a value from the `vars` object, specified by a [`_ref`]
 
 > For module-level variables (passed by the app developer in `lowdefy.yaml` `modules[].vars`), use [`_module.var`](/_module) instead. `_module.var` works at any depth within module files without threading vars through each `_ref`.
 
+`_var` must be the only key in its object, since it replaces the whole object. A `default` goes inside the arguments object (`_var: { key, default }`). An object with another key beside `_var` fails the build.
+
 #### Arguments
 
 ###### string

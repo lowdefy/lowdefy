@@ -39,6 +39,12 @@ If the referenced file is a YAML or JSON file, the `key` argument can be used to
 
 Variables defined in the `vars` argument can be accessed in the referenced file using the [`_var`](/_var), and as template variables in Nunjucks files.
 
+The whole `vars` object can come from a `_ref` (`vars: { _ref: config.yaml }`) or from a `_var` of the file that holds the `_ref` (`vars: { _var: config }`). A `_var` used this way must give an object: a list, string or other value fails the build, and a var that is not set or is null gives a warning and passes no vars, so every `_var` in the referenced file takes its default.
+
+###### Only key
+
+`_ref` must be the only key in its object, since it replaces the whole object. Options such as `vars` go inside the `_ref` object (`_ref: { path, vars }`). An object with another key beside `_ref` fails the build.
+
 ###### Resolver
 
 A resolver is a JavaScript function that overwrites the default way configuration files are read from the filesystem. It does not need to read from the filesystem, it could generate a value to return programmatically, or it could fetch the configuration using HTTP (from Github for example). The `resolver` argument should be the file path (relative to the root of the project) to a JavaScript file that exports a resolver function.

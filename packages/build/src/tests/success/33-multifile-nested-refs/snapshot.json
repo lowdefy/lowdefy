@@ -10233,12 +10233,12 @@
     },
     "pages.0.blocks.1.blocks.1": {
       "parent": "pages.0",
-      "lineNumber": 15,
+      "lineNumber": 16,
       "path": "components/metric-card.yaml"
     },
     "pages.0.blocks.2": {
       "parent": "pages.0",
-      "lineNumber": 20,
+      "lineNumber": 22,
       "path": "blocks/page-footer.yaml"
     },
     "pages.1": {
@@ -10258,12 +10258,12 @@
     },
     "pages.1.blocks.1.blocks.1": {
       "parent": "pages.1",
-      "lineNumber": 17,
+      "lineNumber": 18,
       "path": "components/form-field.yaml"
     },
     "pages.1.blocks.2": {
       "parent": "pages.1",
-      "lineNumber": 22,
+      "lineNumber": 24,
       "path": "blocks/page-footer.yaml"
     }
   },
