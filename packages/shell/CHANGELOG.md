@@ -1,5 +1,27 @@
 # @lowdefy/shell
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/engine@8.1.0
+  - @lowdefy/client-core@8.1.0
+  - @lowdefy/client-native@8.1.0
+  - @lowdefy/actions-core@8.1.0
+  - @lowdefy/blocks-native@8.1.0
+  - @lowdefy/operators-change-case@8.1.0
+  - @lowdefy/operators-cron@8.1.0
+  - @lowdefy/operators-dayjs@8.1.0
+  - @lowdefy/operators-diff@8.1.0
+  - @lowdefy/operators-js@8.1.0
+  - @lowdefy/operators-mql@8.1.0
+  - @lowdefy/operators-nunjucks@8.1.0
+  - @lowdefy/operators-uuid@8.1.0
+  - @lowdefy/operators-yaml@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/node-utils@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

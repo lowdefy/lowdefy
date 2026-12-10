@@ -1,5 +1,14 @@
 # @lowdefy/blocks-files
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/blocks-antd@8.1.0
+  - @lowdefy/block-utils@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

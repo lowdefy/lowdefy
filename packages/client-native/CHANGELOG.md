@@ -1,5 +1,16 @@
 # @lowdefy/client-native
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/engine@8.1.0
+  - @lowdefy/client-core@8.1.0
+  - @lowdefy/layout-native@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/style-native@8.1.0
+
 ## 8.0.0
 
 ### Patch Changes

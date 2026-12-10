@@ -1,5 +1,9 @@
 # @lowdefy/errors
 
+## 8.1.0
+
+No changes in this release.
+
 ## 8.0.0
 
 ### Minor Changes

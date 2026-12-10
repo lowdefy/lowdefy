@@ -1,5 +1,70 @@
 # Change Log
 
+## 8.1.0
+
+### Patch Changes
+
+- dc060c7: fix(server-dev): Agent run tools run on a data set without the write opt-in, and no longer treat HTTP and mail requests as read-only
+
+  `lowdefy_run_endpoint` refused every call unless `cli.agentTools.allowWriteRequests` was set, even a call on a data set, which runs on its own throwaway database with outside services recorded rather than called. A run on a data set (`data`) now needs no opt-in, for `lowdefy_run_endpoint` and `lowdefy_run_request` alike.
+
+  An agent no longer reaches its real model provider or MCP servers under a data set. Its requests were already recorded, but building the agent's model client or MCP config went straight to the service, so a routine with a `CallAgent` step made real LLM and MCP calls on a data set, in a journey or through `lowdefy_run_endpoint`. Building one from an outside-service connection now fails with an error naming the connection type and data set.
+
+  `lowdefy_run_request` treated any request type declaring `checkWrite: false` as read-only. HTTP calls, mail sends and other requests to outside services declare that too, because their connection has no write switch to check, so an agent could send real requests without any opt-in. A request now counts as read-only only when it declares `checkRead: true` and not `checkWrite: true`, the rule the API already uses for read-only sessions. Other requests run on a data set or with the opt-in.
+
+- 770e14d: fix: An endpoint's routine runs to the end after its request times out or its client leaves
+
+  In 8.0.0, once a request timed out, or on the Node server its client disconnected, its routine stopped at the next step and skipped its `:catch` and `:finally`. A routine's steps are separate writes with no transaction around them, so a stop could leave data half-written with no cleanup: an approval saved without its audit event and without the `:catch` that undoes it, or a lock never released. MongoDB aggregations and AxiosHttp calls, which can also write, were cancelled mid-way too.
+
+  Now a routine runs every step, `:catch` and `:finally` to the end, as it did before 8.0.0. `MongoDBAggregation`, `MongoDBFind`, `MongoDBFindOne`, `MongoDBTableQuery` and `AxiosHttp` run to their end. To stop a slow query when its request times out, set `maxTimeMS` in the request's `options` below `config.requestTimeout`. Use an `async: true` endpoint or a detached call for work that takes longer than the request timeout.
+
+  AI calls are still cancelled when their request times out or their client leaves, and a cancelled request is still logged once at debug, not as a fault.
+
+- Updated dependencies [dc060c7]
+- Updated dependencies [b3650b8]
+- Updated dependencies [20d3ceb]
+- Updated dependencies [ef55491]
+- Updated dependencies [770e14d]
+  - @lowdefy/docs-content@8.1.0
+  - @lowdefy/test-utils@8.1.0
+  - @lowdefy/connection-mongodb@8.1.0
+  - @lowdefy/build@8.1.0
+  - @lowdefy/api@8.1.0
+  - @lowdefy/connection-axios-http@8.1.0
+  - @lowdefy/journey-headless@8.1.0
+  - @lowdefy/engine@8.1.0
+  - @lowdefy/client@8.1.0
+  - @lowdefy/client-core@8.1.0
+  - @lowdefy/layout@8.1.0
+  - @lowdefy/actions-core@8.1.0
+  - @lowdefy/blocks-aggrid@8.1.0
+  - @lowdefy/blocks-antd@8.1.0
+  - @lowdefy/blocks-antd-x@8.1.0
+  - @lowdefy/blocks-basic@8.1.0
+  - @lowdefy/blocks-captcha@8.1.0
+  - @lowdefy/blocks-echarts@8.1.0
+  - @lowdefy/blocks-loaders@8.1.0
+  - @lowdefy/blocks-markdown@8.1.0
+  - @lowdefy/blocks-table@8.1.0
+  - @lowdefy/blocks-tiptap@8.1.0
+  - @lowdefy/operators-change-case@8.1.0
+  - @lowdefy/operators-cron@8.1.0
+  - @lowdefy/operators-dayjs@8.1.0
+  - @lowdefy/operators-diff@8.1.0
+  - @lowdefy/operators-js@8.1.0
+  - @lowdefy/operators-mql@8.1.0
+  - @lowdefy/operators-nunjucks@8.1.0
+  - @lowdefy/operators-uuid@8.1.0
+  - @lowdefy/operators-yaml@8.1.0
+  - @lowdefy/plugin-better-auth@8.1.0
+  - @lowdefy/websockets-core@8.1.0
+  - @lowdefy/block-utils@8.1.0
+  - @lowdefy/e2e-utils@8.1.0
+  - @lowdefy/errors@8.1.0
+  - @lowdefy/helpers@8.1.0
+  - @lowdefy/logger@8.1.0
+  - @lowdefy/node-utils@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

@@ -1,5 +1,12 @@
 # @lowdefy/e2e-utils
 
+## 8.1.0
+
+### Patch Changes
+
+- @lowdefy/helpers@8.1.0
+  - @lowdefy/node-utils@8.1.0
+
 ## 8.0.0
 
 ### Major Changes

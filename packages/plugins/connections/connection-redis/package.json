@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/connection-redis",
-  "version": "8.0.0",
+  "version": "8.1.0",
   "license": "Apache-2.0",
   "description": "",
   "homepage": "https://lowdefy.com",
@@ -48,11 +48,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@lowdefy/helpers": "8.0.0",
+    "@lowdefy/helpers": "8.1.0",
     "redis": "6.3.1"
   },
   "devDependencies": {
-    "@lowdefy/ajv": "8.0.0",
+    "@lowdefy/ajv": "8.1.0",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.22",
     "vitest": "5.1.0"
