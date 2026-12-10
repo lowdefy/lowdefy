@@ -307,3 +307,17 @@ test('checkWebsocketAccess refuses a payload the endpoint schema rejects without
   ).rejects.toThrow(refusal);
   expect(logger.error).not.toHaveBeenCalled();
 });
+
+test('checkWebsocketAccess refuses a check payload with "$" keys as a missing websocket without an error log', async () => {
+  const context = createTestContext({ endpoint: returning(true) });
+  await expect(
+    checkWebsocketAccess(context, {
+      payload: { ticket_id: { $ne: null } },
+      websocketConfig: websocketConfig({ endpointId: 'can-view-ticket' }),
+    })
+  ).rejects.toThrow(refusal);
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(logger.debug).toHaveBeenCalledWith(
+    expect.objectContaining({ event: 'debug_websocket_check_refused' })
+  );
+});

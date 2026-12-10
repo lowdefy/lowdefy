@@ -847,3 +847,43 @@ test('tools/call does not report a refused afterToolCall hook as a fault', async
   await client.callTool({ name: 'health', arguments: {} });
   expect(handleError).not.toHaveBeenCalled();
 });
+
+test('tools/call answers arguments with "$" keys with isError and one warning, before the hook', async () => {
+  const context = createHookContext({
+    user: { id: 'user_1', roles: ['support'] },
+    mcpAuth: memberMcpAuth(['mcp:read']),
+  });
+  const server = await createMcpServer({ context });
+  const client = await connectClient(server);
+
+  const result = await client.callTool({
+    name: 'get-customer',
+    arguments: { customerId: { $ne: null } },
+  });
+  const message =
+    'Endpoint "get-customer" refuses payload keys that start with "$". Found one at "customerId.$ne".';
+  expect(result.isError).toBe(true);
+  expect(result.content[0].text).toEqual(message);
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(logger.warn).toHaveBeenCalledWith(`Refused MCP tool call: get-customer - ${message}`);
+  expect(mockRecordRequest).not.toHaveBeenCalled();
+});
+
+test('tools/call passes a response with "$" keys to the afterToolCall hook unchecked', async () => {
+  const context = createHookContext({
+    user: { id: 'user_1', roles: ['support'] },
+    mcpAuth: memberMcpAuth(['mcp:read']),
+    configs: {
+      'api/get-customer.json': {
+        ...getCustomerConfig,
+        routine: { ':return': { filter: { $in: ['a'] } } },
+      },
+    },
+  });
+  const server = await createMcpServer({ context });
+  const client = await connectClient(server);
+
+  const result = await client.callTool({ name: 'get-customer', arguments: { customerId: 'c_1' } });
+  expect(result.isError).toBeFalsy();
+  expect(hookCalls[0].response).toEqual({ filter: { $in: ['a'] } });
+});

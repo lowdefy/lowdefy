@@ -18,7 +18,9 @@ import { type } from '@lowdefy/helpers';
 import { ConfigError, isExpectedError } from '@lowdefy/errors';
 
 import createEvaluateOperators from '../../../context/createEvaluateOperators.js';
+import getEndpointConfig from '../../endpoints/getEndpointConfig.js';
 import invokeEndpoint from '../../endpoints/invokeEndpoint.js';
+import refusePayloadOperators from '../../endpoints/refusePayloadOperators.js';
 import checkDynamicContent from './checkDynamicContent.js';
 import createContentError from './createContentError.js';
 import flagIconsOutsidePage from './flagIconsOutsidePage.js';
@@ -79,6 +81,15 @@ async function resolveDynamicBlock(context, { block, depth, shared }) {
         { configKey: block['~k'] }
       );
     }
+    // The URL query is the only part of the payload the caller wrote (the rest is page config
+    // and the matched route), so only it is held to the outside-caller rule, with the
+    // endpoint's payloadOperators (refusePayloadOperators).
+    const endpointConfig = await getEndpointConfig(context, { endpointId });
+    refusePayloadOperators({
+      payload: { urlQuery: shared.urlQuery ?? {} },
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointId}"`,
+    });
     const { error, response, status } = await invokeEndpoint(context, {
       endpointId,
       payload: {

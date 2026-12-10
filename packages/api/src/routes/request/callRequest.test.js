@@ -1103,3 +1103,103 @@ test('call request sends no source on an error returned inside the response valu
   expect(res.response.failed[0]['~e'].source).toBeUndefined();
   expect(JSON.stringify(res)).not.toContain('pages/home.yaml');
 });
+
+function payloadRequestConfig(extra = {}) {
+  return {
+    id: 'request:pageId:requestId',
+    type: 'TestRequest',
+    requestId: 'requestId',
+    pageId: 'pageId',
+    connectionId: 'testConnection',
+    auth: { public: true },
+    properties: {
+      query: { _id: { _payload: 'invitation_id' } },
+      thrown: { _throw_test: true },
+    },
+    ...extra,
+  };
+}
+
+test('callRequest refuses a payload with "$" keys before any operator runs', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig() })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const payloads = [
+    { invitation_id: { $ne: null } },
+    { a: { b: { c: { $gt: '' } } } },
+    { ids: ['a', { $regex: '.*' }] },
+  ];
+  for (const payload of payloads) {
+    const call = callRequest(context, { ...defaultParams, payload });
+    await expect(call).rejects.toThrow(UserError);
+  }
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { invitation_id: { $ne: null } } })
+  ).rejects.toThrow(
+    'Request "requestId" refuses payload keys that start with "$". Found one at "invitation_id.$ne".'
+  );
+  // _throw_test in the properties would throw had operators run.
+  expect(mockTestRequest).not.toHaveBeenCalled();
+});
+
+test('callRequest checks auth before it refuses a payload with "$" keys', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig({ auth: { public: false } }) })
+  );
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { invitation_id: { $ne: null } } })
+  ).rejects.toThrow(AuthenticationError);
+});
+
+test('callRequest passes "$" keys when the request sets payloadOperators allow', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadOperators: 'allow',
+        properties: { query: { _payload: 'query' } },
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const res = await callRequest(context, {
+    ...defaultParams,
+    payload: { query: { $or: [{ a: { $gt: 1 } }] } },
+  });
+  expect(res.response.request).toEqual({ query: { $or: [{ a: { $gt: 1 } }] } });
+});
+
+test('callRequest passes "$" keys under allowed payload paths and refuses them elsewhere', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadOperators: { allow: ['messages'] },
+        properties: { messages: { _payload: 'messages' } },
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const messages = [{ input: { $gt: 1 } }];
+  const res = await callRequest(context, { ...defaultParams, payload: { messages } });
+  expect(res.response.request).toEqual({ messages });
+  await expect(
+    callRequest(context, {
+      ...defaultParams,
+      payload: { messages, conversationId: { $ne: null } },
+    })
+  ).rejects.toThrow('Found one at "conversationId.$ne".');
+});
+
+test('callRequest passes a serialized Date in the payload', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({ properties: { at: { _payload: 'at' } } }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await callRequest(context, {
+    ...defaultParams,
+    payload: { at: { '~d': 1767225600000 } },
+  });
+  expect(mockTestRequest.mock.calls[0][0].request.at).toEqual(new Date(1767225600000));
+});

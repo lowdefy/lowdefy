@@ -276,3 +276,33 @@ test('a payloadSchema validates the { path, query } payload', async () => {
     await runLinkEndpoint(context, { segments: ['files', 'other', 'x.png'], query: {} })
   ).toEqual({ status: 400 });
 });
+
+test('a link query with "$" keys answers 400 with no body', async () => {
+  const endpoints = { files: linkEndpoint('files', { routine: presign }) };
+  const context = createContext({ endpoints, authEnforcement: protectedApp, user: { id: 'u1' } });
+  expect(
+    await runLinkEndpoint(context, { segments: ['files', 'x.png'], query: { $where: '1' } })
+  ).toEqual({ status: 400 });
+  expect(
+    await runLinkEndpoint(context, {
+      segments: ['files', 'x.png'],
+      query: { v: { a: { b: { $ne: null } } } },
+    })
+  ).toEqual({ status: 400 });
+  expect(logger.debug).toHaveBeenCalledWith(
+    { event: 'debug_link_payload_refused', endpointId: 'files' },
+    'Endpoint "files" refuses payload keys that start with "$". Found one at "query.$where".'
+  );
+});
+
+test('a link endpoint with payloadOperators allow accepts a query with "$" keys', async () => {
+  const endpoints = {
+    files: linkEndpoint('files', { payloadOperators: 'allow', routine: presign }),
+  };
+  const context = createContext({ endpoints, authEnforcement: protectedApp, user: { id: 'u1' } });
+  const answer = await runLinkEndpoint(context, {
+    segments: ['files', 'x.png'],
+    query: { $where: '1' },
+  });
+  expect(answer.status).toBe(302);
+});

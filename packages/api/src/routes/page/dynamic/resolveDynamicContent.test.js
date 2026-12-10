@@ -16,7 +16,7 @@
 
 import { vi, beforeEach, expect, test } from 'vitest';
 import { operatorsServer } from '@lowdefy/operators-js';
-import { ConfigError } from '@lowdefy/errors';
+import { ConfigError, UserError } from '@lowdefy/errors';
 
 import resolveDynamicContent from './resolveDynamicContent.js';
 import testContext from '../../../test/testContext.js';
@@ -1170,4 +1170,63 @@ test.each([
   );
   expect(dynamicBlock.slots.content.blocks[0].blockId).toBe('fb');
   expect(dynamicBlockErrorMessage()).toContain(message);
+});
+
+function urlQueryEchoFiles(config = {}) {
+  return baseFiles({
+    resolve_section: {
+      routine: {
+        ':return': {
+          blocks: [{ id: 'generated', type: 'Html', properties: { html: 'resolved' } }],
+        },
+      },
+      ...config,
+    },
+  });
+}
+
+test('resolveDynamicContent renders the fallback with a warning line for a URL query with "$" keys', async () => {
+  const dynamicBlock = makeDynamicBlock({
+    fallbackBlocks: [{ id: 'fb', blockId: 'fb', type: 'Html' }],
+  });
+  const pageConfig = makePageConfig(dynamicBlock);
+  const context = createTestContext({ files: urlQueryEchoFiles() });
+  await resolveDynamicContent(context, { pageConfig, urlQuery: { $where: '1' } });
+  expect(dynamicBlock.slots.content.blocks[0].blockId).toBe('fb');
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(logger.warn).toHaveBeenCalledTimes(1);
+  expect(logger.warn.mock.calls[0][1]).toBe(
+    'Dynamic block "section_1" on page "page1" failed to resolve: Endpoint "resolve_section" refuses payload keys that start with "$". Found one at "urlQuery.$where".'
+  );
+});
+
+test('resolveDynamicContent answers a required Dynamic block with a URL query with "$" keys with a UserError', async () => {
+  const dynamicBlock = makeDynamicBlock({
+    properties: { endpointId: 'resolve_section', required: true },
+  });
+  const pageConfig = makePageConfig(dynamicBlock);
+  const context = createTestContext({ files: urlQueryEchoFiles() });
+  await expect(
+    resolveDynamicContent(context, { pageConfig, urlQuery: { $where: '1' } })
+  ).rejects.toThrow(UserError);
+});
+
+test('resolveDynamicContent leaves "$" keys in Dynamic params alone: the page config built them', async () => {
+  const dynamicBlock = makeDynamicBlock({
+    properties: { endpointId: 'resolve_section', params: { filter: { $in: ['a'] } } },
+  });
+  const pageConfig = makePageConfig(dynamicBlock);
+  const context = createTestContext({ files: urlQueryEchoFiles() });
+  await resolveDynamicContent(context, { pageConfig, urlQuery: {} });
+  expect(dynamicBlock.slots.content.blocks[0].blockId).toBe('generated');
+});
+
+test('resolveDynamicContent accepts a URL query with "$" keys when the endpoint allows urlQuery', async () => {
+  const dynamicBlock = makeDynamicBlock();
+  const pageConfig = makePageConfig(dynamicBlock);
+  const context = createTestContext({
+    files: urlQueryEchoFiles({ payloadOperators: { allow: ['urlQuery'] } }),
+  });
+  await resolveDynamicContent(context, { pageConfig, urlQuery: { $utm: 'x' } });
+  expect(dynamicBlock.slots.content.blocks[0].blockId).toBe('generated');
 });

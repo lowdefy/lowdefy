@@ -893,3 +893,39 @@ test('a request whose type its plugin says never writes is marked readOnly', () 
   );
   expect(readOnly).toEqual({ find: true, update: false });
 });
+
+function pageWithRequest(request) {
+  return {
+    pages: [
+      {
+        id: 'page_1',
+        type: 'Container',
+        auth,
+        requests: [{ id: 'my_request', type: 'Request', ...request }],
+      },
+    ],
+  };
+}
+
+test.each([
+  ['allow', 'allow'],
+  ['an allow path list', { allow: ['messages', 'context.schema'] }],
+  ['an allow path list with build markers', { allow: ['messages'], '~k': 'pages.0.requests.0' }],
+])('request payloadOperators %s is accepted', (_, payloadOperators) => {
+  const res = buildPages({ components: pageWithRequest({ payloadOperators }), context });
+  expect(res.pages[0].requests[0].payloadOperators).toEqual(payloadOperators);
+});
+
+test.each([
+  ['true', true],
+  ['another string', 'all'],
+  ['an array', ['messages']],
+  ['an object without allow', { paths: ['messages'] }],
+  ['an allow list with a number', { allow: ['messages', 1] }],
+  ['an allow string', { allow: 'messages' }],
+  ['an extra key', { allow: ['messages'], deny: ['x'] }],
+])('request payloadOperators %s throws', (_, payloadOperators) => {
+  expect(() => buildPages({ components: pageWithRequest({ payloadOperators }), context })).toThrow(
+    'Request "my_request" at page "page_1" "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.'
+  );
+});

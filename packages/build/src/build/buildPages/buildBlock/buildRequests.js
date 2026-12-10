@@ -19,6 +19,7 @@ import { ConfigError } from '@lowdefy/errors';
 
 import isReadOnlyRequest from '../../isReadOnlyRequest.js';
 import validateId from '../../../utils/validateId.js';
+import validatePayloadOperators from '../../validatePayloadOperators.js';
 import validateSharedPipelineWrite from '../../validateSharedPipelineWrite.js';
 import validateTenantNoneRead from '../../validateTenantNoneRead.js';
 import validateTenantPipelineEntry from '../../validateTenantPipelineEntry.js';
@@ -77,6 +78,12 @@ function buildRequest(request, pageContext) {
       { received: request.tenant, configKey }
     );
   }
+
+  validatePayloadOperators({
+    payloadOperators: request.payloadOperators,
+    location: `Request "${request.id}" at page "${pageId}"`,
+    configKey,
+  });
 
   validateTenantNoneRead({
     config: request,

@@ -28,6 +28,7 @@ import getConnection from '../connections/getConnection.js';
 import getConnectionConfig from '../connections/getConnectionConfig.js';
 import getRequestConfig from './getRequestConfig.js';
 import getRequestResolver from './getRequestResolver.js';
+import refusePayloadOperators from '../endpoints/refusePayloadOperators.js';
 import resolveTenancy from './resolveTenancy.js';
 import validateSchemas from './validateSchemas.js';
 
@@ -57,6 +58,13 @@ async function callRequest(context, { blockId, pageId, payload, requestId }) {
     configKey: requestConfig['~k'],
   });
   authorizeRequest(context, { requestConfig });
+  // The browser sent the payload, so it is held to the outside-caller rule before any
+  // operator reads it (refusePayloadOperators).
+  refusePayloadOperators({
+    payload: requestPayload,
+    allow: requestConfig.payloadOperators,
+    subject: `Request "${requestId}"`,
+  });
 
   const connection = getConnection(context, { connectionConfig });
   const requestResolver = getRequestResolver(context, { connection, requestConfig });

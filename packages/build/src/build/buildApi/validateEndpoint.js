@@ -19,6 +19,7 @@ import { cleanBuildArtifact, type } from '@lowdefy/helpers';
 import { ConfigError } from '@lowdefy/errors';
 
 import validateId from '../../utils/validateId.js';
+import validatePayloadOperators from '../validatePayloadOperators.js';
 import validateCronExpression from '../../utils/validateCronExpression.js';
 import getEnvironmentNames from '../../utils/getEnvironmentNames.js';
 
@@ -214,6 +215,19 @@ function validateEndpoint({ endpoint, index, checkDuplicateEndpointId, environme
       { configKey }
     );
   }
+  // A webhook body is another service's format and is never checked for "$" keys, so there is
+  // nothing for payloadOperators to allow.
+  if (isWebhook && !type.isNone(endpoint.payloadOperators)) {
+    throw new ConfigError(
+      `Endpoint "${endpoint.id}" declares both "webhook" and "payloadOperators". A webhook body is not checked for "$" keys, so there is nothing to allow.`,
+      { configKey }
+    );
+  }
+  validatePayloadOperators({
+    payloadOperators: endpoint.payloadOperators,
+    location: `Endpoint "${endpoint.id}"`,
+    configKey,
+  });
   validateLink({ endpoint, isWebhook, configKey });
   const validatePayload = compilePayloadSchema({ endpoint, configKey });
   if (type.isObject(endpoint.schedules)) {

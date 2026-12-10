@@ -230,3 +230,32 @@ test('writeRequests deletes request properties', async () => {
     ],
   });
 });
+
+test('writeRequests keeps payload checks in the request artifact and strips them from the page copy', async () => {
+  const request = {
+    id: 'request:page1:request1',
+    requestId: 'request1',
+    pageId: 'page1',
+    connectionId: 'connection1',
+    auth: { public: true },
+    type: 'Request',
+    payload: {},
+    payloadOperators: { allow: ['messages'] },
+    payloadSchema: { type: 'object', properties: { status: { enum: ['open'] } } },
+    properties: { key: 'value' },
+  };
+  const components = { pages: [{ id: 'page:page1', pageId: 'page1', requests: [request] }] };
+  await writeRequests({ components, context });
+  const artifact = JSON.parse(mockWriteBuildArtifact.mock.calls[0][1]);
+  expect(artifact.payloadOperators).toEqual({ allow: ['messages'] });
+  expect(artifact.payloadSchema).toEqual({
+    type: 'object',
+    properties: { status: { enum: ['open'] } },
+  });
+  expect(components.pages[0].requests[0]).toEqual({
+    id: 'request:page1:request1',
+    requestId: 'request1',
+    pageId: 'page1',
+    payload: {},
+  });
+});

@@ -1318,3 +1318,37 @@ test('detached run refuses an outside caller payload that violates the target pa
     })
   ).rejects.toThrow(UserError);
 });
+
+test('detached run refuses "$" keys from an outside caller and passes them from a detached CallApi', async () => {
+  const readConfigFile = vi.fn((path) => {
+    if (path === 'api/echo_child.json') {
+      return {
+        endpointId: 'echo_child',
+        type: 'Api',
+        auth: { public: false },
+        routine: { ':return': { _payload: 'filter' } },
+      };
+    }
+    return null;
+  });
+  const context = testContext({ logger, operators: operatorsServer, readConfigFile });
+  const principal = { user: serializer.serialize(null), system: true };
+  const payload = serializer.serialize({ filter: { status: { $in: ['open'] } } });
+  await expect(
+    runDetachedEndpoint(context, {
+      endpointId: 'echo_child',
+      outsideCaller: true,
+      payload,
+      principal,
+    })
+  ).rejects.toThrow(
+    'Endpoint "echo_child" refuses payload keys that start with "$". Found one at "filter.status.$in".'
+  );
+  const result = await runDetachedEndpoint(context, {
+    endpointId: 'echo_child',
+    payload,
+    principal,
+  });
+  expect(result.success).toBe(true);
+  expect(result.response).toEqual({ status: { $in: ['open'] } });
+});

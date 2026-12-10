@@ -280,3 +280,74 @@ test('invokeEndpoint rejects a payload the calling config built that violates th
   });
   expect(result.response).toBe('hi');
 });
+
+function createEchoContext({ payloadOperators } = {}) {
+  return createTestContext({
+    endpointConfigs: {
+      target: {
+        endpointId: 'target',
+        type: 'Api',
+        payloadOperators,
+        routine: { ':return': { _payload: true } },
+      },
+    },
+  });
+}
+
+test('invokeEndpoint refuses "$" keys in an outside caller payload with a UserError', async () => {
+  const context = createEchoContext();
+  const payloads = [
+    { id: { $ne: null } },
+    { a: { b: { c: { $gt: '' } } } },
+    { ids: ['a', { $regex: '.*' }] },
+  ];
+  for (const payload of payloads) {
+    await expect(
+      invokeEndpoint(context, {
+        endpointId: 'target',
+        payload,
+        endpointDepth: 0,
+        outsideCaller: true,
+      })
+    ).rejects.toBeInstanceOf(UserError);
+  }
+  await expect(
+    invokeEndpoint(context, {
+      endpointId: 'target',
+      payload: payloads[0],
+      endpointDepth: 0,
+      outsideCaller: true,
+    })
+  ).rejects.toThrow(
+    'Endpoint "target" refuses payload keys that start with "$". Found one at "id.$ne".'
+  );
+});
+
+test('invokeEndpoint passes "$" keys in a payload the app config built', async () => {
+  const context = createEchoContext();
+  const payload = { filter: { status: { $in: ['open'] } }, rows: [{ $set: { a: 1 } }] };
+  const result = await invokeEndpoint(context, { endpointId: 'target', payload, endpointDepth: 0 });
+  expect(result.response).toEqual(payload);
+});
+
+test('invokeEndpoint passes "$" keys from an outside caller under the endpoint payloadOperators', async () => {
+  const allowAll = createEchoContext({ payloadOperators: 'allow' });
+  const query = { $or: [{ a: { $gt: 1 } }] };
+  const result = await invokeEndpoint(allowAll, {
+    endpointId: 'target',
+    payload: { query },
+    endpointDepth: 0,
+    outsideCaller: true,
+  });
+  expect(result.response).toEqual({ query });
+
+  const allowPaths = createEchoContext({ payloadOperators: { allow: ['messages'] } });
+  await expect(
+    invokeEndpoint(allowPaths, {
+      endpointId: 'target',
+      payload: { messages: [{ input: { $gt: 1 } }], conversationId: { $ne: null } },
+      endpointDepth: 0,
+      outsideCaller: true,
+    })
+  ).rejects.toThrow('Found one at "conversationId.$ne".');
+});

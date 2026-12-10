@@ -29,6 +29,31 @@ const ignoreBuildChecksSchema = {
   ],
 };
 
+// A request's or endpoint's opt-out from the refusal of "$" keys in a payload an outside
+// caller sent: 'allow' for the whole payload, or { allow: [paths] } for named dot paths.
+function payloadOperatorsSchema({ subject }) {
+  const message = `${subject} "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.`;
+  return {
+    description:
+      'Accept payload keys that start with "$" from outside callers. By default a payload a caller sends from outside (a page, an API, MCP or agent tool, a link) is refused with a 400 when any object key at any depth starts with "$", since such a key turns a value read with _payload into a MongoDB operator. "allow" accepts them in the whole payload, for a query builder sending MongoDB syntax. { allow: [paths] } accepts them only under the named dot paths, for relayed data that is stored and never used as a query; a path through an array applies to every element.',
+    anyOf: [
+      { const: 'allow' },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['allow'],
+        properties: {
+          allow: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+    ],
+    errorMessage: { _: message },
+  };
+}
+
 const apiScheduleSchema = {
   type: 'object',
   additionalProperties: false,
@@ -2208,6 +2233,7 @@ export default {
             type: 'Api endpoint "description" should be a string.',
           },
         },
+        payloadOperators: payloadOperatorsSchema({ subject: 'Api endpoint' }),
         payloadSchema: {
           type: 'object',
           description:
@@ -3043,6 +3069,7 @@ export default {
             enum: 'Request "offline" only accepts "queue".',
           },
         },
+        payloadOperators: payloadOperatorsSchema({ subject: 'Request' }),
         tenant: {
           enum: ['none', 'authored'],
           errorMessage: {

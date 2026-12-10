@@ -15,7 +15,7 @@
 */
 
 import { vi, beforeEach, describe, expect, test } from 'vitest';
-import { ConfigError } from '@lowdefy/errors';
+import { ConfigError, UserError } from '@lowdefy/errors';
 
 import callAgent from './callAgent.js';
 import testContext from '../../test/testContext.js';
@@ -1223,5 +1223,65 @@ describe('redact', () => {
     const { context, mockResolver } = setup({});
     await callAgent(context, { agentId: 'my-agent', pageId: 'p', messages });
     expect(mockResolver.mock.calls[0][0].properties.messages).toBe(messages);
+  });
+});
+
+describe('callAgent refuses "$" keys in the page values the browser sent', () => {
+  function createAgentContext() {
+    const mockResolver = vi.fn().mockResolvedValue({ response: {} });
+    const agentConfig = {
+      auth: { public: true },
+      agentId: 'my-agent',
+      id: 'agent:my-agent',
+      type: 'ClaudeAgent',
+      connectionId: 'my-anthropic',
+      tools: [],
+      properties: {},
+    };
+    const connectionConfig = {
+      connectionId: 'my-anthropic',
+      id: 'connection:my-anthropic',
+      type: 'Anthropic',
+      properties: {},
+    };
+    const context = testContext({
+      logger,
+      readConfigFile: createMockReadConfigFile({ agentConfig, connectionConfig }),
+      connections: {
+        Anthropic: { create: vi.fn().mockReturnValue({}), requests: {} },
+      },
+      user: { id: 'user_1' },
+    });
+    context.agents = { ClaudeAgent: { resolver: mockResolver, schema: {} } };
+    return { context, mockResolver };
+  }
+
+  test.each([
+    ['urlQuery', { urlQuery: { id: { $ne: null } } }, 'urlQuery.id.$ne'],
+    ['pathParams', { pathParams: { a: { b: { c: { $gt: '' } } } } }, 'pathParams.a.b.c.$gt'],
+    ['sharedState', { sharedState: { ids: ['a', { $regex: '.*' }] } }, 'sharedState.ids[1].$regex'],
+  ])('in %s, before the agent loads', async (_, values, path) => {
+    const { context, mockResolver } = createAgentContext();
+    const call = callAgent(context, {
+      agentId: 'my-agent',
+      pageId: 'my-page',
+      messages: [],
+      ...values,
+    });
+    await expect(call).rejects.toThrow(UserError);
+    await expect(call).rejects.toThrow(
+      `Agent "my-agent" refuses payload keys that start with "$". Found one at "${path}".`
+    );
+    expect(context.readConfigFile).not.toHaveBeenCalledWith('agents/my-agent.json');
+    expect(mockResolver).not.toHaveBeenCalled();
+  });
+
+  test('but not in messages, which are chat data', async () => {
+    const { context, mockResolver } = createAgentContext();
+    const messages = [{ role: 'assistant', parts: [{ type: 'tool', input: { $gt: 1 } }] }];
+    await callAgent(context, { agentId: 'my-agent', pageId: 'my-page', messages });
+    expect(mockResolver).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: expect.objectContaining({ messages }) })
+    );
   });
 });

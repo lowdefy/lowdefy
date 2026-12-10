@@ -19,6 +19,7 @@ import { createLiteralData } from '@lowdefy/operators';
 
 import authorizeApiEndpoint from './authorizeApiEndpoint.js';
 import getEndpointConfig from './getEndpointConfig.js';
+import refusePayloadOperators from './refusePayloadOperators.js';
 import runRoutine from './runRoutine.js';
 import validatePayload from './validatePayload.js';
 
@@ -44,6 +45,16 @@ async function invokeEndpoint(
   authorizeApiEndpoint(context, { endpointConfig });
 
   const childPayload = payload ?? {};
+  // A payload the app's own config built (a CallApi step, a hook) may hold "$" keys; one an
+  // outside caller sent (an agent's tool call, a websocket subscriber) may not
+  // (refusePayloadOperators).
+  if (outsideCaller) {
+    refusePayloadOperators({
+      payload: childPayload,
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointId}"`,
+    });
+  }
   // The calling config built the payload, except an agent's tool call, whose
   // model did (outsideCaller): see validatePayload.
   validatePayload({ endpointConfig, payload: childPayload, outsideCaller });
