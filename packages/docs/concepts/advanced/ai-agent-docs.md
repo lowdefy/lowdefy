@@ -241,7 +241,7 @@ cli:
     allowWriteRequests: true
 ```
 
-A call that names a [data set](/journey-data-sets) with `data` needs no opt-in. It runs on that data set's own database, and a request that would reach an outside service (an HTTP call, a mail send) is recorded rather than sent, exactly as in a journey, so nothing it does reaches your dev data or anyone outside.
+A call that names a [data set](/journey-data-sets) with `data` needs no opt-in. It runs on that data set's own database, and a request that would reach an outside service (an HTTP call, a mail send, an AI provider request) is recorded rather than sent, exactly as in a journey. A routine that runs an agent fails on a data set: the agent would call its model provider and MCP servers itself, and a data set has no request of its own to record. Run such a routine without `data`, with the opt-in.
 
 ## Running endpoints
 

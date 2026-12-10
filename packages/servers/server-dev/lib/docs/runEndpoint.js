@@ -29,8 +29,9 @@ import withDataSession from './withDataSession.js';
 // can read, write and call other endpoints - so running one on the dev
 // server's own databases needs the app's explicit opt-in via lowdefy.yaml's
 // cli.agentTools.allowWriteRequests. A run on a data set needs none: it reads
-// and writes only that data set's databases, and a request that would reach an
-// outside service is recorded rather than sent (createSessionConnections).
+// and writes only that data set's databases, a request that would reach an
+// outside service is recorded rather than sent, and an agent, which would call
+// its model provider and MCP servers itself, fails (createSessionConnections).
 // Never throws for outcomes an agent should reason about: refusals, a :reject
 // or :throw in the routine, and faults that escape callEndpoint (auth
 // refusals, missing connections, InternalApi endpoints) all come back as data.

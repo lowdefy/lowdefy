@@ -123,7 +123,7 @@ const devToolDefinitions = {
 
   lowdefy_run_request: {
     description:
-      'Execute a request in dev with a test payload to verify the data shape a page receives. The page is built first when it changed since its last build, so the request that runs is the one in the config now; a page that fails to build is refused with its build errors. Read-only request types (checkRead: true) always run; others need a data set (data) or cli.agentTools.allowWriteRequests. A response too large to return inline is written in full to responseFile.' +
+      'Execute a request in dev with a test payload to verify the data shape a page receives. The page is built first when it changed since its last build, so the request that runs is the one in the config now; a page that fails to build is refused with its build errors. Read-only request types always run; others need a data set (data) or cli.agentTools.allowWriteRequests. A response too large to return inline is written in full to responseFile.' +
       CALLER_NOTE,
     inputSchema: {
       pageId: z.string().describe('The page the request is defined on.'),
