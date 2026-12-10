@@ -90,12 +90,17 @@ _ref:
                 payload: { mode: full }
               - cron: '*/15 * * * *'
                 payload: { mode: incremental }
+            payloadSchema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { enum: [full, incremental] }
             routine:
               - id: purge
                 type: MongoDBDeleteMany
                 connectionId: conversations
                 properties:
-                  filter: { updatedAt: { $lt: { _payload: cutoff } } }
+                  filter: { stale: true, purge_mode: { _payload: mode } }
             ```
 
             Each schedule becomes a cron job pointing at `/api/cron/<endpointId>`. When it fires, Vercel makes a GET request to that path and the Hono app runs the endpoint's routine with the matching schedule's `payload` (available as `_payload`).

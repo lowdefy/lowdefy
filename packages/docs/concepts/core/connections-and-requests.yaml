@@ -136,6 +136,7 @@ _ref:
                 Take this request on a public page:
 
                 ```yaml
+                # Unsafe: no payloadSchema. Do not copy.
                 id: get_invitation
                 type: MongoDBFindOne
                 connectionId: invitations
