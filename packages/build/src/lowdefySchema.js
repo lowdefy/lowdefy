@@ -3070,6 +3070,14 @@ export default {
           },
         },
         payloadOperators: payloadOperatorsSchema({ subject: 'Request' }),
+        payloadSchema: {
+          type: 'object',
+          description:
+            'JSON Schema the request payload must satisfy, checked on the server before any operator in the request runs. A payload that does not match is refused. Type each value the request reads with _payload: an enum for a status or field name, a pattern such as "^[^$]" for a string used in a pipeline, and additionalProperties: false for an object used as a filter.',
+          errorMessage: {
+            type: 'Request "payloadSchema" should be an object.',
+          },
+        },
         tenant: {
           enum: ['none', 'authored'],
           errorMessage: {

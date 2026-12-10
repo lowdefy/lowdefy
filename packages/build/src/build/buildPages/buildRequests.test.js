@@ -929,3 +929,38 @@ test.each([
     'Request "my_request" at page "page_1" "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.'
   );
 });
+
+test('request payloadSchema that ajv can compile is kept on the request', () => {
+  const payloadSchema = {
+    type: 'object',
+    properties: { id: { type: 'string' } },
+    required: ['id'],
+    additionalProperties: false,
+  };
+  const res = buildPages({ components: pageWithRequest({ payloadSchema }), context });
+  expect(res.pages[0].requests[0].payloadSchema).toEqual(payloadSchema);
+});
+
+test('request payloadSchema that ajv cannot compile throws at the request location', () => {
+  const components = pageWithRequest({
+    payloadSchema: { type: 'banana' },
+    '~k': 'pages.0.requests.0',
+  });
+  let error;
+  try {
+    buildPages({ components, context });
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error.name).toBe('ConfigError');
+  expect(error.message).toMatch(
+    /^Request "my_request" at page "page_1" payloadSchema is not a valid JSON Schema: schema is invalid: data\/type/
+  );
+  expect(error.configKey).toBe('pages.0.requests.0');
+});
+
+test('request payloadSchema that is not an object throws', () => {
+  expect(() =>
+    buildPages({ components: pageWithRequest({ payloadSchema: 'string' }), context })
+  ).toThrow('Request "my_request" at page "page_1" payloadSchema should be an object.');
+});

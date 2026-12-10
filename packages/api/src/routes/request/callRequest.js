@@ -30,6 +30,7 @@ import getRequestConfig from './getRequestConfig.js';
 import getRequestResolver from './getRequestResolver.js';
 import refusePayloadOperators from '../endpoints/refusePayloadOperators.js';
 import resolveTenancy from './resolveTenancy.js';
+import validateRequestPayload from './validateRequestPayload.js';
 import validateSchemas from './validateSchemas.js';
 
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
@@ -65,6 +66,7 @@ async function callRequest(context, { blockId, pageId, payload, requestId }) {
     allow: requestConfig.payloadOperators,
     subject: `Request "${requestId}"`,
   });
+  validateRequestPayload({ requestConfig, payload: requestPayload });
 
   const connection = getConnection(context, { connectionConfig });
   const requestResolver = getRequestResolver(context, { connection, requestConfig });

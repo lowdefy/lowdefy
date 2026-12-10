@@ -1203,3 +1203,84 @@ test('callRequest passes a serialized Date in the payload', async () => {
   });
   expect(mockTestRequest.mock.calls[0][0].request.at).toEqual(new Date(1767225600000));
 });
+
+const idSchema = {
+  type: 'object',
+  properties: { id: { type: 'string' } },
+  required: ['id'],
+  additionalProperties: false,
+};
+
+test('callRequest checks the payload against the request payloadSchema before any operator runs', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        '~k': 'pages.0.requests.0',
+        payloadSchema: idSchema,
+        properties: { id: { _payload: 'id' } },
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const res = await callRequest(context, { ...defaultParams, payload: { id: 'a' } });
+  expect(res.response.request).toEqual({ id: 'a' });
+
+  const refusals = [
+    [{}, "at (root): must have required property 'id'."],
+    [{ id: 1 }, 'at /id: must be string.'],
+    [{ id: 'a', x: 1 }, 'at (root): must NOT have additional properties (x).'],
+  ];
+  for (const [payload, detail] of refusals) {
+    let error;
+    try {
+      await callRequest(context, { ...defaultParams, payload });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    expect(error.message).toBe(
+      `Payload for request "requestId" does not match its payloadSchema ${detail}`
+    );
+    expect(error.configKey).toBe('pages.0.requests.0');
+  }
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest refuses a payload outside the request payloadSchema enum and pattern', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadSchema: {
+          type: 'object',
+          properties: {
+            status: { enum: ['open', 'closed'] },
+            field: { type: 'string', pattern: '^[^$]' },
+          },
+        },
+        properties: {},
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { status: 'pending' } })
+  ).rejects.toThrow(
+    'Payload for request "requestId" does not match its payloadSchema at /status: must be equal to one of the allowed values (open, closed).'
+  );
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { field: '$password_hash' } })
+  ).rejects.toThrow(
+    'Payload for request "requestId" does not match its payloadSchema at /field: must match pattern "^[^$]".'
+  );
+  await callRequest(context, { ...defaultParams, payload: { status: 'open', field: 'name' } });
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest refuses "$" keys before it checks the payloadSchema', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig({ payloadSchema: idSchema }) })
+  );
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { id: { $ne: null } } })
+  ).rejects.toThrow(UserError);
+});
