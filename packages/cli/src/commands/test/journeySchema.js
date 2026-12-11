@@ -247,11 +247,18 @@ const properties = {
       pattern: 'Journey "description" should be at most 60 words.',
     },
   },
+  // A page id, not a URL: a path, query or fragment written here would reach the page route as
+  // part of the id, as a goto's string would (validateGoto refuses that too).
   pageId: {
     type: 'string',
+    pattern: '^[^/?#][^?#]*$',
     description:
       'The page the journey opens. Left out, the journey opens no page and runs only call, request, as, wait: { ms } and expect on error, status, calls or db.',
-    errorMessage: { type: 'Journey "pageId" should be a string.' },
+    errorMessage: {
+      type: 'Journey "pageId" should be a string.',
+      pattern:
+        'Journey "pageId" should be a page id, not a URL. Write urlQuery and urlHash beside it for a page opened with a query or a fragment, e.g. pageId: magic-link with urlHash: { token: abc }.',
+    },
   },
   // Must match the data set name pattern in @lowdefy/node-utils.
   data: {

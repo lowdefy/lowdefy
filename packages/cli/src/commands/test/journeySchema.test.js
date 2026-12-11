@@ -210,6 +210,20 @@ test('journeySchema rejects a missing name and a non-string pageId', () => {
   ).toContain('Journey "pageId" should be a string.');
 });
 
+test('journeySchema refuses a pageId written as a URL, pointing to urlQuery and urlHash', () => {
+  ['/magic-link', 'magic-link#token=abc', 'invoice?id=1'].forEach((pageId) => {
+    expect(
+      validateJourney({ journey: { name: 'n', pageId, steps: [{ click: 'a' }] } }).message
+    ).toContain(
+      'Journey "pageId" should be a page id, not a URL. Write urlQuery and urlHash beside it'
+    );
+  });
+  expect(
+    validateJourney({ journey: { name: 'n', pageId: 'support/inbox', steps: [{ click: 'a' }] } })
+      .valid
+  ).toBe(true);
+});
+
 function words(count) {
   return Array.from({ length: count }, (_, index) => `word${index}`).join(' ');
 }

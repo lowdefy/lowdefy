@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { vi, beforeEach, expect, test } from 'vitest';
-import { buildPagePath, isTraceId } from '@lowdefy/helpers';
+import { buildPagePath, isTraceId, type } from '@lowdefy/helpers';
 import { acquireMachineSlot } from '@lowdefy/node-utils';
 
 // getBrowser.js is mocked so no Chromium is needed; the fake page below stands
@@ -31,8 +31,10 @@ const mockGetBrowser = vi.fn();
 vi.doMock('./getBrowser.js', () => ({
   getBrowser: mockGetBrowser,
   openPage: mockOpenPage,
-  buildPageUrl: ({ origin, pageId, path, pathParams }) =>
-    `${origin}/${buildPagePath({ pageId, path, pathParams })}`,
+  buildPageUrl: ({ origin, pageId, path, pathParams, urlHash }) =>
+    `${origin}/${buildPagePath({ pageId, path, pathParams })}${
+      type.isNone(urlHash) ? '' : `#${new URLSearchParams(urlHash)}`
+    }`,
 }));
 // The route table the skeleton build writes; a page it does not hold has no pattern.
 const mockReadPagePath = vi.fn(() => undefined);
@@ -174,6 +176,7 @@ function createPage({ window = createLowdefyWindow(), url = 'http://localhost:32
     title: vi.fn(async () => page.documentTitle),
     goBack: vi.fn(async () => null),
     goto: vi.fn(async () => null),
+    reload: vi.fn(async () => null),
     keyboard: { press: vi.fn(async (key) => page.presses.push(key)) },
     screenshot: vi.fn(async () => {
       page.screenshotCount += 1;
@@ -2082,6 +2085,28 @@ test('runJourney goto loads the page and settles on the page the app shows', asy
     { deadline: expect.any(Number) },
     { deadline: expect.any(Number) },
   ]);
+});
+
+test('runJourney goto reloads the page when only its fragment changes, so onMount reads the new hash', async () => {
+  const page = createPage({ url: 'http://localhost:3227/magic-link' });
+  openWith(page);
+
+  const result = await runJourney({
+    origin,
+    pageId: 'magic-link',
+    steps: [
+      { goto: { pageId: 'magic-link', urlHash: { token: 'abc' } } },
+      { goto: { pageId: 'home', urlHash: { token: 'abc' } } },
+    ],
+  });
+
+  expect(result.passed).toBe(true);
+  expect(page.goto.mock.calls.map((call) => call[0])).toEqual([
+    'http://localhost:3227/magic-link#token=abc',
+    'http://localhost:3227/home#token=abc',
+  ]);
+  // Only the first goto stays on the page's URL; the second loads another page.
+  expect(page.reload.mock.calls).toEqual([[{ waitUntil: 'load', timeout: 15000 }]]);
 });
 
 const ROUTES = { ticket: 'tickets/{space}/{ticket_id}' };

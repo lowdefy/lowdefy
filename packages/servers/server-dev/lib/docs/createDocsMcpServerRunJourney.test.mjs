@@ -192,7 +192,7 @@ test('MCP lowdefy_run_journey refuses a _ref or _case left in the journey, point
   await client.close();
 });
 
-test('MCP lowdefy_run_journey refuses a case table and a placeholder in pathParams or urlQuery', async () => {
+test('MCP lowdefy_run_journey refuses a case table and a placeholder in pathParams, urlQuery or urlHash', async () => {
   const client = await connectClient();
 
   const cases = await client.callTool({
@@ -234,6 +234,13 @@ test('MCP lowdefy_run_journey refuses a case table and a placeholder in pathPara
   });
   expect(urlQuery.isError).toBe(true);
   expect(urlQuery.content[0].text).toContain('Journey "urlQuery.id" is a _ref');
+
+  const urlHash = await client.callTool({
+    name: 'lowdefy_run_journey',
+    arguments: { pageId: 'magic-link', urlHash: { token: { _case: 'token' } }, steps: [] },
+  });
+  expect(urlHash.isError).toBe(true);
+  expect(urlHash.content[0].text).toContain('Journey "urlHash.token" is a _case');
   expect(mockRunJourney).not.toHaveBeenCalled();
   await client.close();
 });

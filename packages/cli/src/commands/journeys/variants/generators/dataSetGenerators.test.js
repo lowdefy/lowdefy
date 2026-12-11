@@ -19,6 +19,7 @@ import roleGranted from './roleGranted.js';
 import tenant from './tenant.js';
 import tenantCalls from './tenantCalls.js';
 import volume from './volume.js';
+import buildVariantJourney from '../buildVariantJourney.js';
 import { expect, test } from 'vitest';
 
 const dataSet = {
@@ -250,6 +251,7 @@ test('tenantCalls sends each write the page sent as an outsider and checks the n
         pageId: undefined,
         pathParams: undefined,
         urlQuery: undefined,
+        urlHash: undefined,
       },
       steps: [
         {
@@ -293,6 +295,20 @@ test('tenantCalls finds the row a payload names, not the first row of the organi
     collections: { tickets: 'tickets' },
   });
   expect(variant.steps[1].expect.db.match).toEqual({ _id: 't2' });
+});
+
+test('a tenantCalls variant opens no page, so it drops the urlHash of the journey it varies', () => {
+  const journey = { ...closeTicket, urlHash: { token: 'abc' } };
+  const [variant] = tenantCalls({
+    journey,
+    dataSet,
+    exercised: closeExercised,
+    calls: closeCalls,
+    collections: { tickets: 'tickets' },
+  });
+  const built = buildVariantJourney({ journey, variant });
+  expect(built).not.toHaveProperty('pageId');
+  expect(built).not.toHaveProperty('urlHash');
 });
 
 test('tenantCalls does not replay a detached call a routine made, which the page never sent', () => {

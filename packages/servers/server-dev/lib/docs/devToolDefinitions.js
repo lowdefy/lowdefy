@@ -336,6 +336,10 @@ const devToolDefinitions = {
         .record(z.string(), z.any())
         .optional()
         .describe('Query params to open the page with, read by _url_query, e.g. {"id": "1"}.'),
+      urlHash: z
+        .record(z.string(), z.any())
+        .optional()
+        .describe('Fragment params, read by _url_hash.'),
       timeout: z
         .number()
         .int()

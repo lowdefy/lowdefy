@@ -152,6 +152,7 @@ function tenantCalls({ journey, dataSet, exercised, calls, collections = {} }) {
         pageId: undefined,
         pathParams: undefined,
         urlQuery: undefined,
+        urlHash: undefined,
       },
       steps,
     },
