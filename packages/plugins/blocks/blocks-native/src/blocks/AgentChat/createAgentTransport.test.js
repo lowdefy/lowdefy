@@ -37,17 +37,19 @@ function sse(chunks) {
 function setup({ answer = [], sharedState = null, sharedStateReadOnly = false, ...rest } = {}) {
   const streamFetch = vi.fn(async () => sse(answer));
   const onRequest = vi.fn();
+  const requestRef = { current: null };
   const transport = createAgentTransport({
     agentId: 'support/assistant',
     conversationId: 'acme_1 2',
     onRequest,
     pageId: 'atlas',
+    requestRef,
     sharedStateRef: { current: sharedState },
     sharedStateReadOnlyRef: { current: sharedStateReadOnly },
     streamFetch,
     ...rest,
   });
-  return { onRequest, streamFetch, transport };
+  return { onRequest, requestRef, streamFetch, transport };
 }
 
 const userMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] };
@@ -169,6 +171,41 @@ test('the streamed answer parses into a message whose text, reasoning and tool c
     { type: 'step-start' },
     expect.objectContaining({ type: 'text', text: 'Two hits.', state: 'done' }),
   ]);
+});
+
+test('a request that receives only the stream framing has received no reply', async () => {
+  const { requestRef, transport } = setup({
+    answer: [
+      { type: 'start', messageId: 'a1' },
+      { type: 'start-step' },
+      { type: 'message-metadata', messageMetadata: { model: 'm' } },
+      { type: 'data-progress', data: { step: 1 }, transient: true },
+      { type: 'finish-step' },
+      { type: 'finish' },
+    ],
+  });
+  await collect(await send(transport));
+  expect(requestRef.current).toEqual({ replyReceived: false, left: false });
+});
+
+test('a request that receives text or a data part kept in the message has received a reply', async () => {
+  const text = setup({
+    answer: [
+      { type: 'start', messageId: 'a1' },
+      { type: 'text-start', id: 't1' },
+      { type: 'text-end', id: 't1' },
+    ],
+  });
+  await collect(await send(text.transport));
+  expect(text.requestRef.current.replyReceived).toBe(true);
+  const data = setup({
+    answer: [
+      { type: 'start', messageId: 'a1' },
+      { type: 'data-chat-title', data: { title: 'Payroll' } },
+    ],
+  });
+  await collect(await send(data.transport));
+  expect(data.requestRef.current.replyReceived).toBe(true);
 });
 
 test('the transport raises the server error of a refused chat', async () => {

@@ -34,6 +34,7 @@ import getPageStateUpdates from './getPageStateUpdates.js';
 import getTimelineColors from '../ActivityTimeline/getTimelineColors.js';
 import { hasVisibleContent } from './messageParts.js';
 import meta from './meta.js';
+import recordRequestFinish from './recordRequestFinish.js';
 import replayableMessages from './replayableMessages.js';
 import showMessageMenu from './showMessageMenu.js';
 import ThinkingIndicator from './ThinkingIndicator.js';
@@ -111,6 +112,9 @@ function AgentChat({
   const pendingToolCallsRef = useRef(new Set());
   const statusRef = useRef('ready');
   const finishMetaRef = useRef(null);
+  // The request in flight, set by the transport as each request is sent. Until the first send it
+  // holds a request that has received nothing.
+  const requestRef = useRef({ replyReceived: false, left: false });
   const chatRef = useRef(null);
   const sendingRef = useRef(false);
 
@@ -142,6 +146,7 @@ function AgentChat({
           threadsRef.current.onRequest({ conversationId, messages: sent, trigger }),
         pageId,
         pathParams,
+        requestRef,
         sharedStateRef,
         sharedStateReadOnlyRef,
         streamFetch: methods.streamFetch,
@@ -196,11 +201,7 @@ function AgentChat({
       methods.triggerEvent({ name: 'onError', event: { message: error.message } });
     },
     onFinish: (options) => {
-      finishMetaRef.current = {
-        finishReason: options.finishReason,
-        isAbort: options.isAbort,
-        isDisconnect: options.isDisconnect,
-      };
+      recordRequestFinish({ options, finishMetaRef, requestRef });
       if (!options.isError) {
         threadsRef.current.onReplyFinished(options.messages);
       }
@@ -282,6 +283,16 @@ function AgentChat({
     externalIdsRef.current = collectExternalEventIds(replayable);
     setMessages(replayable);
   }, [conversationId, externalMessages, setMessages, withoutDeadToolCalls]);
+
+  // A conversation switch makes useChat stop the reply still streaming into the thread being
+  // left, and that request's onFinish runs after the switch: it is marked as left first, so it
+  // records nothing for this thread's onMessageComplete.
+  useEffect(
+    () => () => {
+      requestRef.current.left = true;
+    },
+    [conversationId]
+  );
 
   useAgentEvents({ conversationId, externalIdsRef, finishMetaRef, messages, methods, status });
 
