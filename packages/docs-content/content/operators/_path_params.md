@@ -75,6 +75,12 @@ requests:
     payload:
       ticket_id:
         _path_params: ticket_id
+    payloadSchema:
+      type: object
+      required: [ticket_id]
+      properties:
+        ticket_id:
+          type: string
     properties:
       query:
         _id:

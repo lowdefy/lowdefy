@@ -16,6 +16,7 @@
 
 import { vi, beforeEach, describe, expect, test } from 'vitest';
 import { AuthenticationError, ConfigError, UserError } from '@lowdefy/errors';
+import { operatorsServer } from '@lowdefy/operators-js';
 
 import callEndpoint from './callEndpoint.js';
 import testContext from '../../test/testContext.js';
@@ -635,4 +636,96 @@ describe('a page call from another build', () => {
       await expect(call).rejects.toThrow(AuthenticationError);
     }
   );
+});
+
+function lookupReadConfigFile({ payloadOperators, async = false } = {}) {
+  return vi.fn((path) => {
+    if (path === 'api/lookup.json') {
+      return {
+        endpointId: 'lookup',
+        type: 'Api',
+        auth: { public: true },
+        async,
+        payloadOperators,
+        routine: { ':return': { _payload: true } },
+      };
+    }
+    return null;
+  });
+}
+
+describe('callEndpoint refuses "$" keys in the payload', () => {
+  const payloads = [
+    { id: { $ne: null } },
+    { a: { b: { c: { $gt: '' } } } },
+    { ids: ['a', { $regex: '.*' }] },
+  ];
+
+  test.each([
+    ['a page CallAPI', { blockId: 'blockId', pageId: 'pageId' }],
+    ['an API client', {}],
+    ['an MCP tool call', { blockId: '_mcp', pageId: '_mcp', outsideCaller: true }],
+  ])('from %s with a UserError before the routine runs', async (_, caller) => {
+    const waitUntil = vi.fn();
+    const context = testContext({
+      logger,
+      operators: operatorsServer,
+      readConfigFile: lookupReadConfigFile({ async: true }),
+      user: { id: 'user_1' },
+    });
+    context.waitUntil = waitUntil;
+    for (const payload of payloads) {
+      await expect(
+        callEndpoint(context, { ...caller, endpointId: 'lookup', payload })
+      ).rejects.toThrow(UserError);
+    }
+    await expect(
+      callEndpoint(context, { ...caller, endpointId: 'lookup', payload: payloads[0] })
+    ).rejects.toThrow(
+      'Endpoint "lookup" refuses payload keys that start with "$". Found one at "id.$ne".'
+    );
+    expect(waitUntil).not.toHaveBeenCalled();
+  });
+
+  test('passes them when the endpoint sets payloadOperators allow', async () => {
+    const context = testContext({
+      logger,
+      operators: operatorsServer,
+      readConfigFile: lookupReadConfigFile({ payloadOperators: 'allow' }),
+      user: { id: 'user_1' },
+    });
+    const result = await callEndpoint(context, {
+      blockId: 'blockId',
+      endpointId: 'lookup',
+      pageId: 'pageId',
+      payload: { query: { $or: [{ a: { $gt: 1 } }] } },
+    });
+    expect(result.success).toBe(true);
+    expect(result.response).toEqual({ query: { $or: [{ a: { $gt: 1 } }] } });
+  });
+
+  test('passes them under allowed paths and refuses them elsewhere', async () => {
+    const context = testContext({
+      logger,
+      operators: operatorsServer,
+      readConfigFile: lookupReadConfigFile({ payloadOperators: { allow: ['messages'] } }),
+      user: { id: 'user_1' },
+    });
+    const messages = [{ input: { $gt: 1 } }];
+    const result = await callEndpoint(context, {
+      blockId: 'blockId',
+      endpointId: 'lookup',
+      pageId: 'pageId',
+      payload: { messages },
+    });
+    expect(result.response).toEqual({ messages });
+    await expect(
+      callEndpoint(context, {
+        blockId: 'blockId',
+        endpointId: 'lookup',
+        pageId: 'pageId',
+        payload: { messages, conversationId: { $ne: null } },
+      })
+    ).rejects.toThrow('Found one at "conversationId.$ne".');
+  });
 });

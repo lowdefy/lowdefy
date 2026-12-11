@@ -3261,3 +3261,52 @@ test('buildRefs does not warn when an unset _build.env variable has a default', 
   expect(context.warnings).toEqual([]);
   context.warnings = undefined;
 });
+
+test('buildRefs carries a shared request payloadSchema with its vars, as it carries payload', async () => {
+  const files = [
+    {
+      path: 'lowdefy.yaml',
+      content: `
+pages:
+  - id: tickets
+    type: Box
+    requests:
+      - _ref:
+          path: shared/set_status.yaml
+          vars:
+            statuses:
+              - open
+              - closed
+`,
+    },
+    {
+      path: 'shared/set_status.yaml',
+      content: `
+id: set_status
+type: MongoDBUpdateOne
+connectionId: tickets
+payload:
+  status:
+    _state: status
+payloadSchema:
+  type: object
+  properties:
+    status:
+      enum:
+        _var: statuses
+  required:
+    - status
+  additionalProperties: false
+`,
+    },
+  ];
+  mockReadConfigFile.mockImplementation(readConfigFileMockImplementation(files));
+  const res = await buildRefs({ context });
+  expect(res.pages[0].requests[0].payload).toEqual({ status: { _state: 'status' } });
+  expect(res.pages[0].requests[0].payloadSchema).toEqual({
+    type: 'object',
+    properties: { status: { enum: ['open', 'closed'] } },
+    required: ['status'],
+    additionalProperties: false,
+  });
+});

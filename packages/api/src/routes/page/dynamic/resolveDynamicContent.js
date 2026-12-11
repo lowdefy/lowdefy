@@ -79,6 +79,8 @@ async function resolveDynamicBlock(context, { block, depth, shared }) {
         { configKey: block['~k'] }
       );
     }
+    // The URL query is the only part of the payload the caller wrote (the rest is page config
+    // and the matched route), so only it is held to the outside-caller rule (outsideKeys).
     const { error, response, status } = await invokeEndpoint(context, {
       endpointId,
       payload: {
@@ -89,6 +91,7 @@ async function resolveDynamicBlock(context, { block, depth, shared }) {
         urlQuery: shared.urlQuery ?? {},
       },
       endpointDepth: 0,
+      outsideKeys: ['urlQuery'],
       literalData: {
         clientOperators: shared.artifacts.clientOperators,
         policyId: policy?.id ?? null,

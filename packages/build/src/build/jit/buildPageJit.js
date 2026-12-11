@@ -27,10 +27,12 @@ import validateCallApiRefs from '../buildPages/validateCallApiRefs.js';
 import validateDynamicBlockRefs from '../buildPages/validateDynamicBlockRefs.js';
 import validateLinkReferences from '../buildPages/validateLinkReferences.js';
 import validatePayloadReferences from '../buildPages/validatePayloadReferences.js';
+import validateRequestPayloadSchemas from '../buildPages/validateRequestPayloadSchemas.js';
 import validateServerStateReferences from '../buildPages/validateServerStateReferences.js';
 import validateOrgClientActionRefs from '../buildPages/validateOrgClientActionRefs.js';
 import validateStateReferences from '../buildPages/validateStateReferences.js';
 import validateWebsocketRefs from '../buildPages/validateWebsocketRefs.js';
+import validatePagePayloadExpressions from '../payloadExpressions/validatePagePayloadExpressions.js';
 import collectPageContent from '../collectPageContent.js';
 import createCheckDuplicateId from '../../utils/createCheckDuplicateId.js';
 import createContext from '../../createContext.js';
@@ -248,6 +250,8 @@ async function buildPageJit({ pageId, pageRegistry, context, directories, logger
     });
     validateStateReferences({ page: processed, context: buildContext });
     validatePayloadReferences({ page: processed, context: buildContext });
+    validateRequestPayloadSchemas({ page: processed, context: buildContext });
+    validatePagePayloadExpressions({ page: processed, context: buildContext });
     validateServerStateReferences({ page: processed, context: buildContext });
 
     // A mobile page's own class map entries, which the skeleton build's class

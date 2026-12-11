@@ -42,6 +42,26 @@ installed in this project (including local plugins).
 3. See real usage: call \`lowdefy_get_examples\`.
 4. Read concept docs or search: call \`lowdefy_get_doc\` or \`lowdefy_search_docs\`.
 
+### Payloads are user input
+
+A request or endpoint runs with whatever payload its caller sends, whatever the page would build. Every
+value read with \`_payload\` is user input:
+
+- Declare a \`payloadSchema\` on every request and endpoint that reads \`_payload\`, typing each key it
+  reads: \`type: string\` for an id, an \`enum\` for a status or a field name, \`additionalProperties: false\`
+  with the allowed fields listed for an object used as a filter. A \`_url_query\` value can be an object.
+- In a MongoDB aggregation expression (\`$addFields\`, \`$set\`, \`$project\`, \`$group\`, \`$expr\`,
+  \`$lookup.let\`, an update pipeline) wrap a payload value in \`$literal\`, or type it as a non-string,
+  give it a \`pattern\` or list its values in an \`enum\`: a \`"$field"\` string there reads that field.
+- Payload keys that start with \`$\` are refused with a 400. Never add \`payloadOperators: allow\` to get past
+  it. Allow named paths (\`payloadOperators: { allow: [messages] }\`) only for data the request stores and
+  never queries with. Filters users build go through a server-mode \`Table\` and \`MongoDBTableQuery\`.
+- Never put agent \`messages\` or model output in a \`filter\`, \`query\` or \`pipeline\`, nor a whole payload
+  object unless its schema lists the fields. Raw SQL, Elasticsearch bodies and URLs built from \`_payload\`
+  rely on the schema alone.
+- Fix \`payload-schema\` and \`payload-expression\` build warnings rather than silencing them. See the
+  \`concepts/connections-and-requests\` doc, "Payload safety".
+
 ### Icons and interactive HTML
 
 - Icons: use a semantic name (\`icon: edit\`, \`delete\`, \`warning\`). Otherwise use a Lucide name in

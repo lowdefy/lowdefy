@@ -15,10 +15,12 @@
 */
 
 import { ConfigError } from '@lowdefy/errors';
+import { type } from '@lowdefy/helpers';
 import { createLiteralData } from '@lowdefy/operators';
 
 import authorizeApiEndpoint from './authorizeApiEndpoint.js';
 import getEndpointConfig from './getEndpointConfig.js';
+import refusePayloadOperators from './refusePayloadOperators.js';
 import runRoutine from './runRoutine.js';
 import validatePayload from './validatePayload.js';
 
@@ -32,6 +34,8 @@ async function invokeEndpoint(
     literalData = null,
     caughtFaults = null,
     outsideCaller = false,
+    refuseOperators = outsideCaller,
+    outsideKeys = null,
   }
 ) {
   if (endpointDepth >= 10) {
@@ -44,6 +48,26 @@ async function invokeEndpoint(
   authorizeApiEndpoint(context, { endpointConfig });
 
   const childPayload = payload ?? {};
+  // A payload the app's own config built (a CallApi step, a hook, a websocket check's
+  // check.payload) may hold "$" keys; one an outside caller sent (an agent's tool call) may not
+  // (refusePayloadOperators). refuseOperators is false where the caller's own part of the payload
+  // was refused before the call. outsideKeys names the top-level keys an outside caller wrote
+  // into a payload the app's config otherwise built (a Dynamic block's urlQuery): only those are
+  // refused, here after the endpoint is authorized, so a caller who may not call it gets the
+  // authorization refusal.
+  if (refuseOperators) {
+    refusePayloadOperators({
+      payload: childPayload,
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointId}"`,
+    });
+  } else if (!type.isNone(outsideKeys)) {
+    refusePayloadOperators({
+      payload: Object.fromEntries(outsideKeys.map((key) => [key, childPayload[key]])),
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointId}"`,
+    });
+  }
   // The calling config built the payload, except an agent's tool call, whose
   // model did (outsideCaller): see validatePayload.
   validatePayload({ endpointConfig, payload: childPayload, outsideCaller });

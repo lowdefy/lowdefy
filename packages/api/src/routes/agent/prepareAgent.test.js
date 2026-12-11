@@ -316,3 +316,23 @@ test('prepareAgent prepareSubAgent refuses a sub-agent the caller is not authori
     AuthorizationError
   );
 });
+
+test('prepareAgent callEndpoint refuses "$" keys in a tool call and passes them in a hook payload', async () => {
+  const context = createContext();
+  const { resolverContext } = await prepareAgent(context, {
+    agentId: 'my-agent',
+    agentContext,
+    endpointDepth: 0,
+  });
+  const payload = { query: { status: { $ne: null } } };
+  await expect(
+    resolverContext.callEndpoint('my-endpoint', { payload, outsideCaller: true })
+  ).rejects.toThrow(UserError);
+  await expect(
+    resolverContext.callEndpoint('my-endpoint', { payload, outsideCaller: true })
+  ).rejects.toThrow(
+    'Endpoint "my-endpoint" refuses payload keys that start with "$". Found one at "query.status.$ne".'
+  );
+  const result = await resolverContext.callEndpoint('my-endpoint', { payload });
+  expect(result.success).toBe(true);
+});

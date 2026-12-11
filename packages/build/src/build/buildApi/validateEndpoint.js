@@ -14,11 +14,12 @@
   limitations under the License.
 */
 
-import { compile } from '@lowdefy/ajv';
-import { cleanBuildArtifact, type } from '@lowdefy/helpers';
+import { type } from '@lowdefy/helpers';
 import { ConfigError } from '@lowdefy/errors';
 
 import validateId from '../../utils/validateId.js';
+import compilePayloadSchema from '../compilePayloadSchema.js';
+import validatePayloadOperators from '../validatePayloadOperators.js';
 import validateCronExpression from '../../utils/validateCronExpression.js';
 import getEnvironmentNames from '../../utils/getEnvironmentNames.js';
 
@@ -135,20 +136,6 @@ function validateEnvironmentSchedules({ endpoint, configKey, environments, valid
   });
 }
 
-// The runtime compiles the schema on an endpoint's first call; one ajv cannot
-// compile would fail every call, so it fails the build here.
-function compilePayloadSchema({ endpoint, configKey }) {
-  if (type.isNone(endpoint.payloadSchema)) return null;
-  try {
-    return compile({ schema: cleanBuildArtifact(endpoint.payloadSchema) });
-  } catch (error) {
-    throw new ConfigError(
-      `Endpoint "${endpoint.id}" payloadSchema is not a valid JSON Schema: ${error.message}`,
-      { configKey }
-    );
-  }
-}
-
 // A link endpoint answers a browser GET with a redirect to the URL its routine returns, as the
 // signed-in caller. An InternalApi endpoint is never reachable over HTTP, a webhook takes a raw
 // POST with no caller, and an async run answers before the routine has a URL to return.
@@ -214,8 +201,25 @@ function validateEndpoint({ endpoint, index, checkDuplicateEndpointId, environme
       { configKey }
     );
   }
+  // A webhook body is another service's format and is never checked for "$" keys, so there is
+  // nothing for payloadOperators to allow.
+  if (isWebhook && !type.isNone(endpoint.payloadOperators)) {
+    throw new ConfigError(
+      `Endpoint "${endpoint.id}" declares both "webhook" and "payloadOperators". A webhook body is not checked for "$" keys, so there is nothing to allow.`,
+      { configKey }
+    );
+  }
+  validatePayloadOperators({
+    payloadOperators: endpoint.payloadOperators,
+    location: `Endpoint "${endpoint.id}"`,
+    configKey,
+  });
   validateLink({ endpoint, isWebhook, configKey });
-  const validatePayload = compilePayloadSchema({ endpoint, configKey });
+  const validatePayload = compilePayloadSchema({
+    payloadSchema: endpoint.payloadSchema,
+    location: `Endpoint "${endpoint.id}"`,
+    configKey,
+  });
   if (type.isObject(endpoint.schedules)) {
     validateEnvironmentSchedules({ endpoint, configKey, environments, validatePayload });
   } else {

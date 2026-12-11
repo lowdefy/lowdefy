@@ -18,9 +18,10 @@ The API execution flow:
 
 1. Client calls the API endpoint using the [`CallAPI`](/CallAPI) action with an optional payload.
 2. Server checks authorization based on the auth configuration in `lowdefy.yaml`.
-3. The endpoint routine executes sequentially (or in parallel where specified).
-4. Each step can make requests to connections, transform data, or control flow.
-5. The endpoint returns a response to the client.
+3. Server refuses a payload with keys that start with `$` (see [Payload Operators](#payload-operators)) and checks it against the endpoint's [`payloadSchema`](#payload-schema), if it declares one.
+4. The endpoint routine executes sequentially (or in parallel where specified).
+5. Each step can make requests to connections, transform data, or control flow.
+6. The endpoint returns a response to the client.
 
 ## API Endpoint Definition
 
@@ -33,6 +34,7 @@ The schema for a Lowdefy API is:
 - `routine: array/object`: **Required** - The routine to execute. **Operators are evaluated**.
 - `async: boolean`: **Optional** - Respond with `{ accepted: true }` immediately and run the routine in the background. See [Async Endpoints](#async-endpoints).
 - `payloadSchema: object`: **Optional** - A JSON Schema every payload sent to this endpoint must match. Declaring it turns validation on for every caller, and it is required before an endpoint can be exposed as an MCP or agent tool. See [Payload Schema](#payload-schema).
+- `payloadOperators: 'allow' | object`: **Optional** - Accept payload keys that start with `$` from outside callers, which are refused by default. `allow` accepts them in the whole payload, `{ allow: [paths] }` only under the named dot paths. Not allowed on a webhook endpoint. See [Payload Operators](#payload-operators).
 - `webhook: boolean`: **Optional** - Make this endpoint a third-party webhook receiver — it takes the HTTP request raw instead of the CallAPI envelope. See [Webhook Endpoints](#webhook-endpoints).
 - `link: boolean`: **Optional** - Serve this endpoint at a stable link: a `GET` on `/api/endpoints/<endpointId>/<path>` runs the routine as the signed-in caller and redirects to the URL it returns. See [Link Endpoints](#link-endpoints).
 - `schedules: array | object`: **Optional** - Cron schedules that run the routine on a timer. See [Scheduled Endpoints](#scheduled-endpoints-cron). Each item is an object with a `cron` expression and an optional `payload` object. With `config.environments` declared, `schedules` can instead be an object keyed by environment name (plus an optional `default`), see [Schedules per environment](#schedules-per-environment).
@@ -53,6 +55,12 @@ connections:
 api:
   - id: get_user_data
     type: Api
+    payloadSchema:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
     routine:
       - id: fetch_user
         type: MongoDBFindOne
@@ -109,15 +117,21 @@ api:
         payload: { mode: full }
       - cron: '*/15 * * * *'
         payload: { mode: incremental }
+    payloadSchema:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          enum: [full, incremental]
     routine:
       - id: purge
         type: MongoDBDeleteMany
         connectionId: conversations
         properties:
           filter:
-            updatedAt:
-              $lt:
-                _payload: cutoff
+            stale: true
+            purge_mode:
+              _payload: mode
 ```
 
 Each schedule item has:
@@ -196,7 +210,7 @@ api:
               _payload: quantity
 ```
 
-The schema runs on the same Ajv instance as [`ValidateSchema` steps](#validating-data-as-a-routine-step), with the same formats and keywords.
+The schema runs on the same Ajv instance as [`ValidateSchema` steps](#validating-data-as-a-routine-step), with the same formats and keywords. A page request can declare one too; [Payload safety](/connections-and-requests#payload-safety) says what to type: an `enum` for a status or field name, a `pattern` such as `'^[^$]'` for a string used in an aggregation expression, and `additionalProperties: false` for an object used as a filter.
 
 A payload that does not match is refused before the routine runs, with a message naming the endpoint, the failing location and the reason, for example:
 
@@ -222,6 +236,52 @@ Who built the payload decides what kind of error the refusal is.
   - A nested `CallApi` step fails its routine, a detached target fails its run, and a scheduled run fails, each with the message in the logs.
 
 There is **no opt-out** — no `validate: false`, no strict mode, no per-caller exemption. If you do not want a payload validated, do not declare a `payloadSchema`. The schema cannot be combined with `webhook`: a webhook routine receives the raw `{ body, query, headers }` transport envelope, never the `payloadSchema` shape, so declaring both is a build error. Validate a webhook body with a [`ValidateSchema` step](#validating-data-as-a-routine-step) instead.
+
+A public endpoint that reads `_payload` with no `payloadSchema` gets the `payload-schema` build warning, unless it is an `InternalApi` or a webhook. See [Build warnings](/connections-and-requests#build-warnings).
+
+## Payload Operators
+
+A payload that comes in from outside is refused when it holds an object key that starts with `$`, at any depth, before the routine runs. Such a key turns a value read with `_payload` into a MongoDB operator: sent `{ order_id: { $ne: null } }`, a `MongoDBFindOne` on `_id: { _payload: order_id }` would match the first order. The refusal needs no config, and it runs before the `payloadSchema` check.
+
+It applies to every caller that sent its payload from outside the app's own server config: a page's [`CallAPI`](/CallAPI), an API client, an MCP tool call, an agent tool call, a [link endpoint](#link-endpoints)'s `{ path, query }`, and a websocket's check endpoint. The refusal is always a `UserError`, since the server cannot tell a payload its page built from a crafted one:
+
+- A `CallAPI` or REST call answers `400` with the message, logged as one warning line and never reported as a server error.
+- An MCP tool call answers `isError: true` with the message, and an agent tool call returns it to the model.
+- A link endpoint answers `400` with no body.
+
+The message names the endpoint and the path of the first refused key, never its value:
+
+```
+Endpoint "get_order" refuses payload keys that start with "$". Found one at "order_id.$ne".
+```
+
+Payloads the app's own config builds on the server are not checked for `$` keys: a `CallApi` step (detached or not), a scheduled run's `schedule.payload`, agent and MCP hooks, auth hooks and `CallAgent` steps. Their declared `payloadSchema` is still enforced. Webhook bodies are not checked either (see [Webhook Endpoints](#webhook-endpoints)).
+
+An endpoint that must receive `$` keys opts out on itself with `payloadOperators`:
+
+```yaml
+api:
+  # The whole payload: a query builder that sends MongoDB syntax
+  - id: run_saved_report
+    type: Api
+    payloadOperators: allow
+    routine:
+      # ...
+
+  # Named dot paths only: relayed data that is stored, never used as a query
+  - id: save_thread
+    type: Api
+    payloadOperators:
+      allow:
+        - messages
+    routine:
+      # ...
+```
+
+- `payloadOperators: allow` accepts `$` keys anywhere in the payload. The caller can then send any MongoDB syntax the routine passes on: `$where` and `$function` run JavaScript on the database server, `$lookup` inside a pipeline reads other collections, and a filter can match on any field. Use it only when the routine reads nothing the caller may not see.
+- `payloadOperators: { allow: [paths] }` accepts `$` keys only under the named dot paths and everything below them. A path through an array applies to every element. With `allow: [messages]`, `conversationId: { $ne: null }` is still refused.
+
+A `payloadOperators` value of any other shape fails the build, and so does `payloadOperators` on a webhook endpoint. The build warns (`payload-expression`) when a `_payload` under an allowed path sits in a `filter`, `query` or `pipeline` property. For query builders, prefer a [`Table`](/Table) with [`MongoDBTableQuery`](/MongoDB), which compiles the view on the server against a `fields` allow-list. See [Payload safety](/connections-and-requests#payload-safety) for `$literal` in pipelines and what the refusal does not cover.
 
 ## Async Endpoints
 
@@ -286,6 +346,7 @@ The endpoint answers:
 | The caller's roles do not allow the endpoint                                                    | `403`                   | None                                                  |
 | A [`:reject`](/:reject), also one raised in an endpoint the routine calls                       | Its `:status`, or `400` | None                                                  |
 | A failed [`ValidateSchema` step](#validating-data-as-a-routine-step) (with `throwOnInvalid` on) | `400`                   | None                                                  |
+| The payload holds a key that starts with `$` (see [Payload Operators](#payload-operators))      | `400`                   | None                                                  |
 | The payload does not match the endpoint's `payloadSchema`                                       | `400`                   | None                                                  |
 | The routine returned anything but a URL, or any other error                                     | `500`                   | `{ "error": "Link failed." }`, nothing from the error |
 
@@ -339,6 +400,8 @@ routine:
 :::warning
 A `webhook: true` endpoint is publicly reachable by design — never declare it on an endpoint that does not authenticate its caller inside the routine.
 :::
+
+A webhook body is another service's format, so it is not checked for keys that start with `$`, and a webhook endpoint cannot declare `payloadOperators`. Data a `CallApi` step forwards from the body reaches the endpoint it calls unchecked too, since a `CallApi` payload is built by the app's own config. Validate the body with a [`ValidateSchema` step](#validating-data-as-a-routine-step) before any request reads it, and never pass a body value into a MongoDB filter or pipeline unchecked.
 
 ### Verifying the sender
 
@@ -521,6 +584,12 @@ Subroutines in an array execute one after another:
 ```yaml
 id: my_endpoint
 type: Api
+payloadSchema:
+  type: object
+  required: [user_id]
+  properties:
+    user_id:
+      type: string
 routine:
   - id: step_1
     type: MongoDBFindOne
@@ -553,6 +622,12 @@ Arrays can also be nested. This is useful when referencing shared subroutines th
 # my_endpoint.yaml
 id: my_endpoint
 type: Api
+payloadSchema:
+  type: object
+  required: [user_id]
+  properties:
+    user_id:
+      type: string
 routine:
   - _ref: shared_routine.yaml
   - :return:
@@ -619,6 +694,12 @@ The called endpoint runs in an isolated context — it has its own `_step` resul
 api:
   - id: process_order
     type: Api
+    payloadSchema:
+      type: object
+      required: [order_id]
+      properties:
+        order_id:
+          type: string
     routine:
       - id: validate
         type: MongoDBFindOne
@@ -771,6 +852,12 @@ To let the agent see files, pass them with `files`. Here an endpoint reads a tic
 api:
   - id: scope-ticket
     type: Api
+    payloadSchema:
+      type: object
+      required: [ticket_id]
+      properties:
+        ticket_id:
+          type: string
     routine:
       - id: get_ticket
         type: MongoDBFindOne
@@ -909,6 +996,12 @@ routine:
 `schema` and `data` are both operator-evaluated, so any value reachable in the routine context can be checked — payload, prior step results, items in a loop, etc.
 
 ```yaml
+payloadSchema:
+  type: object
+  required: [userId]
+  properties:
+    userId:
+      type: string
 routine:
   - id: load_profile
     type: MongoDBFindOne
@@ -1106,22 +1199,29 @@ API endpoints also have access to all operators available on the server, includi
 Use the [`_step`](/_step) operator to access results from previously executed steps:
 
 ```yaml
-- id: get_user
-  type: MongoDBFindOne
-  connectionId: users
+payloadSchema:
+  type: object
+  required: [email]
   properties:
-    query:
-      email:
-        _payload: email
+    email:
+      type: string
+routine:
+  - id: get_user
+    type: MongoDBFindOne
+    connectionId: users
+    properties:
+      query:
+        email:
+          _payload: email
 
-- id: get_orders
-  type: MongoDBAggregation
-  connectionId: orders
-  properties:
-    pipeline:
-      - $match:
-          user_id:
-            _step: get_user._id # Access the _id from the get_user request
+  - id: get_orders
+    type: MongoDBAggregation
+    connectionId: orders
+    properties:
+      pipeline:
+        - $match:
+            user_id:
+              _step: get_user._id # Access the _id from the get_user request
 ```
 
 ## CallAPI Action
@@ -1246,6 +1346,15 @@ auth:
 api:
   - id: process_order
     type: Api
+    payloadSchema:
+      type: object
+      required: [order_id, payment_token]
+      additionalProperties: false
+      properties:
+        order_id:
+          type: string
+        payment_token:
+          type: string
     routine:
       # Validate order
       - id: validate_order
@@ -1379,6 +1488,7 @@ api:
 - Control structures like [`:if`](/:if), [`:for`](/:for), [`:parallel`](/:parallel), and [`:try`](/:try) enable sophisticated flows.
 - Requests make requests to connections and can access results using [`_step`](/_step).
 - `CallApi` steps call other endpoints server-side with isolated `_step` and `_payload` namespaces.
+- A `payloadSchema` types every value the routine reads with `_payload`; payload keys that start with `$` are refused unless `payloadOperators` allows them.
 - `InternalApi` endpoints are server-only — callable from other endpoints but not from client pages.
 - The [`CallAPI`](/CallAPI) action is used to invoke APIs from the client with payloads.
 - Server-side execution provides access to secrets, connections, and server operators.

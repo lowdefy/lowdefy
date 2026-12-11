@@ -558,3 +558,40 @@ test('api endpoint schedule payloads that match the payloadSchema are valid', ()
   };
   expect(() => buildApi({ components, context })).not.toThrow();
 });
+
+test.each([
+  ['allow', 'allow'],
+  ['an allow path list', { allow: ['messages'] }],
+])('api endpoint payloadOperators %s is valid', (_, payloadOperators) => {
+  const components = { api: [{ id: 'save', type: 'Api', routine: [], payloadOperators }] };
+  expect(() => buildApi({ components, context })).not.toThrow();
+});
+
+test.each([
+  ['true', true],
+  ['an object without allow', { paths: ['messages'] }],
+  ['an allow list with a number', { allow: [1] }],
+])('api endpoint payloadOperators %s throws', (_, payloadOperators) => {
+  const components = { api: [{ id: 'save', type: 'Api', routine: [], payloadOperators }] };
+  expect(() => buildApi({ components, context })).toThrow(
+    'Endpoint "save" "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.'
+  );
+});
+
+test('api endpoint declaring both webhook and payloadOperators throws', () => {
+  const components = {
+    api: [{ id: 'hook', type: 'Api', routine: [], webhook: true, payloadOperators: 'allow' }],
+  };
+  expect(() => buildApi({ components, context })).toThrow(
+    'Endpoint "hook" declares both "webhook" and "payloadOperators". A webhook body is not checked for "$" keys, so there is nothing to allow.'
+  );
+});
+
+test('api endpoint payloadOperators allow path with an array index throws', () => {
+  const components = {
+    api: [{ id: 'save', type: 'Api', routine: [], payloadOperators: { allow: ['messages.0'] } }],
+  };
+  expect(() => buildApi({ components, context })).toThrow(
+    'Endpoint "save" "payloadOperators" allow path "messages.0" should be dot-separated keys with no array index or empty segment.'
+  );
+});

@@ -409,6 +409,8 @@ Every build error or warning from a check that the build prints shows its slug a
 | `types` | All type validation (blocks, operators, actions, requests, connections) |
 | `schema` | JSON schema validation errors |
 | `secrets` | Environment variable names that are not set in the build environment |
+| `payload-schema` | Requests on public pages and public endpoints that read `_payload` with no `payloadSchema`. See [Payload safety](/connections-and-requests#build-warnings) |
+| `payload-expression` | `_payload` values in MongoDB aggregation expressions, where a string starting with `$` is read as a field, and `_payload` under a `payloadOperators` allowed path in a `filter`, `query` or `pipeline` |
 | `plugin-checks` | Every plugin build check rule, and the plugin schema check |
 | `plugin-schema` | Block properties, action params and operator params that break their plugin schema |
 

@@ -9,7 +9,7 @@ Websockets work identically on a self-hosted Node.js server and on Vercel, where
 A channel and a page subscription — this page shows a live tick counter:
 
 ```yaml
-lowdefy: 7.4.0
+lowdefy: 8.0.0
 
 websockets:
   - id: ticker
@@ -72,6 +72,8 @@ websockets:
               _payload: category
 ```
 
+A subscription payload with a key that starts with `$`, at any depth, is refused before the websocket's `check` runs. Websockets take no `payloadSchema`, so use `_payload` values only where a string is compared as a value, as in `$match`, and type them in the `check` endpoint's `payloadSchema` (see [Checking access to a record](#checking-access-to-a-record)).
+
 Because `properties` evaluate per subscription, two users subscribing to `my_feed` get two independent server sources — but a thousand subscribers to a channel with static properties share just one.
 
 A [module](/module-authoring) can ship websockets in its manifest's `websockets:` section. Their ids are scoped to the module entry (`support/thread-messages`), module pages subscribe with [`_module.websocketId`](/_module), and `auth.websockets` rules match the scoped ids (for example `support/**`). When the app has auth, a module websocket needs a signed-in caller unless the module's manifest or an app `auth.websockets.public` rule makes it public.
@@ -107,6 +109,12 @@ Roles decide who may hear a channel at all. A channel whose payload names a reco
 api:
   - id: can-view-ticket
     type: InternalApi
+    payloadSchema:
+      type: object
+      required: [ticket_id]
+      properties:
+        ticket_id:
+          type: string
     routine:
       - id: ticket
         type: MongoDBFindOne

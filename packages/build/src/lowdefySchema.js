@@ -29,6 +29,31 @@ const ignoreBuildChecksSchema = {
   ],
 };
 
+// A request's, endpoint's or agent's opt-out from the refusal of "$" keys in a payload an
+// outside caller sent: 'allow' for the whole payload, or { allow: [paths] } for named dot paths.
+function payloadOperatorsSchema({ subject }) {
+  const message = `${subject} "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.`;
+  return {
+    description:
+      'Accept payload keys that start with "$" from outside callers. By default a payload a caller sends from outside (a page, an API, MCP or agent tool, a link, the page values of an agent chat) is refused with a 400 when any object key at any depth starts with "$", since such a key turns a value read with _payload into a MongoDB operator. "allow" accepts them in the whole payload, for a query builder sending MongoDB syntax. { allow: [paths] } accepts them only under the named dot paths, for relayed data that is stored and never used as a query; a path through an array applies to every element.',
+    anyOf: [
+      { const: 'allow' },
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['allow'],
+        properties: {
+          allow: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+    ],
+    errorMessage: { _: message },
+  };
+}
+
 const apiScheduleSchema = {
   type: 'object',
   additionalProperties: false,
@@ -336,6 +361,7 @@ export default {
             type: 'Agent "redact" should be an object.',
           },
         },
+        payloadOperators: payloadOperatorsSchema({ subject: 'Agent' }),
         agents: {
           type: 'array',
           items: {
@@ -2208,6 +2234,7 @@ export default {
             type: 'Api endpoint "description" should be a string.',
           },
         },
+        payloadOperators: payloadOperatorsSchema({ subject: 'Api endpoint' }),
         payloadSchema: {
           type: 'object',
           description:
@@ -3041,6 +3068,15 @@ export default {
             'Experimental, needs "config.experimental.mobile: true". On a mobile shell, keep the request while the phone has no signal and send it when it comes back (the request queue). The payload is evaluated once, when queued; the action resolves { queued: true, id }. Ignored on the web.',
           errorMessage: {
             enum: 'Request "offline" only accepts "queue".',
+          },
+        },
+        payloadOperators: payloadOperatorsSchema({ subject: 'Request' }),
+        payloadSchema: {
+          type: 'object',
+          description:
+            'JSON Schema the request payload must satisfy, checked on the server before any operator in the request runs. A payload that does not match is refused. Type each value the request reads with _payload: an enum for a status or field name, a pattern such as "^[^$]" for a string used in a pipeline, and additionalProperties: false for an object used as a filter.',
+          errorMessage: {
+            type: 'Request "payloadSchema" should be an object.',
           },
         },
         tenant: {

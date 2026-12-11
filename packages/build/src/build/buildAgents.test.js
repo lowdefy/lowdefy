@@ -2166,3 +2166,42 @@ describe('buildAgents redact', () => {
     expect(error).toBeUndefined();
   });
 });
+
+function agentWithPayloadOperators(payloadOperators) {
+  return {
+    connections: [{ id: 'connection:conn1', connectionId: 'conn1', type: 'Anthropic' }],
+    agents: [
+      {
+        id: 'agent1',
+        type: 'AnthropicAgent',
+        connectionId: 'conn1',
+        payloadOperators,
+        properties: { model: 'claude-sonnet-4-20250514' },
+      },
+    ],
+  };
+}
+
+test.each([
+  ['allow', 'allow'],
+  ['an allow path list', { allow: ['sharedState.filter'] }],
+])('buildAgents accepts agent payloadOperators %s', (_, payloadOperators) => {
+  const context = testContext();
+  const components = agentWithPayloadOperators(payloadOperators);
+  buildAgents({ components, context });
+  expect(components.agents[0].payloadOperators).toEqual(payloadOperators);
+});
+
+test.each([
+  ['true', true, 'should be "allow" or an object with an "allow" array of payload paths.'],
+  [
+    'an allow path with an index',
+    { allow: ['sharedState.rows.0'] },
+    'allow path "sharedState.rows.0" should be dot-separated keys',
+  ],
+])('buildAgents throws for agent payloadOperators %s', (_, payloadOperators, message) => {
+  const context = testContext();
+  expect(() =>
+    buildAgents({ components: agentWithPayloadOperators(payloadOperators), context })
+  ).toThrow(`Agent "agent1" "payloadOperators" ${message}`);
+});

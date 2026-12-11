@@ -17,6 +17,14 @@ The key name defined in the relevant loop control structure.
 
 ###### Using in a :for loop:
 ```yaml
+payloadSchema:
+  type: object
+  required: [user_ids]
+  properties:
+    user_ids:
+      type: array
+      items:
+        type: string
 routine:
   - :for: user_id
     :in:
@@ -38,6 +46,22 @@ Returns: The current value from the array being iterated over.
 
 ###### Using dot notation to access nested properties:
 ```yaml
+payloadSchema:
+  type: object
+  required: [products]
+  properties:
+    products:
+      type: array
+      items:
+        type: object
+        required: [_id]
+        additionalProperties: false
+        properties:
+          _id: { type: string }
+          name: { type: string }
+          price: { type: number }
+          category: { type: string }
+          sku: { type: string }
 routine:
   - :for: product
     :in:
@@ -101,6 +125,26 @@ routine:
 
 ###### Nested loops with multiple _item references:
 ```yaml
+payloadSchema:
+  type: object
+  required: [categories]
+  properties:
+    categories:
+      type: array
+      items:
+        type: object
+        required: [_id, products]
+        properties:
+          _id: { type: string }
+          name: { type: string }
+          products:
+            type: array
+            items:
+              type: object
+              required: [_id]
+              properties:
+                _id: { type: string }
+                rank: { type: integer }
 routine:
   - :for: category
     :in:

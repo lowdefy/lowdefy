@@ -893,3 +893,91 @@ test('a request whose type its plugin says never writes is marked readOnly', () 
   );
   expect(readOnly).toEqual({ find: true, update: false });
 });
+
+function pageWithRequest(request) {
+  return {
+    pages: [
+      {
+        id: 'page_1',
+        type: 'Container',
+        auth,
+        requests: [{ id: 'my_request', type: 'Request', ...request }],
+      },
+    ],
+  };
+}
+
+test.each([
+  ['allow', 'allow'],
+  ['an allow path list', { allow: ['messages', 'context.schema'] }],
+  ['an allow path list with build markers', { allow: ['messages'], '~k': 'pages.0.requests.0' }],
+])('request payloadOperators %s is accepted', (_, payloadOperators) => {
+  const res = buildPages({ components: pageWithRequest({ payloadOperators }), context });
+  expect(res.pages[0].requests[0].payloadOperators).toEqual(payloadOperators);
+});
+
+test.each([
+  ['true', true],
+  ['another string', 'all'],
+  ['an array', ['messages']],
+  ['an object without allow', { paths: ['messages'] }],
+  ['an allow list with a number', { allow: ['messages', 1] }],
+  ['an allow string', { allow: 'messages' }],
+  ['an extra key', { allow: ['messages'], deny: ['x'] }],
+])('request payloadOperators %s throws', (_, payloadOperators) => {
+  expect(() => buildPages({ components: pageWithRequest({ payloadOperators }), context })).toThrow(
+    'Request "my_request" at page "page_1" "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.'
+  );
+});
+
+test('request payloadSchema that ajv can compile is kept on the request', () => {
+  const payloadSchema = {
+    type: 'object',
+    properties: { id: { type: 'string' } },
+    required: ['id'],
+    additionalProperties: false,
+  };
+  const res = buildPages({ components: pageWithRequest({ payloadSchema }), context });
+  expect(res.pages[0].requests[0].payloadSchema).toEqual(payloadSchema);
+});
+
+test('request payloadSchema that ajv cannot compile throws at the request location', () => {
+  const components = pageWithRequest({
+    payloadSchema: { type: 'banana' },
+    '~k': 'pages.0.requests.0',
+  });
+  let error;
+  try {
+    buildPages({ components, context });
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error.name).toBe('ConfigError');
+  expect(error.message).toMatch(
+    /^Request "my_request" at page "page_1" payloadSchema is not a valid JSON Schema: schema is invalid: data\/type/
+  );
+  expect(error.configKey).toBe('pages.0.requests.0');
+});
+
+test('request payloadSchema that is not an object throws', () => {
+  expect(() =>
+    buildPages({ components: pageWithRequest({ payloadSchema: 'string' }), context })
+  ).toThrow('Request "my_request" at page "page_1" payloadSchema should be an object.');
+});
+
+test.each([
+  ['an array index', 'messages.0'],
+  ['a bracket index', 'messages[0].input'],
+  ['an empty path', ''],
+  ['a leading dot', '.messages'],
+  ['an empty segment', 'context..schema'],
+])('request payloadOperators allow path with %s throws', (_, path) => {
+  expect(() =>
+    buildPages({
+      components: pageWithRequest({ payloadOperators: { allow: ['messages', path] } }),
+      context,
+    })
+  ).toThrow(
+    `Request "my_request" at page "page_1" "payloadOperators" allow path "${path}" should be dot-separated keys with no array index or empty segment.`
+  );
+});

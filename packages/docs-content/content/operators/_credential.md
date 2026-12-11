@@ -19,27 +19,34 @@ The value to mark and return.
 
 ###### Return a new API key once, without it reaching the logs:
 ```yaml
-- ':set_state':
-    key:
-      _credential:
-        _string.concat:
-          - sk_
-          - _uuid: true
-- id: save_key_hash
-  type: MongoDBUpdateOne
-  connectionId: apps
+payloadSchema:
+  type: object
+  required: [app_id]
   properties:
-    filter:
-      _id:
-        _payload: app_id
-    update:
-      $set:
-        key_hash:
-          _hash.sha256:
-            _state: key
-- ':return':
-    key:
-      _state: key
+    app_id:
+      type: string
+routine:
+  - ':set_state':
+      key:
+        _credential:
+          _string.concat:
+            - sk_
+            - _uuid: true
+  - id: save_key_hash
+    type: MongoDBUpdateOne
+    connectionId: apps
+    properties:
+      filter:
+        _id:
+          _payload: app_id
+      update:
+        $set:
+          key_hash:
+            _hash.sha256:
+              _state: key
+  - ':return':
+      key:
+        _state: key
 ```
 Returns: `{ key: "sk_..." }` to the caller. The debug lines for `:set_state` and `:return` show `[REDACTED]`.
 

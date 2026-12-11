@@ -1103,3 +1103,253 @@ test('call request sends no source on an error returned inside the response valu
   expect(res.response.failed[0]['~e'].source).toBeUndefined();
   expect(JSON.stringify(res)).not.toContain('pages/home.yaml');
 });
+
+function payloadRequestConfig(extra = {}) {
+  return {
+    id: 'request:pageId:requestId',
+    type: 'TestRequest',
+    requestId: 'requestId',
+    pageId: 'pageId',
+    connectionId: 'testConnection',
+    auth: { public: true },
+    properties: {
+      query: { _id: { _payload: 'invitation_id' } },
+      thrown: { _throw_test: true },
+    },
+    ...extra,
+  };
+}
+
+test('callRequest refuses a payload with "$" keys before any operator runs', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig() })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const payloads = [
+    { invitation_id: { $ne: null } },
+    { a: { b: { c: { $gt: '' } } } },
+    { ids: ['a', { $regex: '.*' }] },
+  ];
+  for (const payload of payloads) {
+    const call = callRequest(context, { ...defaultParams, payload });
+    await expect(call).rejects.toThrow(UserError);
+  }
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { invitation_id: { $ne: null } } })
+  ).rejects.toThrow(
+    'Request "requestId" refuses payload keys that start with "$". Found one at "invitation_id.$ne".'
+  );
+  // _throw_test in the properties would throw had operators run.
+  expect(mockTestRequest).not.toHaveBeenCalled();
+});
+
+test('callRequest checks auth before it refuses a payload with "$" keys', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig({ auth: { public: false } }) })
+  );
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { invitation_id: { $ne: null } } })
+  ).rejects.toThrow(AuthenticationError);
+});
+
+test('callRequest passes "$" keys when the request sets payloadOperators allow', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadOperators: 'allow',
+        properties: { query: { _payload: 'query' } },
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const res = await callRequest(context, {
+    ...defaultParams,
+    payload: { query: { $or: [{ a: { $gt: 1 } }] } },
+  });
+  expect(res.response.request).toEqual({ query: { $or: [{ a: { $gt: 1 } }] } });
+});
+
+test('callRequest passes "$" keys under allowed payload paths and refuses them elsewhere', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadOperators: { allow: ['messages'] },
+        properties: { messages: { _payload: 'messages' } },
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const messages = [{ input: { $gt: 1 } }];
+  const res = await callRequest(context, { ...defaultParams, payload: { messages } });
+  expect(res.response.request).toEqual({ messages });
+  await expect(
+    callRequest(context, {
+      ...defaultParams,
+      payload: { messages, conversationId: { $ne: null } },
+    })
+  ).rejects.toThrow('Found one at "conversationId.$ne".');
+});
+
+test('callRequest refuses "$" keys a serialized Error marker carries', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig() })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await expect(
+    callRequest(context, {
+      ...defaultParams,
+      payload: { id: { '~e': { $ne: null } } },
+    })
+  ).rejects.toThrow('Found one at "id.$ne".');
+  expect(mockTestRequest).not.toHaveBeenCalled();
+});
+
+test('callRequest passes a serialized Error with no "$" keys', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({ properties: { error: { _payload: 'error' } } }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await callRequest(context, {
+    ...defaultParams,
+    payload: { error: { '~e': { name: 'Error', message: 'boom', received: { a: 1 } } } },
+  });
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest refuses a serialized Error whose received holds a "$" key unless the path is allowed', async () => {
+  const payload = {
+    error: { '~e': { name: 'Error', message: 'boom', received: { $gt: 1 } } },
+  };
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({ properties: { error: { _payload: 'error' } } }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await expect(callRequest(context, { ...defaultParams, payload })).rejects.toThrow(
+    'Found one at "error.received.$gt".'
+  );
+
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadOperators: { allow: ['error.received'] },
+        properties: { error: { _payload: 'error' } },
+      }),
+    })
+  );
+  await callRequest(context, { ...defaultParams, payload });
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest passes a serialized Date in the payload', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({ properties: { at: { _payload: 'at' } } }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await callRequest(context, {
+    ...defaultParams,
+    payload: { at: { '~d': 1767225600000 } },
+  });
+  expect(mockTestRequest.mock.calls[0][0].request.at).toEqual(new Date(1767225600000));
+});
+
+const idSchema = {
+  type: 'object',
+  properties: { id: { type: 'string' } },
+  required: ['id'],
+  additionalProperties: false,
+};
+
+test('callRequest checks the payload against the request payloadSchema before any operator runs', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        '~k': 'pages.0.requests.0',
+        payloadSchema: idSchema,
+        properties: { id: { _payload: 'id' } },
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const res = await callRequest(context, { ...defaultParams, payload: { id: 'a' } });
+  expect(res.response.request).toEqual({ id: 'a' });
+
+  const refusals = [
+    [{}, "at (root): must have required property 'id'."],
+    [{ id: 1 }, 'at /id: must be string.'],
+    [{ id: 'a', x: 1 }, 'at (root): must NOT have additional properties (x).'],
+  ];
+  for (const [payload, detail] of refusals) {
+    let error;
+    try {
+      await callRequest(context, { ...defaultParams, payload });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    expect(error.message).toBe(
+      `Payload for request "requestId" does not match its payloadSchema ${detail}`
+    );
+    expect(error.configKey).toBe('pages.0.requests.0');
+  }
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest refuses a payload outside the request payloadSchema enum and pattern', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadSchema: {
+          type: 'object',
+          properties: {
+            status: { enum: ['open', 'closed'] },
+            field: { type: 'string', pattern: '^[^$]' },
+          },
+        },
+        properties: {},
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { status: 'pending' } })
+  ).rejects.toThrow(
+    'Payload for request "requestId" does not match its payloadSchema at /status: must be equal to one of the allowed values (open, closed).'
+  );
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { field: '$password_hash' } })
+  ).rejects.toThrow(
+    'Payload for request "requestId" does not match its payloadSchema at /field: must match pattern "^[^$]".'
+  );
+  await callRequest(context, { ...defaultParams, payload: { status: 'open', field: 'name' } });
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
+
+test('callRequest refuses "$" keys before it checks the payloadSchema', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({ requestConfig: payloadRequestConfig({ payloadSchema: idSchema }) })
+  );
+  await expect(
+    callRequest(context, { ...defaultParams, payload: { id: { $ne: null } } })
+  ).rejects.toThrow(UserError);
+});
+
+test('callRequest checks a call that sends no payload as an empty object', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadSchema: { type: 'object', properties: { id: { type: 'string' } } },
+        properties: {},
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const { payload, ...params } = defaultParams;
+  await callRequest(context, params);
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});

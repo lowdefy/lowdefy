@@ -10,6 +10,21 @@ requests:
     payload:
       pagination:
         _state: pagination
+    payloadSchema:
+      type: object
+      required: [pagination]
+      properties:
+        pagination:
+          type: object
+          required: [skip, pageSize]
+          properties:
+            skip:
+              type: integer
+              minimum: 0
+            pageSize:
+              type: integer
+              minimum: 1
+              maximum: 100
     properties:
       pipeline:
         - $facet:

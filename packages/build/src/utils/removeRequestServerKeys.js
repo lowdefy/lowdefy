@@ -22,6 +22,10 @@ function removeRequestServerKeys({ request }) {
   delete request.type;
   delete request.connectionId;
   delete request.auth;
+  // Server checks on the payload: the client has no use for them, and a schema's enums can list
+  // field names.
+  delete request.payloadOperators;
+  delete request.payloadSchema;
   return request;
 }
 

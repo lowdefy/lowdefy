@@ -32,6 +32,13 @@ _ref:
     examples: |
       ###### Using a step response:
       ```yaml
+      payloadSchema:
+        type: object
+        required: [email]
+        properties:
+          email:
+            type: string
+            format: email
       routine:
         - id: get_user
           type: MongoDBFindOne
@@ -48,6 +55,13 @@ _ref:
 
       ###### Using dot notation to access nested properties:
       ```yaml
+      payloadSchema:
+        type: object
+        required: [email]
+        properties:
+          email:
+            type: string
+            format: email
       routine:
         - id: get_user
           type: MongoDBFindOne

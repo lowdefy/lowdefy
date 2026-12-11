@@ -17,8 +17,10 @@
 import { type } from '@lowdefy/helpers';
 import { ConfigError } from '@lowdefy/errors';
 
+import compilePayloadSchema from '../../compilePayloadSchema.js';
 import isReadOnlyRequest from '../../isReadOnlyRequest.js';
 import validateId from '../../../utils/validateId.js';
+import validatePayloadOperators from '../../validatePayloadOperators.js';
 import validateSharedPipelineWrite from '../../validateSharedPipelineWrite.js';
 import validateTenantNoneRead from '../../validateTenantNoneRead.js';
 import validateTenantPipelineEntry from '../../validateTenantPipelineEntry.js';
@@ -77,6 +79,23 @@ function buildRequest(request, pageContext) {
       { received: request.tenant, configKey }
     );
   }
+
+  validatePayloadOperators({
+    payloadOperators: request.payloadOperators,
+    location: `Request "${request.id}" at page "${pageId}"`,
+    configKey,
+  });
+  if (!type.isUndefined(request.payloadSchema) && !type.isObject(request.payloadSchema)) {
+    throw new ConfigError(
+      `Request "${request.id}" at page "${pageId}" payloadSchema should be an object.`,
+      { received: request.payloadSchema, configKey }
+    );
+  }
+  compilePayloadSchema({
+    payloadSchema: request.payloadSchema,
+    location: `Request "${request.id}" at page "${pageId}"`,
+    configKey,
+  });
 
   validateTenantNoneRead({
     config: request,

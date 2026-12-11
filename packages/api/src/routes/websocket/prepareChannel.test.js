@@ -16,7 +16,7 @@
 
 import { vi, beforeEach, expect, test } from 'vitest';
 import { operatorsServer } from '@lowdefy/operators-js';
-import { AuthenticationError, ConfigError } from '@lowdefy/errors';
+import { AuthenticationError, ConfigError, UserError } from '@lowdefy/errors';
 
 import prepareChannel from './prepareChannel.js';
 import testContext from '../../test/testContext.js';
@@ -487,4 +487,52 @@ test('a publish runs the websocket check and is refused when it does not answer 
     'Websocket "ws1" does not exist.'
   );
   expect(mockReadConfigFile).toHaveBeenCalledWith('api/can-view.json');
+});
+
+test('prepareChannel refuses a subscriber payload with "$" keys, with no check endpoint', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      websocketConfig: {
+        id: 'websocket:ws1',
+        type: 'TestSource',
+        websocketId: 'ws1',
+        auth: { public: true },
+        properties: { filter: { _payload: 'filter' } },
+      },
+    })
+  );
+  const context = createTestContext({ user: { id: 'id' } });
+  const payloads = [
+    { filter: { $ne: null } },
+    { a: { b: { c: { $gt: '' } } } },
+    { ids: ['a', { $regex: '.*' }] },
+  ];
+  for (const payload of payloads) {
+    await expect(prepareChannel(context, { websocketId: 'ws1', payload })).rejects.toThrow(
+      UserError
+    );
+  }
+  await expect(
+    prepareChannel(context, { websocketId: 'ws1', payload: payloads[0] })
+  ).rejects.toThrow(
+    'Websocket "ws1" refuses payload keys that start with "$". Found one at "filter.$ne".'
+  );
+});
+
+test('prepareChannel checks roles before it refuses a payload with "$" keys', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      websocketConfig: {
+        id: 'websocket:ws1',
+        type: 'TestSource',
+        websocketId: 'ws1',
+        auth: { public: false },
+        properties: {},
+      },
+    })
+  );
+  const context = createTestContext();
+  await expect(
+    prepareChannel(context, { websocketId: 'ws1', payload: { filter: { $ne: null } } })
+  ).rejects.toThrow(AuthenticationError);
 });

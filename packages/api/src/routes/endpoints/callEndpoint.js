@@ -23,6 +23,7 @@ import buildEndpointResult from '../../response/buildEndpointResult.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
 import endpointMissing from './endpointMissing.js';
 import getEndpointConfig from './getEndpointConfig.js';
+import refusePayloadOperators from './refusePayloadOperators.js';
 import runRoutine from './runRoutine.js';
 import scheduleBackground from './scheduleBackground.js';
 import validatePayload from './validatePayload.js';
@@ -70,6 +71,13 @@ async function callEndpoint(
   // A page on an earlier build gets the same answer as any page: reloading the
   // tab would throw away what the user entered, which keeping it lets them copy.
   const deserializedPayload = serializer.deserialize(payload ?? {});
+  // Every caller of this route sent its payload over the wire (or as an MCP tool call), a page
+  // CallAPI included, so "$" keys are refused whoever it is (refusePayloadOperators).
+  refusePayloadOperators({
+    payload: deserializedPayload,
+    allow: endpointConfig.payloadOperators,
+    subject: `Endpoint "${endpointId}"`,
+  });
   validatePayload({
     endpointConfig,
     payload: deserializedPayload,

@@ -23,6 +23,7 @@ import createEvaluateOperators from '../../context/createEvaluateOperators.js';
 import createLinkAnswer from './createLinkAnswer.js';
 import getEndpointConfig from './getEndpointConfig.js';
 import matchLinkEndpoint from './matchLinkEndpoint.js';
+import refusePayloadOperators from './refusePayloadOperators.js';
 import runRoutine from './runRoutine.js';
 import validatePayload from './validatePayload.js';
 
@@ -53,10 +54,16 @@ function getRefusalStatus(context, { endpointConfig, viewEndpoint }) {
   }
 }
 
-// A payload the endpoint's payloadSchema refuses is the caller's own mistake (the URL is theirs),
-// answered 400 with no body like the other refusals, and logged without the path.
+// A payload with "$" keys (refusePayloadOperators) or one the endpoint's payloadSchema refuses is
+// the caller's own mistake (the URL is theirs), answered 400 with no body like the other
+// refusals, and logged without the path.
 function getPayloadRefusalStatus(context, { endpointConfig, payload }) {
   try {
+    refusePayloadOperators({
+      payload,
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointConfig.endpointId}"`,
+    });
     validatePayload({ endpointConfig, payload, outsideCaller: true });
     return null;
   } catch (error) {
