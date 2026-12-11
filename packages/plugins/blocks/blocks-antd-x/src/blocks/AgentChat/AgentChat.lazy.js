@@ -218,6 +218,7 @@ function AgentChat({
     },
     onFinish: (options) => {
       finishMetaRef.current = {
+        messageId: options.message.id,
         finishReason: options.finishReason,
         isAbort: options.isAbort,
         isDisconnect: options.isDisconnect,

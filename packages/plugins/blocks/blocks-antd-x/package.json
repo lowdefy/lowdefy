@@ -44,7 +44,8 @@
     "clean": "rm -rf dist",
     "e2e": "playwright test --config e2e/playwright.config.js",
     "e2e:ui": "playwright test --config e2e/playwright.config.js --ui",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm build",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.196",
@@ -60,8 +61,11 @@
     "@playwright/test": "1.65.0",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.22",
+    "@testing-library/react": "16.3.3",
+    "jsdom": "31.0.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "vitest": "5.1.0"
   },
   "peerDependencies": {
     "antd": "^6",
