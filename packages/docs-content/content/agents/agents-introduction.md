@@ -66,6 +66,7 @@ Agents are defined in the top-level `agents` array in your Lowdefy configuration
 - `agents: array`: Sub-agent tools. See [Multi-Agent](/agent-multi-agent).
 - `hooks: object`: Server-side lifecycle hooks. See [Server Hooks](/agent-server-hooks).
 - `redact: object`: Patterns the server masks in the user's messages. See Redacting User Messages below. __Operators are evaluated__.
+- `payloadOperators: 'allow' | object`: Accept keys that start with `$` in the page values an [AgentChat](/AgentChat) sends (`urlQuery`, `pathParams` and `sharedState`), which the server refuses by default. `{ allow: [paths] }` accepts them only under the named dot paths, such as `sharedState.filter` for a MongoDB filter the page keeps in shared state; `allow` accepts them everywhere. See [Opting out with payloadOperators](/connections-and-requests#opting-out-with-payloadoperators).
 
 ###### Agent with tools, sub-agents, and hooks:
 ```yaml

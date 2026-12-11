@@ -3030,7 +3030,7 @@
         "concepts/core/connections-and-requests.yaml",
         "version.yaml"
       ],
-      "hash": "ed6259ed859c37d4be6f0e48618ea9ea9385826d3fe51dbf11aa55b125342ef8"
+      "hash": "75faf45fd08b9c3a100858cb2f5b3e7f718904d3578fa688d15c7214c6e56430"
     },
     "concepts/events-and-actions": {
       "files": [
@@ -3157,7 +3157,7 @@
         "agents/introduction.yaml",
         "version.yaml"
       ],
-      "hash": "07ddabb8514f5ec6b3085f3d8c49262794c04ec1417fc0b3e7b906743bfd050a"
+      "hash": "b2f86b0ce0ad2ed439fa921973f4215a2e042723db8eaa44b8bc9daa197b886d"
     },
     "agents/agent-properties": {
       "files": [
@@ -3193,7 +3193,7 @@
       "files": [
         "agents/AgentChat.yaml"
       ],
-      "hash": "141b47d341f2d8e61c56e35a6c6e5a84033c98bc68b1b747276e81f95c059c30"
+      "hash": "0fc8233aa1674fd41e805a7216156cfaf8fe20b13f431e0bb31e5b417f8d827f"
     },
     "agents/agentconversations": {
       "files": [
@@ -4921,7 +4921,7 @@
       "files": [
         "connections/MongoDB.yaml"
       ],
-      "hash": "695081bce5f96ccfe978414c02afd974cba82bfa7c5343dc020a95c5b45cfdbd"
+      "hash": "64bf28453e7eaed0555ea6fa7562e2c4e0c24ab884cf1120606277057a26e700"
     },
     "connections/mssql": {
       "files": [
