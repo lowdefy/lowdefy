@@ -15,6 +15,7 @@
 */
 
 import { ConfigError } from '@lowdefy/errors';
+import { type } from '@lowdefy/helpers';
 import { createLiteralData } from '@lowdefy/operators';
 
 import authorizeApiEndpoint from './authorizeApiEndpoint.js';
@@ -34,6 +35,7 @@ async function invokeEndpoint(
     caughtFaults = null,
     outsideCaller = false,
     refuseOperators = outsideCaller,
+    outsideKeys = null,
   }
 ) {
   if (endpointDepth >= 10) {
@@ -49,10 +51,19 @@ async function invokeEndpoint(
   // A payload the app's own config built (a CallApi step, a hook, a websocket check's
   // check.payload) may hold "$" keys; one an outside caller sent (an agent's tool call) may not
   // (refusePayloadOperators). refuseOperators is false where the caller's own part of the payload
-  // was refused before the call.
+  // was refused before the call. outsideKeys names the top-level keys an outside caller wrote
+  // into a payload the app's config otherwise built (a Dynamic block's urlQuery): only those are
+  // refused, here after the endpoint is authorized, so a caller who may not call it gets the
+  // authorization refusal.
   if (refuseOperators) {
     refusePayloadOperators({
       payload: childPayload,
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointId}"`,
+    });
+  } else if (!type.isNone(outsideKeys)) {
+    refusePayloadOperators({
+      payload: Object.fromEntries(outsideKeys.map((key) => [key, childPayload[key]])),
       allow: endpointConfig.payloadOperators,
       subject: `Endpoint "${endpointId}"`,
     });

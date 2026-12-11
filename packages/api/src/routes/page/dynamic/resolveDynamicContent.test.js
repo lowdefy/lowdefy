@@ -1230,3 +1230,31 @@ test('resolveDynamicContent accepts a URL query with "$" keys when the endpoint 
   await resolveDynamicContent(context, { pageConfig, urlQuery: { $utm: 'x' } });
   expect(dynamicBlock.slots.content.blocks[0].blockId).toBe('generated');
 });
+
+test('resolveDynamicContent gives a caller without the endpoint role the role refusal, not the "$" refusal', async () => {
+  const dynamicBlock = makeDynamicBlock({
+    properties: { endpointId: 'resolve_section', required: true },
+  });
+  const pageConfig = makePageConfig(dynamicBlock);
+  const files = urlQueryEchoFiles({ type: 'Api', auth: { public: false, roles: ['admin'] } });
+  const context = testContext({
+    operators,
+    logger,
+    readConfigFile: vi.fn((path) => files[path] ?? null),
+    user: { id: 'user_1', roles: ['viewer'] },
+  });
+  await expect(
+    resolveDynamicContent(context, { pageConfig, urlQuery: { $where: '1' } })
+  ).rejects.toThrow('API Endpoint "resolve_section" does not exist.');
+});
+
+test('resolveDynamicContent reads the endpoint config once', async () => {
+  const dynamicBlock = makeDynamicBlock();
+  const pageConfig = makePageConfig(dynamicBlock);
+  const context = createTestContext({ files: urlQueryEchoFiles() });
+  await resolveDynamicContent(context, { pageConfig, urlQuery: {} });
+  const endpointReads = context.readConfigFile.mock.calls.filter(
+    ([path]) => path === 'api/resolve_section.json'
+  );
+  expect(endpointReads).toHaveLength(1);
+});
