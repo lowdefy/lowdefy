@@ -33,6 +33,7 @@ import { getFileCardType, getFileCardIcon } from './fileCardUtils.js';
 import DrawerWrapper from './DrawerWrapper.js';
 import createLowdefyChatTransport from './LowdefyChatTransport.js';
 import MessageList from './MessageList.js';
+import recordRequestFinish from './recordRequestFinish.js';
 import replayableMessages from './replayableMessages.js';
 import useAgentEvents, { collectExternalEventIds } from './useAgentEvents.js';
 import WelcomeScreen from './WelcomeScreen.js';
@@ -65,6 +66,7 @@ function AgentChat({
   } = properties;
   const senderRef = useRef(null);
   const finishMetaRef = useRef(null);
+  const replyReceivedRef = useRef(false);
   const fileInputRef = useRef(null);
   const [attachedFiles, setAttachedFiles] = useState([]);
   const [dragOver, setDragOver] = useState(false);
@@ -114,6 +116,7 @@ function AgentChat({
         pathParams,
         sharedStateRef,
         sharedStateReadOnlyRef,
+        replyReceivedRef,
       }),
     [pageId, agentId, effectiveConversationId, urlQueryKey, pathParamsKey]
   );
@@ -217,12 +220,7 @@ function AgentChat({
       });
     },
     onFinish: (options) => {
-      finishMetaRef.current = {
-        messageId: options.message.id,
-        finishReason: options.finishReason,
-        isAbort: options.isAbort,
-        isDisconnect: options.isDisconnect,
-      };
+      recordRequestFinish({ options, finishMetaRef, replyReceivedRef });
     },
     onData: (dataPart) => {
       methods.triggerEvent({

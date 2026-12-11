@@ -76,19 +76,21 @@ function useAgentEvents({
   // Fire onMessageComplete when a request ends. useChat batches its status
   // updates, so a reply whose body arrives in one network chunk goes from
   // `submitted` straight to `ready` without a render in `streaming`: any busy
-  // status counts. onFinish records which message the request wrote; consuming
-  // that record fires once per request, and a request stopped before its first
-  // chunk names a message that never joined the list, so an older reply is not
-  // reported again.
+  // status counts. onFinish (recordRequestFinish) records which message the
+  // request wrote, only when some of its reply arrived; consuming that record
+  // fires once per request.
   useEffect(() => {
     const wasBusy = isBusyStatus(prevStatusRef.current);
     prevStatusRef.current = status;
     if (!wasBusy || !isIdleStatus(status)) return;
     const finishMeta = finishMetaRef.current;
     finishMetaRef.current = null;
-    // Switching conversations swaps in an idle chat before the one being left
-    // is stopped, so no request of this chat has finished.
+    // No record: the request was stopped before any of its reply arrived, or
+    // the conversation switched, which swaps in an idle chat before the one
+    // being left is stopped.
     if (type.isNone(finishMeta)) return;
+    // The chat being left may record its stopped reply after the switch; that
+    // message is not in this conversation's list.
     const message = messages.findLast(
       (m) => m.role === 'assistant' && m.id === finishMeta.messageId
     );

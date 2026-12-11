@@ -16,11 +16,17 @@
 
 // @vitest-environment jsdom
 
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useChat } from '@ai-sdk/react';
+import {
+  lastAssistantMessageIsCompleteWithApprovalResponses,
+  lastAssistantMessageIsCompleteWithToolCalls,
+} from 'ai';
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import createLowdefyChatTransport from '../LowdefyChatTransport.js';
+import recordRequestFinish from '../recordRequestFinish.js';
 import useAgentEvents from '../useAgentEvents.js';
 
 const userMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] };
@@ -161,7 +167,7 @@ test('useAgentEvents does not fire onMessageComplete for the thread being left o
   expect(completeEvents(methods)).toHaveLength(0);
 });
 
-// The same path through the real useChat, with a reply that arrives in one network chunk.
+// The same paths through the real useChat and the block's chat transport.
 const replyChunks = [
   { type: 'start', messageId: 'a1' },
   { type: 'start-step' },
@@ -172,51 +178,57 @@ const replyChunks = [
   { type: 'finish', finishReason: 'stop' },
 ];
 
-function createOneChunkTransport() {
-  return {
-    async sendMessages() {
-      // Network latency: React renders `submitted` before the body arrives.
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      return new ReadableStream({
-        start(controller) {
-          replyChunks.forEach((chunk) => controller.enqueue(chunk));
-          controller.close();
-        },
-      });
-    },
-    async reconnectToStream() {
-      return null;
-    },
-  };
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-let actEnvironment;
-beforeEach(() => {
-  actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
-});
-afterEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
-});
+// The whole reply body in one network chunk, after a little latency so React
+// renders `submitted` before it arrives.
+async function fetchOneChunkReply() {
+  await sleep(20);
+  const body =
+    replyChunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n';
+  return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+}
 
-test('AgentChat fires onMessageComplete for a reply useChat receives in one chunk', async () => {
-  // Let React schedule renders as it does in a browser, not flush them inside act().
-  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+// A server that has not answered yet: the request hangs until it is stopped.
+function fetchNoReplyUntilStopped(path, init) {
+  return new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => {
+      reject(new DOMException('The request was stopped.', 'AbortError'));
+    });
+  });
+}
+
+function renderChat({ fetchApi, initialMessages }) {
   const methods = { triggerEvent: vi.fn() };
-  const transport = createOneChunkTransport();
   const seenStatuses = [];
-  const { result } = renderHook(() => {
+  const view = renderHook(() => {
     const finishMetaRef = useRef(null);
+    const replyReceivedRef = useRef(false);
+    const transport = useMemo(
+      () =>
+        createLowdefyChatTransport({
+          fetchApi,
+          pageId: 'page',
+          agentId: 'agent',
+          conversationId: 'c1',
+          sharedStateRef: { current: null },
+          sharedStateReadOnlyRef: { current: false },
+          replyReceivedRef,
+        }),
+      []
+    );
     const chat = useChat({
       id: 'c1',
+      messages: initialMessages,
       transport,
       throttle: 50,
+      sendAutomaticallyWhen: (args) =>
+        lastAssistantMessageIsCompleteWithToolCalls(args) ||
+        lastAssistantMessageIsCompleteWithApprovalResponses(args),
       onFinish: (options) => {
-        finishMetaRef.current = {
-          messageId: options.message.id,
-          finishReason: options.finishReason,
-          isAbort: options.isAbort,
-          isDisconnect: options.isDisconnect,
-        };
+        recordRequestFinish({ options, finishMetaRef, replyReceivedRef });
       },
     });
     seenStatuses.push(chat.status);
@@ -229,6 +241,21 @@ test('AgentChat fires onMessageComplete for a reply useChat receives in one chun
     });
     return chat;
   });
+  return { ...view, methods, seenStatuses };
+}
+
+let actEnvironment;
+beforeEach(() => {
+  actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  // Let React schedule renders as it does in a browser, not flush them inside act().
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+});
+afterEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+});
+
+test('AgentChat fires onMessageComplete for a reply useChat receives in one chunk', async () => {
+  const { result, methods, seenStatuses } = renderChat({ fetchApi: fetchOneChunkReply });
 
   result.current.sendMessage({ text: 'Hi' });
 
@@ -241,4 +268,37 @@ test('AgentChat fires onMessageComplete for a reply useChat receives in one chun
   expect(complete.event.messageId).toBe('a1');
   expect(complete.event.content).toBe('Hello');
   expect(complete.event.finishReason).toBe('stop');
+});
+
+test('AgentChat does not report the previous reply again when the send after a tool approval is stopped before any reply arrives', async () => {
+  // The send after an approval continues the reply that asked for it, so useChat's
+  // onFinish names that reply even though this request wrote nothing to it.
+  const fetchApi = vi.fn(fetchNoReplyUntilStopped);
+  const askedForApproval = {
+    id: 'a1',
+    role: 'assistant',
+    parts: [
+      { type: 'step-start' },
+      { type: 'text', text: 'Delete it?', state: 'done' },
+      {
+        type: 'tool-deleteRecord',
+        toolCallId: 'call1',
+        state: 'approval-requested',
+        input: { id: 1 },
+        approval: { id: 'approval1' },
+      },
+    ],
+  };
+  const { result, methods } = renderChat({
+    fetchApi,
+    initialMessages: [userMessage, askedForApproval],
+  });
+
+  result.current.addToolApprovalResponse({ id: 'approval1', approved: true });
+  await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(1));
+  result.current.stop();
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  await sleep(100);
+
+  expect(completeEvents(methods)).toHaveLength(0);
 });
