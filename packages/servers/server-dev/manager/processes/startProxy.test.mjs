@@ -246,8 +246,9 @@ test.each([
     context.devServer = { exitCode: null, signalCode: null };
     context.buildActivity.setBusy(true);
     // waitedMs is timed from when the proxy starts waiting, a moment after the request is sent.
-    // Holding for 200ms from that moment, not from the fetch call, keeps the waitedMs assertion
-    // below from racing the request's arrival.
+    // Holding from that moment, not from the fetch call, keeps the waitedMs assertion below from
+    // racing the request's arrival. The hold is longer than the 200ms asserted because a timer
+    // can fire up to a millisecond early as Date.now() measures it.
     const { waitForIdle } = context.buildActivity;
     const waitStarted = new Promise((resolve) => {
       context.buildActivity.waitForIdle = (options) => {
@@ -263,7 +264,7 @@ test.each([
       headers: { 'x-lowdefy-build-wait': 'settled=true&sawBuild=false&waitedMs=0' },
     }).then((response) => response.json());
     await waitStarted;
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 210));
 
     // The restart the build needed: the old server stops, a new one answers.
     context.devServerExited = Promise.resolve();

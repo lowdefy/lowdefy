@@ -387,6 +387,11 @@ const STEPS = {
             description: "One string per placeholder of the page's path.",
           },
           urlQuery: { type: 'object' },
+          urlHash: {
+            type: 'object',
+            description:
+              'The URL fragment, written as a query string as urlQuery is, which _url_hash reads.',
+          },
         },
         required: ['pageId'],
         additionalProperties: false,

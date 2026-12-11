@@ -65,6 +65,7 @@ async function runJourney({ context, item, url, recordRun, mutant, headless = fa
     steps: journey.steps,
     user: journey.user,
     urlQuery: journey.urlQuery,
+    urlHash: journey.urlHash,
     timeout: journey.timeout,
     mutant,
   };

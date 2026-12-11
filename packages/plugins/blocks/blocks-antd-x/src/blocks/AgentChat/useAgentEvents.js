@@ -15,6 +15,15 @@
 */
 
 import { useRef, useEffect } from 'react';
+import { type } from '@lowdefy/helpers';
+
+function isBusyStatus(status) {
+  return status === 'submitted' || status === 'streaming';
+}
+
+function isIdleStatus(status) {
+  return status === 'ready' || status === 'idle';
+}
 
 // Collect the event-dedup ids present in a set of messages. Used to seed the
 // suppression sets when messages are loaded externally (restored history):
@@ -64,37 +73,49 @@ function useAgentEvents({
   const firedConversationStartRef = useRef(false);
   const lastMessageCountRef = useRef(0);
 
-  // Fire onMessageComplete when streaming finishes
+  // Fire onMessageComplete when a request ends. useChat batches its status
+  // updates, so a reply whose body arrives in one network chunk goes from
+  // `submitted` straight to `ready` without a render in `streaming`: any busy
+  // status counts. onFinish (recordRequestFinish) records which message the
+  // request wrote, only when some of its reply arrived; consuming that record
+  // fires once per request.
   useEffect(() => {
-    if (prevStatusRef.current === 'streaming' && (status === 'ready' || status === 'idle')) {
-      const lastAssistantMessage = [...messages].reverse().find((m) => m.role === 'assistant');
-      if (lastAssistantMessage) {
-        const textContent = lastAssistantMessage.parts
-          ?.filter((p) => p.type === 'text')
-          .map((p) => p.text)
-          .join('');
-        const finishMeta = finishMetaRef?.current ?? {};
-        methods.triggerEvent({
-          name: 'onMessageComplete',
-          event: {
-            role: lastAssistantMessage.role,
-            content: textContent,
-            messageId: lastAssistantMessage.id,
-            parts: lastAssistantMessage.parts,
-            finishReason: finishMeta.finishReason,
-            isAbort: finishMeta.isAbort ?? false,
-            isDisconnect: finishMeta.isDisconnect ?? false,
-            messages: messages.map((m) => ({
-              id: m.id,
-              role: m.role,
-              parts: m.parts,
-            })),
-          },
-        });
-        finishMetaRef.current = null;
-      }
-    }
+    const wasBusy = isBusyStatus(prevStatusRef.current);
     prevStatusRef.current = status;
+    if (!wasBusy || !isIdleStatus(status)) return;
+    const finishMeta = finishMetaRef.current;
+    finishMetaRef.current = null;
+    // No record: the request was stopped before any of its reply arrived, or
+    // the conversation switched, which swaps in an idle chat before the one
+    // being left is stopped (and that one's request records nothing).
+    if (type.isNone(finishMeta)) return;
+    // The app can remove the message before its request ends (deleteMessage,
+    // clearMessages or setMessages).
+    const message = messages.findLast(
+      (m) => m.role === 'assistant' && m.id === finishMeta.messageId
+    );
+    if (type.isNone(message)) return;
+    const textContent = message.parts
+      ?.filter((p) => p.type === 'text')
+      .map((p) => p.text)
+      .join('');
+    methods.triggerEvent({
+      name: 'onMessageComplete',
+      event: {
+        role: message.role,
+        content: textContent,
+        messageId: message.id,
+        parts: message.parts,
+        finishReason: finishMeta.finishReason,
+        isAbort: finishMeta.isAbort ?? false,
+        isDisconnect: finishMeta.isDisconnect ?? false,
+        messages: messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          parts: m.parts,
+        })),
+      },
+    });
   }, [status, messages, methods]);
 
   // Fire onUserMessage when a new user message appears

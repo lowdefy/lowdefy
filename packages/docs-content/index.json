@@ -3150,7 +3150,7 @@
         "concepts/advanced/ai-agent-docs.md",
         "concepts/advanced/ai-agent-docs.yaml"
       ],
-      "hash": "c3fbd03e4e955fad0900b571ef4d16bb97745c7f05fe7a813f49617a6bd706f1"
+      "hash": "6788e729f0d58256f3c4eb684245138a0038aca638c8367de6f023e277dbce81"
     },
     "agents/agents-introduction": {
       "files": [
@@ -3305,7 +3305,7 @@
       "files": [
         "users/login-and-logout.yaml"
       ],
-      "hash": "9804f9bdb4211cbfd394b1df0e51fbba03b521318f99e31600d69d5ed7b93f11"
+      "hash": "78b83976829128950b52a958a5c5457b8fffcd1704e29b960f3664a8dac66348"
     },
     "user-authentication/two-factor": {
       "files": [
@@ -3356,7 +3356,7 @@
         "users/auth-configuration.yaml",
         "version.yaml"
       ],
-      "hash": "24410eb5f3db3f3bafa2273901c93c74045bb6f9749a8efec17b891a0c1e4298"
+      "hash": "6e3af5bf4d773ed9614620f34bac6e93c22702421246193c6d04f72d70ddc903"
     },
     "provider-reference/auth-js-providers": {
       "files": [
@@ -3391,7 +3391,7 @@
         "testing/config-tests.md",
         "testing/config-tests.yaml"
       ],
-      "hash": "539af74a65ca329b00159149a5ffd289bdcb16e8ace859611996a67eedc3f5fd"
+      "hash": "b28d9015443335550ea38ba665df22ed25f6f0a289499d35fffbea94f0dc000b"
     },
     "testing/journey-data-sets": {
       "files": [
@@ -5077,7 +5077,7 @@
         "actions/MagicLinkVerify.yaml",
         "templates/actions.yaml.njk"
       ],
-      "hash": "b6243cff6c8ffe9c68e05c64dac11a0b7c934a38da6e4795c3a401f4d6966986"
+      "hash": "6e6cdcb4d78a9a31119caa122d554188ab004a5c05af1db8eb3a1df7edf71824"
     },
     "actions/mcpopenlink": {
       "files": [
@@ -5820,7 +5820,7 @@
         "operators/_url_hash.yaml",
         "templates/operators.yaml.njk"
       ],
-      "hash": "de5e59e5648f309250b1cf0e8782b476b1bcca982b01fd6a0d867bca4d76a01d"
+      "hash": "70d1b79ffab8de42074d10dced7e12ebe232d04ff42071796d3ae698c6c81143"
     },
     "operators/_url_query": {
       "files": [

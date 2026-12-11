@@ -77,7 +77,8 @@ function checkValues({ value, at }) {
 
 // The places a journey file's `_ref` or `_case` stands for a part of the journey, rather than
 // for a value: a step list or one step, the case table, the stub list or one stub, user, data
-// and pageId (a user list's entries too), and pathParams and urlQuery or one of their values.
+// and pageId (a user list's entries too), and pathParams, urlQuery and urlHash or one of their
+// values.
 function findInParts({ journey }) {
   if (!type.isObject(journey)) return undefined;
   for (const field of [
@@ -86,6 +87,7 @@ function findInParts({ journey }) {
     'pageId',
     'pathParams',
     'urlQuery',
+    'urlHash',
     'cases',
     'stubs',
     'steps',
@@ -96,7 +98,7 @@ function findInParts({ journey }) {
     if (type.isUndefined(found) && ['user', 'stubs', 'steps'].includes(field)) {
       found = checkEach({ value, at });
     }
-    if (type.isUndefined(found) && ['pathParams', 'urlQuery'].includes(field)) {
+    if (type.isUndefined(found) && ['pathParams', 'urlQuery', 'urlHash'].includes(field)) {
       found = checkValues({ value, at });
     }
     if (!type.isUndefined(found)) return found;

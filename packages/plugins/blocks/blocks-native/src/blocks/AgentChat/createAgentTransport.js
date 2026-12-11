@@ -16,6 +16,8 @@
 
 import { DefaultChatTransport } from 'ai';
 
+import isReplyContentChunk from './isReplyContentChunk.js';
+
 /**
  * The chat transport: the AI SDK's DefaultChatTransport posting to the app's agent route, as the
  * web block's does, with its fetch the block's streamFetch (the host's streaming fetch to the
@@ -28,11 +30,19 @@ import { DefaultChatTransport } from 'ai';
  * without the transport being rebuilt. onRequest is told of each request as it is made, with the
  * messages it sends, before any of the reply arrives (the threads keep a sent message then).
  *
+ * useChat reports a request stopped before any of its reply arrived as finished, and when the
+ * request continues an existing assistant message (the send after a tool approval or a client-side
+ * tool's output) it names that message, which an earlier request already wrote. requestRef holds
+ * the request in flight, and its replyReceived tells onFinish whether any of the reply's content
+ * arrived, so it can tell the two apart.
+ *
  * @param {Object} params
  * @param {string} params.agentId Module agent ids hold "/", so it is encoded as one segment.
  * @param {string} params.conversationId
  * @param {string} params.pageId
  * @param {Object} [params.pathParams]
+ * @param {{ current: { replyReceived: boolean, left: boolean } }} params.requestRef Set to each
+ *   request as it is sent.
  * @param {{ current: Object|null }} params.sharedStateRef
  * @param {{ current: boolean }} params.sharedStateReadOnlyRef
  * @param {(path: string, init: Object) => Promise<Response>} params.streamFetch
@@ -45,6 +55,7 @@ function createAgentTransport({
   onRequest,
   pageId,
   pathParams,
+  requestRef,
   sharedStateRef,
   sharedStateReadOnlyRef,
   streamFetch,
@@ -67,9 +78,19 @@ function createAgentTransport({
     },
   });
   return {
-    sendMessages: (options) => {
+    sendMessages: async (options) => {
       onRequest({ messages: options.messages, trigger: options.trigger });
-      return transport.sendMessages(options);
+      const request = { replyReceived: false, left: false };
+      requestRef.current = request;
+      const stream = await transport.sendMessages(options);
+      return stream.pipeThrough(
+        new TransformStream({
+          transform(chunk, controller) {
+            if (isReplyContentChunk(chunk)) request.replyReceived = true;
+            controller.enqueue(chunk);
+          },
+        })
+      );
     },
     reconnectToStream: (options) => transport.reconnectToStream(options),
   };

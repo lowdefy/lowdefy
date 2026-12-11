@@ -19,24 +19,36 @@
 /**
  * Idempotent release gate.
  *
- * Asserts that every publishable workspace package is live on npm at the
- * version in its local package.json. This is the source of truth for whether a
- * release succeeded — not the exit code of `changeset publish`, which exits
- * non-zero when any one package fails (after publishing the rest) and so cannot
- * say which packages are missing.
+ * Asserts that every publishable workspace package is on npm at the version in
+ * its local package.json. This is the source of truth for whether a release
+ * succeeded — not the exit code of `changeset publish`, which exits non-zero
+ * when any one package fails (after publishing the rest) and so cannot say which
+ * packages are missing.
  *
- * - All packages present at their local version -> exit 0 (release complete,
- *   including a rerun, where publish skips the versions already on npm).
- * - Any package missing its version -> exit 1 (a real failure: a missing trusted
- *   publisher, a network error, etc. — rerun after fixing to recover).
+ * A package counts as published when either:
+ * - `changeset publish` left its `<name>@<version>` git tag. It tags a package
+ *   only when npm accepted it in this run, or when npm already showed that
+ *   version. The job checks out without tags and never pushes these, so a tag
+ *   here was made by this run. npm can take several minutes to show a version it
+ *   accepted, so the tag is the only evidence that does not have to wait for it.
+ * - npm shows the version now. This covers a re-run, where publish skips (and
+ *   does not tag) versions an earlier attempt published.
+ *
+ * - Every package published -> exit 0.
+ * - Any package with neither -> exit 1 (a real failure: a missing trusted
+ *   publisher, a publish step that stopped part-way, etc. — rerun after fixing).
  *
  * The publishable set mirrors what `changeset publish` targets: every non-private
- * workspace package, minus the `ignore` list in .changeset/config.json.
+ * workspace package, minus the `ignore` list in .changeset/config.json. Working it
+ * out here, not from the publish output, also catches a package publish never tried.
  */
+
+import { execFileSync } from 'node:child_process';
 
 import getPublishablePackages from './lib/getPublishablePackages.mjs';
 
-// About five minutes: npm took over 20 seconds to show 14 of 7.1.0's packages.
+// About five minutes, for a re-run soon after the attempt that published a version
+// npm does not show yet. A package the publish step tagged never waits.
 const RETRIES = 20;
 const RETRY_DELAY_MS = 15000;
 const CONCURRENCY = 10;
@@ -69,8 +81,18 @@ async function findMissing(packages) {
   return missing;
 }
 
+function readGitTags() {
+  return new Set(execFileSync('git', ['tag', '--list'], { encoding: 'utf8' }).split('\n'));
+}
+
 const packages = getPublishablePackages();
-let missing = packages;
+const tags = readGitTags();
+let missing = packages.filter((pkg) => !tags.has(`${pkg.name}@${pkg.version}`));
+if (missing.length < packages.length) {
+  console.log(
+    `${packages.length - missing.length} package(s) tagged by the publish step. Checking npm for ${missing.length}.`
+  );
+}
 
 for (let attempt = 1; attempt <= RETRIES && missing.length > 0; attempt += 1) {
   missing = await findMissing(missing);
@@ -84,14 +106,14 @@ for (let attempt = 1; attempt <= RETRIES && missing.length > 0; attempt += 1) {
 }
 
 if (missing.length > 0) {
-  console.error('The following packages are not published at their release version:');
+  console.error(
+    'The publish step did not publish these packages, and npm does not show them at their release version:'
+  );
   missing.forEach((pkg) => console.error(`  ${pkg.name}@${pkg.version}`));
   console.error(
-    '\nRelease is incomplete. If the "Publish to npm" step shows `E404 Not Found - PUT` for these packages, their npm trusted publisher is missing or expired: run `pnpm release:trusted-publishers`, then re-run the failed jobs within 2 days. See "When a release fails with E404" in code-docs/releasing.md.'
+    '\nRelease is incomplete. If the "Publish to npm" step shows `E404 Not Found - PUT` for these packages, their npm trusted publisher is missing or expired: run `pnpm release:trusted-publishers`, then re-run the failed jobs within 2 days. See "When a release fails with E404" in code-docs/releasing.md. If it shows no error for them, either it stopped before reaching them (re-run the failed jobs), or an earlier attempt published them and npm does not show them yet (re-run the failed jobs once `npm view <package>@<version>` finds them).'
   );
   process.exit(1);
 }
 
-console.log(
-  `All ${packages.length} publishable packages are live on npm at their release version.`
-);
+console.log(`All ${packages.length} publishable packages are published at their release version.`);

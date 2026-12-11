@@ -1224,13 +1224,26 @@ async function runBack({ page, timeout }) {
   }
 }
 
+// Whether going from one URL to the other only changes the fragment. The browser then moves to
+// the fragment without loading the page, so the page's onMount never reads the new hash.
+function isFragmentOnlyChange({ from, to }) {
+  const fromUrl = new URL(from);
+  const toUrl = new URL(to);
+  if (toUrl.hash === '') {
+    return false;
+  }
+  fromUrl.hash = '';
+  toUrl.hash = '';
+  return fromUrl.href === toUrl.href;
+}
+
 // Loads an app page the way a typed URL does. The page shown may not be the
 // one asked for - a protected page redirects a signed-out actor to sign in -
 // so the runner settles whichever page the app mounts (isPageReady reads the
 // instance on screen, as in openPage) and lets the next step assert where it
 // landed.
 async function runGoto({ page, step, origin, timeout }) {
-  const { pageId, pathParams, urlQuery } = type.isString(step.goto)
+  const { pageId, pathParams, urlHash, urlQuery } = type.isString(step.goto)
     ? { pageId: step.goto }
     : step.goto;
   let url;
@@ -1240,6 +1253,7 @@ async function runGoto({ page, step, origin, timeout }) {
       pageId,
       path: readPagePath({ pageId }),
       pathParams,
+      urlHash,
       urlQuery,
     });
   } catch (error) {
@@ -1248,8 +1262,14 @@ async function runGoto({ page, step, origin, timeout }) {
       actual: error.message,
     });
   }
+  // A goto loads the page even when only its fragment changes, as the headless runner does, so a
+  // page that reads _url_hash on mount reads the new value.
+  const fragmentOnly = isFragmentOnlyChange({ from: page.url(), to: url });
   try {
     await page.goto(url, { waitUntil: 'load', timeout });
+    if (fragmentOnly) {
+      await page.reload({ waitUntil: 'load', timeout });
+    }
   } catch (error) {
     throw new JourneyStepError(`Could not open page "${pageId}": ${cleanMessage(error)}`, {
       expected: `page "${pageId}" to load`,

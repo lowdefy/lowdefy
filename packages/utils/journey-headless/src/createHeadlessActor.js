@@ -47,7 +47,7 @@ function readQuery(query) {
 // One person in a headless journey (the journey's user, or one an `as` step switches to), as a
 // browser journey's actor is one browser context: the pages they open, in Node, on the client
 // engine.
-// - load({ pageId | path, pathParams, urlQuery }): a full page load (a goto, the journey's first
+// - load({ pageId | path, pathParams, urlQuery, urlHash }): a full page load (a goto, the journey's first
 //   page): a new lowdefy object, then the page is shown.
 // - A Link the page follows is a client-side navigation: the next page is shown on the same
 //   lowdefy object, as the web client's router does, and joins the history. back() goes back one
@@ -141,6 +141,7 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     const entry = {
       load: loadCount,
       path: url.pathname.replace(/^\/+/, ''),
+      urlHash: readQuery(url.hash.replace(/^#/, '')),
       urlQuery: readQuery(url.search.replace(/^\?/, '')),
     };
     if (method === 'replace') {
@@ -207,10 +208,10 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     return true;
   }
 
-  async function show({ page, urlQuery }) {
+  async function show({ page, urlHash, urlQuery }) {
     const config = serializer.deserialize({ pageConfig: page.pageConfig, rootConfig });
     const { lowdefy, globals, appContext } = client;
-    globals.window.location = createLocation({ path: page.matchedPath, urlQuery });
+    globals.window.location = createLocation({ path: page.matchedPath, urlHash, urlQuery });
     updateLowdefyPage({
       config,
       lowdefy,
@@ -267,7 +268,8 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     reportParseErrors({ handleError: lowdefy._internal.handleError, page: actor.page });
   }
 
-  async function load({ pageId, path, pathParams, urlQuery }) {
+  // A browser sends no fragment, so urlHash reaches the page's URL only, never the page route.
+  async function load({ pageId, path, pathParams, urlHash, urlQuery }) {
     const page = await readPage({ pageId, path, pathParams, urlQuery });
     loadCount += 1;
     client = createActorClient({
@@ -280,8 +282,13 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
       rootConfig,
       router,
     });
-    actor.history.push({ load: loadCount, path: page.matchedPath, urlQuery: urlQuery ?? {} });
-    await show({ page, urlQuery });
+    actor.history.push({
+      load: loadCount,
+      path: page.matchedPath,
+      urlHash: urlHash ?? {},
+      urlQuery: urlQuery ?? {},
+    });
+    await show({ page, urlHash, urlQuery });
   }
 
   async function navigate({ pathname, query, replace }) {
@@ -304,11 +311,11 @@ function createHeadlessActor({ host, name, onTrace, plugins, stepTimeout, user }
     const previous = actor.history[actor.history.length - 1];
     if (previous.load !== loadCount) {
       actor.history.pop();
-      await load({ path: previous.path, urlQuery: previous.urlQuery });
+      await load({ path: previous.path, urlHash: previous.urlHash, urlQuery: previous.urlQuery });
       return;
     }
     const page = await readPage({ path: previous.path, urlQuery: previous.urlQuery });
-    await show({ page, urlQuery: previous.urlQuery });
+    await show({ page, urlHash: previous.urlHash, urlQuery: previous.urlQuery });
   }
 
   function getPageContext() {

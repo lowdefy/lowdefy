@@ -166,7 +166,7 @@ _ref:
 
             Do **not** run `MagicLinkVerify` in the page's `onMount`, and do not auto-redirect to the verify endpoint. Some scanning sandboxes render the page and execute its JavaScript, so an automatic verify hands the token back to the scanner and you are no better off than linking at the endpoint directly. The whole protection is that a human has to click.
 
-            The action needs no parameters: the token and the `callbackURL`, `newUserCallbackURL` and `errorCallbackURL` values are read from the landing page's own URL fragment, which the email put there. Pass parameters only to override them. A browser never sends the fragment, and the action posts the token in a form, so the token appears in no URL the server receives and stays out of its request logs. Read the fragment in config with [`_url_hash`](/_url_hash).
+            The action needs no parameters: the token and the `callbackURL`, `newUserCallbackURL` and `errorCallbackURL` values are read from the landing page's own URL fragment, which the email put there. Pass parameters only to override them. A browser never sends the fragment, and the action posts the token in a form, so the token appears in no URL the server receives and stays out of its request logs. Read the fragment in config with [`_url_hash`](/_url_hash), once, in the page's `onInit`: the action clears it from the URL before it posts, so a block property that reads it on every render loses it mid sign-in. [`MagicLinkVerify`](/MagicLinkVerify#the-token-stays-out-of-urls) shows the pattern.
 
             ## Email code sign-in
 

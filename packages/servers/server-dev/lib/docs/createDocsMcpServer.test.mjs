@@ -269,11 +269,11 @@ test('MCP lowdefy_screenshot_page advertises steps and urlQuery, and passes them
 // Every agent session pays for the tool list and the instructions before it
 // does any work, so growing either past these is a deliberate change. The
 // phone tools (lowdefy_device and the device parameters) take about 1,900 of it,
-// and lowdefy_run_journey's stubs about 400.
-test('MCP tools/list stays at most 26,000 characters and the instructions at most 2,500', async () => {
+// lowdefy_run_journey's stubs about 400, and its urlHash about 120.
+test('MCP tools/list stays at most 26,200 characters and the instructions at most 2,500', async () => {
   const client = await connectClient();
   const { tools } = await client.listTools();
-  expect(JSON.stringify(tools).length).toBeLessThanOrEqual(26000);
+  expect(JSON.stringify(tools).length).toBeLessThanOrEqual(26200);
   expect(INSTRUCTIONS.length).toBeLessThanOrEqual(2500);
   expect(client.getInstructions()).toEqual(INSTRUCTIONS);
   await client.close();
@@ -633,6 +633,7 @@ test('MCP tools/call lowdefy_run_journey returns the JSON result followed by one
       steps: [{ screenshot: 'before' }, { click: 'nope' }],
       user: { roles: ['admin'] },
       urlQuery: { id: '1' },
+      urlHash: { token: 'abc' },
       state: ['saved'],
     },
   });
@@ -642,6 +643,7 @@ test('MCP tools/call lowdefy_run_journey returns the JSON result followed by one
     pageId: 'form',
     steps: [{ screenshot: 'before' }, { click: 'nope' }],
     user: { roles: ['admin'] },
+    urlHash: { token: 'abc' },
     urlQuery: { id: '1' },
     state: ['saved'],
     basePath: '',

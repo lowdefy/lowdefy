@@ -27,11 +27,13 @@ import { type } from '@lowdefy/helpers';
 function buildVariantJourney({ journey, variant }) {
   const result = { name: `${journey.name} — ${variant.kind}: ${variant.detail}` };
   const settings = { ...journey, ...variant.overrides };
-  ['pageId', 'pathParams', 'user', 'urlQuery', 'timeout', 'data', 'serial'].forEach((key) => {
-    if (!type.isUndefined(settings[key])) {
-      result[key] = settings[key];
+  ['pageId', 'pathParams', 'user', 'urlQuery', 'urlHash', 'timeout', 'data', 'serial'].forEach(
+    (key) => {
+      if (!type.isUndefined(settings[key])) {
+        result[key] = settings[key];
+      }
     }
-  });
+  );
   result.variant = { of: journey.name, kind: variant.kind, detail: variant.detail };
   ['cases', 'stubs'].forEach((key) => {
     if (!type.isUndefined(settings[key])) {
