@@ -95,7 +95,7 @@ const REQUEST_WINDOW_STEP_KEYS = [...INTERACTION_STEP_KEYS, 'goto', 'as'];
  * { phase: 'open', reason } when the page's open reached it, with no `passed` and no failure: it
  * is not a failed journey but one this run cannot take.
  *
- * journey: { pageId?, pathParams?, urlQuery?, user?, steps }; user defaults to the host's. A
+ * journey: { pageId?, pathParams?, urlQuery?, urlHash?, user?, steps }; user defaults to the host's. A
  * journey with no pageId opens no page, and every step must run without one (call, request, as,
  * hold, release, webhook, wait ms, and expect error, status, calls on an endpoint or a named page,
  * db). A call or request naming a caller the data set does not have is refused before any call; a
@@ -105,7 +105,7 @@ const REQUEST_WINDOW_STEP_KEYS = [...INTERACTION_STEP_KEYS, 'goto', 'as'];
  * reads it.
  */
 async function runHeadlessJourney({ configDirectory, host, journey, onTrace, stepTimeout = 5000 }) {
-  const { pageId, pathParams, urlQuery, user } = journey;
+  const { pageId, pathParams, urlHash, urlQuery, user } = journey;
   const { error: stepsError } = validateJourneySteps({ steps: journey.steps ?? [] });
   if (!type.isUndefined(stepsError)) {
     return { error: stepsError };
@@ -143,7 +143,7 @@ async function runHeadlessJourney({ configDirectory, host, journey, onTrace, ste
       onTrace?.(payload);
     },
     plugins: await host.loadClientPlugins(),
-    start: { pageId, pathParams, urlQuery },
+    start: { pageId, pathParams, urlHash, urlQuery },
     stepTimeout,
     user,
   });

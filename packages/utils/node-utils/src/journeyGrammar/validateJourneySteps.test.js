@@ -38,6 +38,7 @@ test('validateJourneySteps accepts every step of the grammar', () => {
       { goto: 'dashboard' },
       { goto: { pageId: 'invoice' } },
       { goto: { pageId: 'invoice', urlQuery: { id: 'inv-1' } } },
+      { goto: { pageId: 'magic-link', urlHash: { token: 'abc' } } },
       { goto: { pageId: 'ticket', pathParams: { space: 's', ticket_id: '1' } } },
       { email: { to: 'ada@example.test' } },
       { email: { to: 'ada@example.test', subject: 'Verify' } },
@@ -253,11 +254,11 @@ test.each([
   [{ expect: { title: { is: 'Tasks' } } }, /Step "expect.title" requires/],
   [
     { goto: '' },
-    /Step "goto" requires a pageId string or \{ pageId, pathParams, urlQuery \}. Received ""/,
+    /Step "goto" requires a pageId string or \{ pageId, pathParams, urlQuery, urlHash \}. Received ""/,
   ],
   [
     { goto: 7 },
-    /Step "goto" requires a pageId string or \{ pageId, pathParams, urlQuery \}. Received 7/,
+    /Step "goto" requires a pageId string or \{ pageId, pathParams, urlQuery, urlHash \}. Received 7/,
   ],
   [{ goto: { urlQuery: { id: 1 } } }, /Step "goto" requires a "pageId" string. Received undefined/],
   [
@@ -274,8 +275,17 @@ test.each([
   ],
   [
     { goto: { pageId: 'invoice', url: '/invoice' } },
-    /Step "goto" has unknown key "url". Keys are: pageId, pathParams, urlQuery/,
+    /Step "goto" has unknown key "url". Keys are: pageId, pathParams, urlQuery, urlHash/,
   ],
+  [
+    { goto: { pageId: 'magic-link', urlHash: 'token=abc' } },
+    /Step "goto" requires "urlHash" to be an object. Received "token=abc"/,
+  ],
+  [
+    { goto: '/magic-link#token=abc' },
+    /Step "goto" takes a pageId, not a URL. Write \{ pageId, urlQuery, urlHash \}/,
+  ],
+  [{ goto: 'invoice?id=1' }, /Step "goto" takes a pageId, not a URL/],
   [{ email: 'ada@example.test' }, /Step "email" requires \{ to, subject \}/],
   [{ email: { subject: 'Verify' } }, /Step "email" requires a "to" address string/],
   [{ email: { to: '' } }, /Step "email" requires a "to" address string. Received ""/],

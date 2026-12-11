@@ -25,7 +25,7 @@ import runHeadlessJourney from '../runHeadlessJourney.js';
 // run by runHeadlessJourney on a host with no server. A run with `dataSet` ({ name, connections,
 // artifacts }) is a data-set journey on data set `name`: connections is the connection plugin
 // map, and artifacts the build artifacts beside the pages (requests, connections, endpoints), by
-// their path in the build. Its actions:
+// their path in the build; routes.json lists the pages unless artifacts give one. Its actions:
 // - Record: appends { blockId, name: params, event } to the run's log, the event the action ran
 //   for, so a test reads which events fired, in order, with their payloads.
 // - Refuse: fails the event with a UserError, an expected outcome (success: false).
@@ -38,10 +38,10 @@ import runHeadlessJourney from '../runHeadlessJourney.js';
 // - PushUrl and ReplaceUrl: window.history.pushState and replaceState with the URL in params, as a
 //   plugin that keeps a list's filter in the URL calls them.
 // A page's subscriptions are written as on a page, each with its events as action lists.
-// Its operators are _state, as operators-js reads state with a path, _url_query, as operators-js
-// reads the page's URL query, _user, as operators-js reads the user the page renders, and _js,
+// Its operators are _state, as operators-js reads state with a path, _url_query and _url_hash, as
+// operators-js reads the page's URL query and fragment, _user, as operators-js reads the user the page renders, and _js,
 // which calls the function the page's jsMap holds for its hash and fails as operators-js does
-// when it holds none. The journey opens its first page with `urlQuery`, as `user`: the user object
+// when it holds none. The journey opens its first page with `urlQuery` and `urlHash`, as `user`: the user object
 // the host resolves for every actor (null by default). The app's auth is configured.
 // A page's _jsEntries (module text, as the dev server's page route sends it) rides on its config;
 // `jsMap` is the client map the app loaded, {} by default.
@@ -113,6 +113,13 @@ function readUrlQuery({ globals, params }) {
 }
 readUrlQuery.dynamic = true;
 readUrlQuery.tracking = { kind: 'volatile' };
+
+// operators-js' _url_hash: the page's URL fragment, parsed as a query, read each time it evaluates.
+function readUrlHash({ globals, params }) {
+  return get(urlQueryFn.parse(globals.window.location.hash.replace(/^#/, '')), params);
+}
+readUrlHash.dynamic = true;
+readUrlHash.tracking = { kind: 'volatile' };
 
 function buildEvents(events) {
   return Object.fromEntries(
@@ -186,6 +193,7 @@ async function runTestJourney({
   pages,
   steps,
   stepTimeout = 300,
+  urlHash,
   urlQuery,
   user = null,
 }) {
@@ -243,6 +251,7 @@ async function runTestJourney({
           return pageJsMap[params]({});
         },
         _state: ({ params, state }) => get(state, params),
+        _url_hash: readUrlHash,
         _url_query: readUrlQuery,
         _user: ({ params, user: pageUser }) => get(pageUser, params),
       },
@@ -254,6 +263,9 @@ async function runTestJourney({
       const pageId = name.match(/^pages\/([^/]+)\.json$/)?.[1];
       if (!type.isUndefined(pageId) && Object.hasOwn(built, pageId)) {
         return built[pageId];
+      }
+      if (name === 'routes.json' && type.isUndefined(dataSet?.artifacts?.[name])) {
+        return pages.map((page) => ({ pageId: page.id }));
       }
       return dataSet?.artifacts?.[name] ?? null;
     },
@@ -274,7 +286,7 @@ async function runTestJourney({
   const result = await runHeadlessJourney({
     configDirectory: process.cwd(),
     host,
-    journey: { pageId: pages[0].id, steps, urlQuery },
+    journey: { pageId: pages[0].id, steps, urlHash, urlQuery },
     stepTimeout,
   });
   return { log, result, errors: host.errorSink.errors };

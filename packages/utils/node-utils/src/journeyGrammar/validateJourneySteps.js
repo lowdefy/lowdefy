@@ -700,22 +700,28 @@ function validateWait(params) {
   return undefined;
 }
 
-// goto takes a pageId string, or { pageId, pathParams, urlQuery } for a page
-// whose path has placeholders or that reads _url_query. Path values are the
-// strings the URL carries.
+// goto takes a pageId string, or { pageId, pathParams, urlQuery, urlHash } for a
+// page whose path has placeholders or that reads _url_query or _url_hash. Path
+// values are the strings the URL carries. A string that reads as a URL is
+// refused with the object that says it, since a page id never holds one.
 function validateGoto(params) {
+  if (type.isString(params) && /^\/|[?#]/.test(params)) {
+    return `Step "goto" takes a pageId, not a URL. Write { pageId, urlQuery, urlHash } for a page opened with a query or a fragment, e.g. { goto: { pageId: magic-link, urlHash: { token: abc } } }. Received ${describe(
+      params
+    )}.`;
+  }
   if (type.isString(params) && params !== '') {
     return undefined;
   }
   if (!type.isObject(params)) {
-    return `Step "goto" requires a pageId string or { pageId, pathParams, urlQuery }. Received ${describe(
+    return `Step "goto" requires a pageId string or { pageId, pathParams, urlQuery, urlHash }. Received ${describe(
       params
     )}.`;
   }
   const unknownKeys = findUnknownKeys({
     key: 'goto',
     params,
-    allowed: ['pageId', 'pathParams', 'urlQuery'],
+    allowed: ['pageId', 'pathParams', 'urlQuery', 'urlHash'],
   });
   if (!type.isUndefined(unknownKeys)) {
     return unknownKeys;
@@ -735,6 +741,9 @@ function validateGoto(params) {
     return `Step "goto" requires "urlQuery" to be an object. Received ${describe(
       params.urlQuery
     )}.`;
+  }
+  if (!type.isUndefined(params.urlHash) && !type.isObject(params.urlHash)) {
+    return `Step "goto" requires "urlHash" to be an object. Received ${describe(params.urlHash)}.`;
   }
   return undefined;
 }

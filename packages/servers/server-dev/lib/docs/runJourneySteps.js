@@ -1230,7 +1230,7 @@ async function runBack({ page, timeout }) {
 // instance on screen, as in openPage) and lets the next step assert where it
 // landed.
 async function runGoto({ page, step, origin, timeout }) {
-  const { pageId, pathParams, urlQuery } = type.isString(step.goto)
+  const { pageId, pathParams, urlHash, urlQuery } = type.isString(step.goto)
     ? { pageId: step.goto }
     : step.goto;
   let url;
@@ -1240,6 +1240,7 @@ async function runGoto({ page, step, origin, timeout }) {
       pageId,
       path: readPagePath({ pageId }),
       pathParams,
+      urlHash,
       urlQuery,
     });
   } catch (error) {

@@ -288,6 +288,12 @@ const properties = {
     type: 'object',
     errorMessage: { type: 'Journey "urlQuery" should be an object.' },
   },
+  urlHash: {
+    type: 'object',
+    description:
+      "The first page's URL fragment, written as a query string as urlQuery is, read by _url_hash.",
+    errorMessage: { type: 'Journey "urlHash" should be an object.' },
+  },
   // The sections of the suite the journey belongs to, for `lowdefy test
   // --tag`. validateJourney checks each tag against the grammar's pattern.
   tags: {

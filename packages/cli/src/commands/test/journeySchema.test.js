@@ -629,7 +629,7 @@ test('journeySchema refuses an unknown top-level key, naming it and listing the 
   expect(validateJourney({ journey: { ...minimalJourney, seriel: true } })).toEqual({
     valid: false,
     message:
-      'Journey has an unknown key "seriel". Keys are: name, description, pageId, data, user, pathParams, urlQuery, tags, variant, timeout, deprecated, serial, evidence, cases, stubs, steps.',
+      'Journey has an unknown key "seriel". Keys are: name, description, pageId, data, user, pathParams, urlQuery, urlHash, tags, variant, timeout, deprecated, serial, evidence, cases, stubs, steps.',
   });
 });
 
@@ -653,6 +653,7 @@ test('journeySchema accepts every root key it lists', () => {
     user: 'admin',
     pathParams: { id: 'o1' },
     urlQuery: { status: 'open' },
+    urlHash: { token: 'abc' },
     tags: ['smoke'],
     variant: { of: 'opens an order', kind: 'double-submit', detail: 'double click "save"' },
     timeout: 5000,
@@ -692,7 +693,7 @@ test('an unknown root key on a case-table journey names the journey, not a case 
   ).toEqual({
     valid: false,
     message:
-      'Journey has an unknown key "seriel". Keys are: name, description, pageId, data, user, pathParams, urlQuery, tags, variant, timeout, deprecated, serial, evidence, cases, stubs, steps.',
+      'Journey has an unknown key "seriel". Keys are: name, description, pageId, data, user, pathParams, urlQuery, urlHash, tags, variant, timeout, deprecated, serial, evidence, cases, stubs, steps.',
   });
 });
 
