@@ -16,25 +16,28 @@
 
 import { DefaultChatTransport } from 'ai';
 
+import isReplyContentChunk from './isReplyContentChunk.js';
+
 // useChat reports a request stopped before any of its reply arrived as finished,
 // and when the request continues an existing assistant message (the send after a
 // tool approval or a client-side tool's output) it names that message, which an
-// earlier request already wrote. replyReceivedRef tells onFinish whether the
-// request in flight received anything, so it can tell the two apart.
+// earlier request already wrote. requestRef holds the request in flight, and its
+// replyReceived tells onFinish whether any of the reply's content arrived, so it
+// can tell the two apart.
 class LowdefyChatTransport extends DefaultChatTransport {
-  constructor({ replyReceivedRef, ...options }) {
+  constructor({ requestRef, ...options }) {
     super(options);
-    this.replyReceivedRef = replyReceivedRef;
+    this.requestRef = requestRef;
   }
 
   async sendMessages(options) {
-    const replyReceivedRef = this.replyReceivedRef;
-    replyReceivedRef.current = false;
+    const request = { replyReceived: false, left: false };
+    this.requestRef.current = request;
     const stream = await super.sendMessages(options);
     return stream.pipeThrough(
       new TransformStream({
         transform(chunk, controller) {
-          replyReceivedRef.current = true;
+          if (isReplyContentChunk(chunk)) request.replyReceived = true;
           controller.enqueue(chunk);
         },
       })
@@ -57,7 +60,7 @@ function createLowdefyChatTransport({
   pathParams,
   sharedStateRef,
   sharedStateReadOnlyRef,
-  replyReceivedRef,
+  requestRef,
 }) {
   // The server route takes the last path segment as the agentId — module-scoped
   // agent ids contain '/', so encode the agentId into a single segment.
@@ -66,7 +69,7 @@ function createLowdefyChatTransport({
     ? `${base}?conversationId=${encodeURIComponent(conversationId)}`
     : base;
   return new LowdefyChatTransport({
-    replyReceivedRef,
+    requestRef,
     api,
     credentials: 'include',
     fetch: (path, init) => fetchApi(path, init),

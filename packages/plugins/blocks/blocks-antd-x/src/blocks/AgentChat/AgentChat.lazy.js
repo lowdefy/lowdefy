@@ -66,7 +66,9 @@ function AgentChat({
   } = properties;
   const senderRef = useRef(null);
   const finishMetaRef = useRef(null);
-  const replyReceivedRef = useRef(false);
+  // The request in flight, set by the transport as each request is sent. Until the
+  // first send it holds a request that has received nothing.
+  const requestRef = useRef({ replyReceived: false, left: false });
   const fileInputRef = useRef(null);
   const [attachedFiles, setAttachedFiles] = useState([]);
   const [dragOver, setDragOver] = useState(false);
@@ -116,7 +118,7 @@ function AgentChat({
         pathParams,
         sharedStateRef,
         sharedStateReadOnlyRef,
-        replyReceivedRef,
+        requestRef,
       }),
     [pageId, agentId, effectiveConversationId, urlQueryKey, pathParamsKey]
   );
@@ -220,7 +222,7 @@ function AgentChat({
       });
     },
     onFinish: (options) => {
-      recordRequestFinish({ options, finishMetaRef, replyReceivedRef });
+      recordRequestFinish({ options, finishMetaRef, requestRef });
     },
     onData: (dataPart) => {
       methods.triggerEvent({
@@ -264,8 +266,15 @@ function AgentChat({
   // leave the old request running, still firing onDataPart / onToolCall / onFinish
   // into the page (and the server still generating) for a conversation no longer shown.
   // A cleanup keyed only on the id closes over the previous render's `stop`, which is
-  // the old instance's. stop() on an idle chat is a no-op.
-  useEffect(() => () => stop(), [effectiveConversationId]);
+  // the old instance's. stop() on an idle chat is a no-op. The stopped request's onFinish
+  // runs after the switch, so it is marked as left first and records nothing.
+  useEffect(
+    () => () => {
+      requestRef.current.left = true;
+      stop();
+    },
+    [effectiveConversationId]
+  );
 
   // Sync external messages when provided — undefined means "not provided" (no sync),
   // null means "clear messages", array means "load these messages".

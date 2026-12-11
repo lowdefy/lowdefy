@@ -36,12 +36,16 @@ function finishOptions(overrides) {
   };
 }
 
+function request(overrides) {
+  return { current: { replyReceived: false, left: false, ...overrides } };
+}
+
 test('recordRequestFinish records the message a request wrote once some of its reply arrived', () => {
   const finishMetaRef = { current: earlierRecord };
   recordRequestFinish({
     options: finishOptions({ isAbort: true, finishReason: undefined }),
     finishMetaRef,
-    replyReceivedRef: { current: true },
+    requestRef: request({ replyReceived: true }),
   });
   expect(finishMetaRef.current).toEqual({
     messageId: 'a1',
@@ -56,7 +60,7 @@ test('recordRequestFinish keeps the earlier record when a request is stopped bef
   recordRequestFinish({
     options: finishOptions({ isAbort: true, finishReason: undefined }),
     finishMetaRef,
-    replyReceivedRef: { current: false },
+    requestRef: request({ replyReceived: false }),
   });
   expect(finishMetaRef.current).toBe(earlierRecord);
 });
@@ -66,7 +70,7 @@ test('recordRequestFinish keeps no record when nothing has been recorded and a r
   recordRequestFinish({
     options: finishOptions({ isAbort: true, finishReason: undefined }),
     finishMetaRef,
-    replyReceivedRef: { current: false },
+    requestRef: request({ replyReceived: false }),
   });
   expect(finishMetaRef.current).toBe(null);
 });
@@ -76,7 +80,27 @@ test('recordRequestFinish drops any record when a request fails', () => {
   recordRequestFinish({
     options: finishOptions({ isError: true, finishReason: undefined }),
     finishMetaRef,
-    replyReceivedRef: { current: true },
+    requestRef: request({ replyReceived: true }),
   });
   expect(finishMetaRef.current).toBe(null);
+});
+
+test('recordRequestFinish records nothing for a request from a conversation the block has left', () => {
+  const finishMetaRef = { current: null };
+  recordRequestFinish({
+    options: finishOptions({ isAbort: true, finishReason: undefined }),
+    finishMetaRef,
+    requestRef: request({ replyReceived: true, left: true }),
+  });
+  expect(finishMetaRef.current).toBe(null);
+});
+
+test('recordRequestFinish keeps the current record when a request from a left conversation fails', () => {
+  const finishMetaRef = { current: earlierRecord };
+  recordRequestFinish({
+    options: finishOptions({ isError: true, finishReason: undefined }),
+    finishMetaRef,
+    requestRef: request({ replyReceived: true, left: true }),
+  });
+  expect(finishMetaRef.current).toBe(earlierRecord);
 });

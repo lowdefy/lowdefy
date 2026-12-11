@@ -182,10 +182,8 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// The whole reply body in one network chunk, after a little latency so React
-// renders `submitted` before it arrives.
-async function fetchOneChunkReply() {
-  await sleep(20);
+// The whole reply body in one network chunk.
+function oneChunkReply() {
   const body =
     replyChunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n';
   return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
@@ -200,12 +198,46 @@ function fetchNoReplyUntilStopped(path, init) {
   });
 }
 
-function renderChat({ fetchApi, initialMessages }) {
+// A server that opens the stream at once, as the agent route does, with a `start`
+// frame naming the reply being continued, and then writes nothing until the
+// request is stopped: the approved tool or the model is still working. The frame's
+// metadata shows the test when useChat has taken it.
+const startFrame = { type: 'start', messageId: 'a1', messageMetadata: { opened: true } };
+
+async function fetchStartFrameUntilStopped(path, init) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(startFrame)}\n\n`));
+      init.signal.addEventListener('abort', () => {
+        controller.error(new DOMException('The request was stopped.', 'AbortError'));
+      });
+    },
+  });
+  return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+const askedForApproval = {
+  id: 'a1',
+  role: 'assistant',
+  parts: [
+    { type: 'step-start' },
+    { type: 'text', text: 'Delete it?', state: 'done' },
+    {
+      type: 'tool-deleteRecord',
+      toolCallId: 'call1',
+      state: 'approval-requested',
+      input: { id: 1 },
+      approval: { id: 'approval1' },
+    },
+  ],
+};
+
+function renderChat({ fetchApi, initialMessages, seenStatuses = [] }) {
   const methods = { triggerEvent: vi.fn() };
-  const seenStatuses = [];
   const view = renderHook(() => {
     const finishMetaRef = useRef(null);
-    const replyReceivedRef = useRef(false);
+    const requestRef = useRef({ replyReceived: false, left: false });
     const transport = useMemo(
       () =>
         createLowdefyChatTransport({
@@ -215,7 +247,7 @@ function renderChat({ fetchApi, initialMessages }) {
           conversationId: 'c1',
           sharedStateRef: { current: null },
           sharedStateReadOnlyRef: { current: false },
-          replyReceivedRef,
+          requestRef,
         }),
       []
     );
@@ -228,7 +260,7 @@ function renderChat({ fetchApi, initialMessages }) {
         lastAssistantMessageIsCompleteWithToolCalls(args) ||
         lastAssistantMessageIsCompleteWithApprovalResponses(args),
       onFinish: (options) => {
-        recordRequestFinish({ options, finishMetaRef, replyReceivedRef });
+        recordRequestFinish({ options, finishMetaRef, requestRef });
       },
     });
     seenStatuses.push(chat.status);
@@ -255,7 +287,13 @@ afterEach(() => {
 });
 
 test('AgentChat fires onMessageComplete for a reply useChat receives in one chunk', async () => {
-  const { result, methods, seenStatuses } = renderChat({ fetchApi: fetchOneChunkReply });
+  const seenStatuses = [];
+  // Answer once React has rendered `submitted`, so the whole reply lands in a later render.
+  async function fetchOneChunkReply() {
+    await waitFor(() => expect(seenStatuses).toContain('submitted'));
+    return oneChunkReply();
+  }
+  const { result, methods } = renderChat({ fetchApi: fetchOneChunkReply, seenStatuses });
 
   result.current.sendMessage({ text: 'Hi' });
 
@@ -274,21 +312,6 @@ test('AgentChat does not report the previous reply again when the send after a t
   // The send after an approval continues the reply that asked for it, so useChat's
   // onFinish names that reply even though this request wrote nothing to it.
   const fetchApi = vi.fn(fetchNoReplyUntilStopped);
-  const askedForApproval = {
-    id: 'a1',
-    role: 'assistant',
-    parts: [
-      { type: 'step-start' },
-      { type: 'text', text: 'Delete it?', state: 'done' },
-      {
-        type: 'tool-deleteRecord',
-        toolCallId: 'call1',
-        state: 'approval-requested',
-        input: { id: 1 },
-        approval: { id: 'approval1' },
-      },
-    ],
-  };
   const { result, methods } = renderChat({
     fetchApi,
     initialMessages: [userMessage, askedForApproval],
@@ -296,6 +319,28 @@ test('AgentChat does not report the previous reply again when the send after a t
 
   result.current.addToolApprovalResponse({ id: 'approval1', approved: true });
   await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(1));
+  result.current.stop();
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  await sleep(100);
+
+  expect(completeEvents(methods)).toHaveLength(0);
+});
+
+test('AgentChat does not report the previous reply again when the send after a tool approval is stopped after only the stream start arrived', async () => {
+  // The agent route sends `start`, naming the reply being continued, as soon as the
+  // stream opens. A stop while the approved tool or the model is still working has
+  // received nothing of the reply.
+  const fetchApi = vi.fn(fetchStartFrameUntilStopped);
+  const { result, methods } = renderChat({
+    fetchApi,
+    initialMessages: [userMessage, askedForApproval],
+  });
+
+  result.current.addToolApprovalResponse({ id: 'approval1', approved: true });
+  await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(1));
+  // useChat writes the `start` frame into the reply it continues without leaving `submitted`.
+  await waitFor(() => expect(result.current.messages[1].metadata).toEqual({ opened: true }));
+  expect(result.current.status).toBe('submitted');
   result.current.stop();
   await waitFor(() => expect(result.current.status).toBe('ready'));
   await sleep(100);

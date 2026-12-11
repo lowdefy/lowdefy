@@ -87,10 +87,10 @@ function useAgentEvents({
     finishMetaRef.current = null;
     // No record: the request was stopped before any of its reply arrived, or
     // the conversation switched, which swaps in an idle chat before the one
-    // being left is stopped.
+    // being left is stopped (and that one's request records nothing).
     if (type.isNone(finishMeta)) return;
-    // The chat being left may record its stopped reply after the switch; that
-    // message is not in this conversation's list.
+    // The app can remove the message before its request ends (deleteMessage,
+    // clearMessages or setMessages).
     const message = messages.findLast(
       (m) => m.role === 'assistant' && m.id === finishMeta.messageId
     );

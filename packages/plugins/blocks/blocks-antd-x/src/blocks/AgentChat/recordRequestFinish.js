@@ -15,20 +15,26 @@
 */
 
 // useChat's onFinish, which records what useAgentEvents reports in
-// onMessageComplete once the chat goes back to ready.
-function recordRequestFinish({ options, finishMetaRef, replyReceivedRef }) {
+// onMessageComplete once the chat goes back to ready. requestRef holds the
+// request that finished: the transport sets it when the request is sent.
+function recordRequestFinish({ options, finishMetaRef, requestRef }) {
+  const request = requestRef.current;
+  // A conversation switch stops the reply still streaming into the thread being
+  // left, and that request finishes after the switch. What it wrote belongs to
+  // that thread, so it records nothing, and clears nothing of this one.
+  if (request.left) return;
   // A failed request is never reported: the chat goes to `error`, not `ready`.
   // Drop any record so a later request that receives nothing cannot report it.
   if (options.isError) {
     finishMetaRef.current = null;
     return;
   }
-  // A request stopped before any of its reply arrived wrote nothing, and may name
-  // a message an earlier request wrote and already reported. Keep the record of
-  // the last request that did write, which is still unreported only when the
-  // chat never rendered `ready` in between, such as a client-side tool's
-  // follow-up send stopped before its reply.
-  if (!replyReceivedRef.current) return;
+  // A request stopped before any of its reply's content arrived wrote nothing,
+  // and may name a message an earlier request wrote and already reported. Keep
+  // the record of the last request that did write, which is still unreported
+  // only when the chat never rendered `ready` in between, such as a client-side
+  // tool's follow-up send stopped before its reply.
+  if (!request.replyReceived) return;
   finishMetaRef.current = {
     messageId: options.message.id,
     finishReason: options.finishReason,
