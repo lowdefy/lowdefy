@@ -51,8 +51,8 @@ value read with \`_payload\` is user input:
   reads: \`type: string\` for an id, an \`enum\` for a status or a field name, \`additionalProperties: false\`
   with the allowed fields listed for an object used as a filter. A \`_url_query\` value can be an object.
 - In a MongoDB aggregation expression (\`$addFields\`, \`$set\`, \`$project\`, \`$group\`, \`$expr\`,
-  \`$lookup.let\`, an update pipeline) wrap a payload value in \`$literal\`, or type it as a non-string or
-  give it a \`pattern\`: a \`"$field"\` string there reads that field.
+  \`$lookup.let\`, an update pipeline) wrap a payload value in \`$literal\`, or type it as a non-string,
+  give it a \`pattern\` or list its values in an \`enum\`: a \`"$field"\` string there reads that field.
 - Payload keys that start with \`$\` are refused with a 400. Never add \`payloadOperators: allow\` to get past
   it. Allow named paths (\`payloadOperators: { allow: [messages] }\`) only for data the request stores and
   never queries with. Filters users build go through a server-mode \`Table\` and \`MongoDBTableQuery\`.

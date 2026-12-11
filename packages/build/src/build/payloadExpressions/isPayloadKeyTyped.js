@@ -32,12 +32,34 @@ function readTypes(schema) {
   return [];
 }
 
+// A value MongoDB never reads as a field reference or variable: it holds no string, at any depth,
+// that starts with "$".
+function isLiteralSafe(value) {
+  if (type.isString(value)) {
+    return !value.startsWith('$');
+  }
+  if (type.isArray(value)) {
+    return value.every(isLiteralSafe);
+  }
+  if (type.isObject(value)) {
+    return Object.values(value).every(isLiteralSafe);
+  }
+  return true;
+}
+
 // Inside an aggregation expression every string in an object or array is an expression too, so
 // an object or array is typed only when everything it can hold is: an array whose items are
-// typed, an object that closes additionalProperties and types every property.
+// typed, an object that closes additionalProperties and types every property. An enum or const
+// lists every value the key can take, so it types the key when none of them starts with "$".
 function isSchemaTyped(schema) {
   if (type.isString(schema.pattern)) {
     return true;
+  }
+  if (!type.isUndefined(schema.const)) {
+    return isLiteralSafe(schema.const);
+  }
+  if (type.isArray(schema.enum)) {
+    return schema.enum.every(isLiteralSafe);
   }
   const types = readTypes(schema);
   if (types.length === 0) {
@@ -63,7 +85,8 @@ function isSchemaTyped(schema) {
 }
 
 // Whether a payloadSchema keeps the value at a payload path from holding a "$" string: it types
-// the value, and everything inside it, as something other than a string, or gives it a pattern.
+// the value, and everything inside it, as something other than a string, gives it a pattern, or
+// lists its values in an enum or const with none that starts with "$".
 // The schema is followed through properties and items only; a path behind $ref, oneOf, anyOf or
 // allOf counts as untyped.
 function isPayloadKeyTyped({ payloadSchema, key }) {

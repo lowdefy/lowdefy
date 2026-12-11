@@ -78,3 +78,21 @@ test('isPayloadKeyTyped reads the root schema for the whole payload', () => {
     })
   ).toBe(true);
 });
+
+test.each([
+  ['an enum of plain strings', { type: 'string', enum: ['open', 'closed'] }, true],
+  ['an enum with no type', { enum: ['name', 'email', 3, null] }, true],
+  ['a const string', { const: 'status' }, true],
+  ['a const object holding no "$" string', { const: { field: 'name' } }, true],
+  ['an enum listing a "$" string', { type: 'string', enum: ['open', '$password_hash'] }, false],
+  ['an enum listing a "$$" variable', { enum: ['$$ROOT'] }, false],
+  ['a const "$" string', { const: '$status' }, false],
+  ['a const object holding a "$" string', { const: { field: '$name' } }, false],
+])('isPayloadKeyTyped counts %s as %s', (_, schema, expected) => {
+  expect(
+    isPayloadKeyTyped({
+      payloadSchema: { type: 'object', properties: { field: schema } },
+      key: 'field',
+    })
+  ).toBe(expected);
+});

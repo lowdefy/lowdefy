@@ -47,7 +47,7 @@ function checkPayloadExpressions({ config, payloadSchema, payloadOperators, loca
           `${location} puts _payload where MongoDB likely reads a "$" string as a field reference: ` +
             `${refs.map(describeRef).join(', ')}. ` +
             'A caller who sends "$password_hash" or "$$ROOT" copies those fields into the result. ' +
-            'Wrap the value in $literal, or type the key in payloadSchema as a non-string or give it a pattern. ' +
+            'Wrap the value in $literal, or in payloadSchema type the key as a non-string, give it a pattern or list its values in an enum. ' +
             'This check does not follow _step, _state, _item or operator wrappers.',
           { configKey, checkSlug: CHECK_SLUG }
         )
