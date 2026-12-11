@@ -135,8 +135,9 @@ jobs:
         env:
           NPM_CONFIG_PROVENANCE: 'true'
 
-      # Source of truth: every publishable package must be live on npm at its release
-      # version. Missing anything fails the job (a real failure — re-run after fixing).
+      # Source of truth: every publishable package must be published at its release version,
+      # shown by the git tag the publish step left or by npm. Missing anything fails the job
+      # (a real failure — re-run after fixing). Needs the checkout to fetch no tags.
       - name: Verify all packages published
         run: node scripts/verify-published.mjs
 
