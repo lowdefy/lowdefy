@@ -101,7 +101,7 @@
     "chokidar": "6.0.0",
     "dayjs": "1.11.23",
     "hono": "4.13.23",
-    "mongodb": "7.8.0",
+    "mongodb": "7.9.0",
     "opener": "1.5.2",
     "picomatch": "4.0.7",
     "pino": "10.4.0",
