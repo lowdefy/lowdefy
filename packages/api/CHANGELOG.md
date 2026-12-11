@@ -1,5 +1,20 @@
 # Change Log
 
+## 8.1.1
+
+### Patch Changes
+
+- Updated dependencies [b59a737]
+  - @lowdefy/node-utils@8.1.1
+  - @lowdefy/build@8.1.1
+  - @lowdefy/operators@8.1.1
+  - @lowdefy/connection-smtp@8.1.1
+  - @lowdefy/operators-js@8.1.1
+  - @lowdefy/ajv@8.1.1
+  - @lowdefy/email-templates@8.1.1
+  - @lowdefy/errors@8.1.1
+  - @lowdefy/helpers@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes

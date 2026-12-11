@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/blocks-captcha",
-  "version": "8.1.0",
+  "version": "8.1.1",
   "license": "Apache-2.0",
   "description": "Captcha Blocks for Lowdefy.",
   "homepage": "https://lowdefy.com",
@@ -42,7 +42,7 @@
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
-    "@lowdefy/block-utils": "8.1.0"
+    "@lowdefy/block-utils": "8.1.1"
   },
   "peerDependencies": {
     "react": "^19",

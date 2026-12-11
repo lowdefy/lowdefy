@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/connection-test",
-  "version": "8.1.0",
+  "version": "8.1.1",
   "license": "Apache-2.0",
   "description": "Lowdefy test connection for debugging requests and errors.",
   "homepage": "https://lowdefy.com",
@@ -24,7 +24,7 @@
     "build": "echo 'No compilation needed — exports directly from src.'"
   },
   "dependencies": {
-    "@lowdefy/errors": "8.1.0"
+    "@lowdefy/errors": "8.1.1"
   },
   "publishConfig": {
     "access": "public"

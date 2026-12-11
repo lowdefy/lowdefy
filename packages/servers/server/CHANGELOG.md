@@ -1,5 +1,37 @@
 # @lowdefy/server-enterprise
 
+## 8.1.1
+
+### Patch Changes
+
+- Updated dependencies [3fd05e6]
+- Updated dependencies [b59a737]
+  - @lowdefy/blocks-antd-x@8.1.1
+  - @lowdefy/node-utils@8.1.1
+  - @lowdefy/api@8.1.1
+  - @lowdefy/connection-anthropic@8.1.1
+  - @lowdefy/blocks-aggrid@8.1.1
+  - @lowdefy/blocks-antd@8.1.1
+  - @lowdefy/blocks-basic@8.1.1
+  - @lowdefy/blocks-echarts@8.1.1
+  - @lowdefy/blocks-loaders@8.1.1
+  - @lowdefy/blocks-markdown@8.1.1
+  - @lowdefy/blocks-table@8.1.1
+  - @lowdefy/blocks-tiptap@8.1.1
+  - @lowdefy/blocks-files@8.1.1
+  - @lowdefy/websockets-core@8.1.1
+  - @lowdefy/client@8.1.1
+  - @lowdefy/layout@8.1.1
+  - @lowdefy/actions-core@8.1.1
+  - @lowdefy/blocks-captcha@8.1.1
+  - @lowdefy/operators-js@8.1.1
+  - @lowdefy/operators-nunjucks@8.1.1
+  - @lowdefy/plugin-better-auth@8.1.1
+  - @lowdefy/block-utils@8.1.1
+  - @lowdefy/errors@8.1.1
+  - @lowdefy/helpers@8.1.1
+  - @lowdefy/logger@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes

@@ -1,5 +1,58 @@
 # Change Log
 
+## 8.1.1
+
+### Patch Changes
+
+- b59a737: feat(journeys): A journey can open a page with a URL fragment
+
+  A journey had no way to open a page whose URL carries a fragment, such as a magic-link landing page that reads `#token=` with `_url_hash`. Writing `goto: /magic-link#token=x` failed with "The app has no page", because a string `goto` is a page id, not a URL.
+
+  A journey, and a `goto` step's object form, now take `urlHash` beside `urlQuery`: `{ goto: { pageId: magic-link, urlHash: { token: abc } } }`. It is written into the fragment as a query string, which is how `_url_hash` reads it, in headless runs and in the browser. A string `goto`, or a journey's `pageId`, that starts with `/` or contains `?` or `#` is now refused with a message that shows the object form. The `lowdefy_run_journey` tool takes `urlHash` too, and a browser `goto` that changes only the fragment of the page on screen reloads it, so the page reads the new fragment on mount as it does headless.
+
+- Updated dependencies [3fd05e6]
+- Updated dependencies [b59a737]
+- Updated dependencies [fd13596]
+  - @lowdefy/blocks-antd-x@8.1.1
+  - @lowdefy/journey-headless@8.1.1
+  - @lowdefy/node-utils@8.1.1
+  - @lowdefy/docs-content@8.1.1
+  - @lowdefy/build@8.1.1
+  - @lowdefy/api@8.1.1
+  - @lowdefy/connection-axios-http@8.1.1
+  - @lowdefy/e2e-utils@8.1.1
+  - @lowdefy/test-utils@8.1.1
+  - @lowdefy/engine@8.1.1
+  - @lowdefy/blocks-aggrid@8.1.1
+  - @lowdefy/blocks-antd@8.1.1
+  - @lowdefy/blocks-basic@8.1.1
+  - @lowdefy/blocks-echarts@8.1.1
+  - @lowdefy/blocks-loaders@8.1.1
+  - @lowdefy/blocks-markdown@8.1.1
+  - @lowdefy/blocks-table@8.1.1
+  - @lowdefy/blocks-tiptap@8.1.1
+  - @lowdefy/websockets-core@8.1.1
+  - @lowdefy/client@8.1.1
+  - @lowdefy/client-core@8.1.1
+  - @lowdefy/layout@8.1.1
+  - @lowdefy/actions-core@8.1.1
+  - @lowdefy/blocks-captcha@8.1.1
+  - @lowdefy/connection-mongodb@8.1.1
+  - @lowdefy/operators-change-case@8.1.1
+  - @lowdefy/operators-cron@8.1.1
+  - @lowdefy/operators-dayjs@8.1.1
+  - @lowdefy/operators-diff@8.1.1
+  - @lowdefy/operators-js@8.1.1
+  - @lowdefy/operators-mql@8.1.1
+  - @lowdefy/operators-nunjucks@8.1.1
+  - @lowdefy/operators-uuid@8.1.1
+  - @lowdefy/operators-yaml@8.1.1
+  - @lowdefy/plugin-better-auth@8.1.1
+  - @lowdefy/block-utils@8.1.1
+  - @lowdefy/errors@8.1.1
+  - @lowdefy/helpers@8.1.1
+  - @lowdefy/logger@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes
