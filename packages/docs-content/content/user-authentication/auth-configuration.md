@@ -152,6 +152,8 @@ blocks:
 
 The page must **not** call `MagicLinkVerify` in `onMount`, and must not auto-redirect to the verify endpoint. Scanning sandboxes that render the page and execute its JavaScript would consume the token anyway, which puts you back where you started. The protection is the click, not the page.
 
+To change the page when the link carried no token, read the token once in `onInit` and keep it in state, not with `_url_hash` in a block property: `MagicLinkVerify` clears the token from the URL before it posts. See [`MagicLinkVerify`](/MagicLinkVerify#the-token-stays-out-of-urls).
+
 Leave the key unset and magic-link sign-in keeps working exactly as before, linking straight at the verify endpoint.
 
 See [Two-Factor Authentication](/two-factor) for the two-factor pages, and the [MCP Server & OAuth](/mcp-oauth) page for `oauthProvider.consentPage` and `postLoginPage`.

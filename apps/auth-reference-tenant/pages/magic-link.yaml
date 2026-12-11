@@ -2,12 +2,29 @@
 # The email carries the token in the URL fragment, which no browser sends, so
 # the page reads it with _url_hash, and MagicLinkVerify posts it on a click.
 # _url_query covers a link emailed in the older ?token= form.
+#
+# The page reads the token once, in onInit, and shows the button from state.
+# MagicLinkVerify clears the token from the address bar before it posts, so an
+# operator that reads the URL on every render would find it gone on the next
+# render after the click, or when the browser restores the page from its
+# back-forward cache, and flip the page to "no token" mid sign-in. An empty
+# token (#token=) counts as none, since MagicLinkVerify refuses it.
 id: magic-link
 type: Box
 properties:
   style:
     maxWidth: 480
     margin: 60px auto
+events:
+  onInit:
+    - id: read_link_token
+      type: SetState
+      params:
+        link_has_token:
+          _boolean:
+            _if_none:
+              - _url_hash: token
+              - _url_query: token
 blocks:
   - id: magic_link_result
     type: Result
@@ -15,35 +32,23 @@ blocks:
       status:
         _if:
           test:
-            _eq:
-              - _if_none:
-                  - _url_hash: token
-                  - _url_query: token
-              - null
-          then: warning
-          else: info
+            _state: link_has_token
+          then: info
+          else: warning
       title: Sign in
       subTitle:
         _if:
           test:
-            _eq:
-              - _if_none:
-                  - _url_hash: token
-                  - _url_query: token
-              - null
-          then: This link carries no sign-in token. Ask for a new link from the login page.
-          else: Click the button below to finish signing in.
+            _state: link_has_token
+          then: Click the button below to finish signing in.
+          else: This link carries no sign-in token. Ask for a new link from the login page.
     slots:
       extra:
         blocks:
           - id: magic_link_verify_button
             type: Button
             visible:
-              _ne:
-                - _if_none:
-                    - _url_hash: token
-                    - _url_query: token
-                - null
+              _state: link_has_token
             properties:
               title: Sign in
             events:
