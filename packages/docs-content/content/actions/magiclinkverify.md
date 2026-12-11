@@ -114,11 +114,10 @@ events:
       type: SetState
       params:
         link_has_token:
-          _ne:
-            - _if_none:
-                - _url_hash: token
-                - _url_query: token
-            - null
+          _boolean:
+            _if_none:
+              - _url_hash: token
+              - _url_query: token
 blocks:
   - id: no_token_message
     type: Paragraph

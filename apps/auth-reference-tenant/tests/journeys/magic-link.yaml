@@ -25,3 +25,11 @@
   steps:
     - expect: { state: { path: link_has_token, equals: false } }
     - expect: { hidden: magic_link_verify_button }
+
+- name: a link with an empty token tells the visitor to ask for a new link
+  pageId: magic-link
+  urlHash: { token: '' }
+  user: none
+  steps:
+    - expect: { state: { path: link_has_token, equals: false } }
+    - expect: { hidden: magic_link_verify_button }

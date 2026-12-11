@@ -7,7 +7,8 @@
 # MagicLinkVerify clears the token from the address bar before it posts, so an
 # operator that reads the URL on every render would find it gone on the next
 # render after the click, or when the browser restores the page from its
-# back-forward cache, and flip the page to "no token" mid sign-in.
+# back-forward cache, and flip the page to "no token" mid sign-in. An empty
+# token (#token=) counts as none, since MagicLinkVerify refuses it.
 id: magic-link
 type: Box
 properties:
@@ -20,11 +21,10 @@ events:
       type: SetState
       params:
         link_has_token:
-          _ne:
-            - _if_none:
-                - _url_hash: token
-                - _url_query: token
-            - null
+          _boolean:
+            _if_none:
+              - _url_hash: token
+              - _url_query: token
 blocks:
   - id: magic_link_result
     type: Result

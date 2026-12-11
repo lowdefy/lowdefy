@@ -5077,7 +5077,7 @@
         "actions/MagicLinkVerify.yaml",
         "templates/actions.yaml.njk"
       ],
-      "hash": "7ffbb7d33cd79b21137d6aab809a965ec8111024e8ba9bec88c236803d9b1da0"
+      "hash": "6e6cdcb4d78a9a31119caa122d554188ab004a5c05af1db8eb3a1df7edf71824"
     },
     "actions/mcpopenlink": {
       "files": [
@@ -5820,7 +5820,7 @@
         "operators/_url_hash.yaml",
         "templates/operators.yaml.njk"
       ],
-      "hash": "c1eba0c0eebc27122b6b99c69cb720484e8dc78893ebc6c424ecbd6e36a16f22"
+      "hash": "70d1b79ffab8de42074d10dced7e12ebe232d04ff42071796d3ae698c6c81143"
     },
     "operators/_url_query": {
       "files": [
