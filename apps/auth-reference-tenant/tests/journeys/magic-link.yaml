@@ -1,0 +1,35 @@
+# The magic-link page reads the link's token once, when it opens, and keeps the
+# answer in state: MagicLinkVerify clears the token from the address bar before
+# it posts, and a page that read the URL on every render would lose its Sign in
+# button mid sign-in. The click itself needs a browser; sign-in.yaml follows a
+# real link through it.
+- name: a link with the token in the fragment opens the page ready to sign in
+  pageId: magic-link
+  urlHash: { token: link-token }
+  user: none
+  steps:
+    - expect: { state: { path: link_has_token, equals: true } }
+    - expect: { visible: magic_link_verify_button }
+
+- name: a link in the older ?token= form opens the page ready to sign in
+  pageId: magic-link
+  urlQuery: { token: link-token }
+  user: none
+  steps:
+    - expect: { state: { path: link_has_token, equals: true } }
+    - expect: { visible: magic_link_verify_button }
+
+- name: a link without a token tells the visitor to ask for a new link
+  pageId: magic-link
+  user: none
+  steps:
+    - expect: { state: { path: link_has_token, equals: false } }
+    - expect: { hidden: magic_link_verify_button }
+
+- name: a link with an empty token tells the visitor to ask for a new link
+  pageId: magic-link
+  urlHash: { token: '' }
+  user: none
+  steps:
+    - expect: { state: { path: link_has_token, equals: false } }
+    - expect: { hidden: magic_link_verify_button }

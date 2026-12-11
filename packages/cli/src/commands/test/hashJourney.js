@@ -26,9 +26,9 @@ const runFields = ['pageId', 'steps', 'user', 'data', 'pathParams', 'urlQuery'];
 // Identifies one version of a journey's run: an exercised.json entry whose
 // hash no longer matches describes a journey whose run has since changed. It
 // hashes the run as expanded, `_ref` and `_case` filled in, so a changed
-// shared file or case row changes it. `stubs` is hashed only when the journey
-// has them, so the hash of a journey without stubs is the one it had before
-// journeys took stubs and its exercised.json entry stays current.
+// shared file or case row changes it. `stubs` and `urlHash` are hashed only
+// when the journey has them, so the hash of a journey without them is the one
+// it had before journeys took them and its exercised.json entry stays current.
 function hashJourney(journey) {
   const run = {};
   runFields.forEach((field) => {
@@ -36,6 +36,9 @@ function hashJourney(journey) {
   });
   if (!type.isUndefined(journey.stubs)) {
     run.stubs = journey.stubs;
+  }
+  if (!type.isUndefined(journey.urlHash)) {
+    run.urlHash = journey.urlHash;
   }
   return crypto.createHash('sha1').update(stableStringify(run)).digest('hex');
 }

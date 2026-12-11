@@ -400,6 +400,20 @@ test('buildPageUrl fills the page pattern with pathParams, encoding each value',
   ).toEqual('http://localhost:3001/tickets/a%20b%2Fc/1?tab=notes');
 });
 
+test('buildPageUrl writes urlHash into the fragment as it writes urlQuery into the query', () => {
+  expect(
+    buildPageUrl({
+      origin: 'http://localhost:3001',
+      pageId: 'magic-link',
+      urlQuery: { tab: 'notes' },
+      urlHash: { token: 'abc 1', callbackURL: '/home' },
+    })
+  ).toEqual('http://localhost:3001/magic-link?tab=notes#token=abc+1&callbackURL=%2Fhome');
+  expect(
+    buildPageUrl({ origin: 'http://localhost:3001', pageId: 'magic-link', urlHash: {} })
+  ).toEqual('http://localhost:3001/magic-link');
+});
+
 test('buildPageUrl serves a multi-segment page id without a path as is', () => {
   expect(buildPageUrl({ origin: 'http://localhost:3001', pageId: 'support/inbox' })).toEqual(
     'http://localhost:3001/support/inbox'

@@ -38,16 +38,15 @@ async function getBrowser({ origin }) {
 // callers only need to pass the bare origin. `urlQuery` (an object) is
 // appended as a query string, serialized by the same helper the engine uses
 // for Link urlQuery, so a page reads it back through _url_query unchanged.
-// `path` is the page's path pattern (readPagePath), filled with `pathParams`
+// `urlHash` (an object) is written into the fragment the same way, which
+// _url_hash reads back. `path` is the page's path pattern (readPagePath), filled with `pathParams`
 // by the builder links use; it throws when a placeholder has no value.
-function buildPageUrl({ origin, pageId, path, pathParams, urlQuery }) {
+function buildPageUrl({ origin, pageId, path, pathParams, urlHash, urlQuery }) {
   const basePath = lowdefyConfig.basePath ?? '';
   const url = `${origin}${basePath}/${buildPagePath({ pageId, path, pathParams })}`;
   const query = urlQueryFn.stringify(urlQuery);
-  if (query === '') {
-    return url;
-  }
-  return `${url}?${query}`;
+  const hash = urlQueryFn.stringify(urlHash);
+  return `${url}${query === '' ? '' : `?${query}`}${hash === '' ? '' : `#${hash}`}`;
 }
 
 // Opens a fresh browser context + page at the app's pageId route. Callers
@@ -63,6 +62,7 @@ async function openPage({
   path,
   pathParams,
   user,
+  urlHash,
   urlQuery,
   width = 1280,
   height = 800,
@@ -76,7 +76,7 @@ async function openPage({
 }) {
   const url = type.isUndefined(pageId)
     ? null
-    : buildPageUrl({ origin, pageId, path, pathParams, urlQuery });
+    : buildPageUrl({ origin, pageId, path, pathParams, urlHash, urlQuery });
   // `none` injects no caller: the context starts signed out and the app's own
   // auth resolves every request from the session cookies it sets. Otherwise
   // the user is resolved before the context is created so an invalid `user`

@@ -37,6 +37,7 @@ const JOURNEY_STEP_EXAMPLES = {
   goto: [
     { goto: 'dashboard' },
     { goto: { pageId: 'ticket', pathParams: { ticket_id: '1234' }, urlQuery: { tab: 'notes' } } },
+    { goto: { pageId: 'magic-link', urlHash: { token: 'abc' } } },
   ],
   email: [{ email: { to: 'ada@example.com', subject: 'Verify' } }],
   as: [{ as: 'invitee' }],

@@ -70,6 +70,15 @@ test('hashJourney changes when a stub changes, and a journey without stubs keeps
   expect(base).toBe('45e11cc0fe00f5aa045581549d2506e31a610dbf');
 });
 
+test('hashJourney changes when the urlHash changes, and a journey without one keeps its hash', () => {
+  const base = hashJourney(journey);
+  const withHash = hashJourney({ ...journey, urlHash: { token: 'a' } });
+  expect(withHash).not.toEqual(base);
+  expect(hashJourney({ ...journey, urlHash: { token: 'b' } })).not.toEqual(withHash);
+  // The hash journeys had before urlHash, so committed exercised.json entries stay current.
+  expect(base).toBe('45e11cc0fe00f5aa045581549d2506e31a610dbf');
+});
+
 test('hashJourney hashes the expanded run, so a changed referred file or case row changes it', () => {
   const configDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'lowdefy-hash-journey-'));
   const journeysDirectory = path.join(configDirectory, 'tests', 'journeys');
