@@ -22,7 +22,7 @@
  *
  * The release workflow publishes through OIDC only, so a package with no working trusted
  * publisher for `release.yaml` cannot be published from CI: the release fails on it with
- * `E404 Not Found - PUT` after every other package is already live.
+ * `E404 Not Found - PUT`, and the packages that depend on it are never published.
  *
  * npm expires a trusted publisher that has not published within 2 days of being created, but
  * still lists it in `npm trust list`. So a trusted publisher is only known to work once a

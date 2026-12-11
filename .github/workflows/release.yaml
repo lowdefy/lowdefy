@@ -127,11 +127,33 @@ jobs:
       - name: Upgrade npm for OIDC trusted publishing
         run: npm install -g npm@latest
 
-      # Attempt the publish, but do not trust its exit code: `changeset publish` exits non-zero
-      # when any one package fails, after publishing the rest, and skips versions already on
-      # npm, which is what a re-run sees. The verify step below is the real gate.
+      # `changeset publish` tags each package it publishes with `git tag <name>@<version> -m ...`,
+      # an annotated tag, which git refuses without a committer identity, and it ignores that
+      # failure. The verify step counts those tags as published, so without this every package
+      # waits for npm.
+      - name: Set git identity for publish tags
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # `changeset publish` publishes in dependency order, a layer at a time, and stops at the
+      # first layer with a failure: one package npm refuses (or a 502 from the provenance
+      # signing service) leaves every package that depends on it unpublished. It skips versions
+      # npm already shows, and takes npm's "cannot publish over the previously published
+      # versions" as done, so running it again carries on from where it stopped. Try a few
+      # times to ride out a transient failure, but never fail the step: the verify step below
+      # is the real gate.
       - name: Publish to npm
-        run: pnpm release:publish || true
+        run: |
+          for attempt in 1 2 3; do
+            if pnpm release:publish; then
+              exit 0
+            fi
+            echo "::warning::changeset publish failed (attempt $attempt of 3)."
+            if [ "$attempt" -lt 3 ]; then
+              sleep 60
+            fi
+          done
         env:
           NPM_CONFIG_PROVENANCE: 'true'
 

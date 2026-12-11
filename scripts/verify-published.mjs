@@ -22,8 +22,8 @@
  * Asserts that every publishable workspace package is on npm at the version in
  * its local package.json. This is the source of truth for whether a release
  * succeeded — not the exit code of `changeset publish`, which exits non-zero
- * when any one package fails (after publishing the rest) and so cannot say which
- * packages are missing.
+ * when any one package fails and stops before the packages that depend on it, so
+ * cannot say which packages are missing.
  *
  * A package counts as published when either:
  * - `changeset publish` left its `<name>@<version>` git tag. It tags a package
@@ -111,7 +111,10 @@ if (missing.length > 0) {
   );
   missing.forEach((pkg) => console.error(`  ${pkg.name}@${pkg.version}`));
   console.error(
-    '\nRelease is incomplete. If the "Publish to npm" step shows `E404 Not Found - PUT` for these packages, their npm trusted publisher is missing or expired: run `pnpm release:trusted-publishers`, then re-run the failed jobs within 2 days. See "When a release fails with E404" in code-docs/releasing.md. If it shows no error for them, either it stopped before reaching them (re-run the failed jobs), or an earlier attempt published them and npm does not show them yet (re-run the failed jobs once `npm view <package>@<version>` finds them).'
+    '\nRelease is incomplete. The "Publish to npm" step stops at the first packages that fail, listed under "Some packages failed to publish" in its last attempt, and never tries the packages that depend on them, so most of this list may have no error of its own.' +
+      '\n- `E404 Not Found - PUT`: their npm trusted publisher is missing or expired. Run `pnpm release:trusted-publishers`, then re-run the failed jobs within 2 days. See "When a release fails with E404" in code-docs/releasing.md.' +
+      '\n- Any other error, such as a 502 from the provenance signing service (`TLOG_CREATE_ENTRY_ERROR`): re-run the failed jobs once the service recovers.' +
+      '\n- No failures in that step: an earlier attempt published them and npm does not show them yet. Re-run the failed jobs once `npm view <package>@<version>` finds them.'
   );
   process.exit(1);
 }

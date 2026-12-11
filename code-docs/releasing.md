@@ -22,9 +22,12 @@ develop merged into main", "Release 7.x: other push to main" or "Release 7.x: ru
    this path runs.
 2. Once that pull request is merged there are no changesets left. The `test` job runs the
    complete path, and only when it passes the `publish` job publishes
-   (`pnpm release:publish`, which is `changeset publish`). Its exit code is ignored: it exits
-   non-zero when any one package fails, after publishing the rest, and skips versions already
-   on npm, which is what a re-run sees.
+   (`pnpm release:publish`, which is `changeset publish`). It publishes in dependency order, a
+   layer at a time, and stops at the first layer with a failure, so one failed package leaves
+   every package that depends on it unpublished. It skips versions already on npm, so running
+   it again carries on from where it stopped: the step tries up to three times, a minute
+   apart, to ride out a transient failure such as a 502 from the provenance signing service
+   (`TLOG_CREATE_ENTRY_ERROR`). Its exit code is ignored.
 3. `scripts/verify-published.mjs` is the real gate: every publishable package (every
    non-private workspace package, minus the `ignore` list in `.changeset/config.json`) must be
    published at its local version. A missing one fails the job; fix the cause and re-run it.
@@ -39,13 +42,15 @@ npm can take several minutes to show a version it accepted (from 7.2.0 to 8.1.0 
 release had packages still unreadable five minutes after publishing), so the check does not
 wait for npm to show what this run published. `changeset publish` creates a local
 `<name>@<version>` git tag for each package npm accepted, or already showed, and those count as
-published. The job's checkout fetches no tags and never pushes these, so they can only come
+published. These are annotated tags, so the job sets a git identity before publishing: without
+one git refuses every tag, changesets ignores the failure, and every package waits for npm. The job's checkout fetches no tags and never pushes these, so they can only come
 from this run. Only packages without a tag are looked up on npm, for up to about five minutes:
 on a re-run, publish skips and does not tag the versions an earlier attempt published. If it
 still fails on a re-run soon after the attempt that published them, re-run the failed jobs once
 `npm view <package>@<version>` finds them. If the "Publish to npm" step shows
-`E404 Not Found - PUT` for the missing packages, waiting won't help: see
-[When a release fails with E404](#when-a-release-fails-with-e404).
+`E404 Not Found - PUT` for any of the missing packages, waiting won't help: see
+[When a release fails with E404](#when-a-release-fails-with-e404). Most of the list may show no
+error of its own: those depend on a package that failed and were never tried.
 
 The "CI" run on the "Publish new release" pull request shows as failed with no jobs. The
 changesets action opens that pull request as `github-actions[bot]`, GitHub holds any run the bot
@@ -63,9 +68,8 @@ environment: publish
 permissions: publish, stage publish
 ```
 
-A package without it fails in step 2 with `E404 Not Found - PUT`, after every other package
-is already live, and `lowdefy@latest` can't install while a package it depends on is
-missing. A package that has it but has never published through it fails the same way when
+A package without it fails in step 2 with `E404 Not Found - PUT`, and every package that
+depends on it is left unpublished. A package that has it but has never published through it fails the same way when
 npm has expired it (see [Trusted publishers](#trusted-publishers)). Release 7.2.0 failed like
 this on all six packages new in that release.
 
@@ -159,15 +163,15 @@ unused, so it replaces them, which only restarts their 2-day window.
 
 The signs: the release comment on the merged "Publish new release" pull request says the
 release was not published and "Verify all packages published" failed, the verify step lists
-the missing packages, and the "Publish to npm" step shows, for each of them:
+the missing packages, and the "Publish to npm" step shows, for some of them:
 
 ```
 an error occurred while publishing @lowdefy/<package>: E404 Not Found - PUT https://registry.npmjs.org/@lowdefy%2f<package> - Not found
 ```
 
 npm answers 404 when it would not accept CI's login for that package, so the trusted publisher
-is missing or expired. Every other package is already live, and `lowdefy@latest` points at
-the broken release until this is fixed. To recover:
+is missing or expired. The packages that depend on those were never tried; the rest may be
+live. To recover:
 
 1. From the repository root, on an up-to-date `main` or `develop`:
    ```bash
