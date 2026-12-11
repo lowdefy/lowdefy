@@ -1,5 +1,11 @@
 # journey-fixture-walled-plugin
 
+## 0.0.8
+
+### Patch Changes
+
+- @lowdefy/connection-mongodb@8.1.1
+
 ## 0.0.7
 
 ### Patch Changes

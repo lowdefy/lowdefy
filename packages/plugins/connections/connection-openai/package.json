@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/connection-openai",
-  "version": "8.1.0",
+  "version": "8.1.1",
   "license": "Apache-2.0",
   "description": "",
   "homepage": "https://lowdefy.com",
@@ -46,10 +46,10 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "4.0.130",
-    "@lowdefy/ai-utils": "8.1.0"
+    "@lowdefy/ai-utils": "8.1.1"
   },
   "devDependencies": {
-    "@lowdefy/ajv": "8.1.0",
+    "@lowdefy/ajv": "8.1.1",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.22",
     "vitest": "5.1.0"

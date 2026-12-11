@@ -1,5 +1,13 @@
 # @lowdefy/e2e-utils
 
+## 8.1.1
+
+### Patch Changes
+
+- Updated dependencies [b59a737]
+  - @lowdefy/node-utils@8.1.1
+  - @lowdefy/helpers@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes

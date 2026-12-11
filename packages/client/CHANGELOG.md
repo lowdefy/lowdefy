@@ -1,5 +1,16 @@
 # Change Log
 
+## 8.1.1
+
+### Patch Changes
+
+- @lowdefy/engine@8.1.1
+  - @lowdefy/client-core@8.1.1
+  - @lowdefy/layout@8.1.1
+  - @lowdefy/block-utils@8.1.1
+  - @lowdefy/errors@8.1.1
+  - @lowdefy/helpers@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes

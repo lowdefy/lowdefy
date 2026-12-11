@@ -1,5 +1,24 @@
 # Change Log
 
+## 8.1.1
+
+### Patch Changes
+
+- Updated dependencies [b59a737]
+  - @lowdefy/node-utils@8.1.1
+  - @lowdefy/ai-utils@8.1.1
+  - @lowdefy/blocks-basic@8.1.1
+  - @lowdefy/blocks-loaders@8.1.1
+  - @lowdefy/codemods@8.1.1
+  - @lowdefy/operators@8.1.1
+  - @lowdefy/operators-js@8.1.1
+  - @lowdefy/ajv@8.1.1
+  - @lowdefy/block-utils@8.1.1
+  - @lowdefy/errors@8.1.1
+  - @lowdefy/helpers@8.1.1
+  - @lowdefy/nunjucks@8.1.1
+  - @lowdefy/style-native@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes

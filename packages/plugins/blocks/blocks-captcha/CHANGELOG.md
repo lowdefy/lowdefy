@@ -1,5 +1,11 @@
 # @lowdefy/blocks-captcha
 
+## 8.1.1
+
+### Patch Changes
+
+- @lowdefy/block-utils@8.1.1
+
 ## 8.1.0
 
 ### Patch Changes

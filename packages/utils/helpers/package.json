@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/helpers",
-  "version": "8.1.0",
+  "version": "8.1.1",
   "license": "Apache-2.0",
   "description": "",
   "homepage": "https://lowdefy.com",
@@ -37,7 +37,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@lowdefy/errors": "8.1.0",
+    "@lowdefy/errors": "8.1.1",
     "change-case": "5.4.4",
     "intl-messageformat": "12.1.5"
   },

@@ -1,6 +1,6 @@
 {
   "name": "@lowdefy/errors",
-  "version": "8.1.0",
+  "version": "8.1.1",
   "license": "Apache-2.0",
   "description": "Lowdefy error classes for consistent error handling across build, server, and client",
   "homepage": "https://lowdefy.com",

@@ -1,5 +1,12 @@
 # Change Log
 
+## 8.1.1
+
+### Patch Changes
+
+- @lowdefy/errors@8.1.1
+  - @lowdefy/helpers@8.1.1
+
 ## 8.1.0
 
 ### Minor Changes
