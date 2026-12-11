@@ -42,7 +42,9 @@ async function callRequest(context, { blockId, pageId, payload, requestId }) {
   context.blockId = blockId;
   context.pageId = pageId;
   context.requestId = requestId;
-  const requestPayload = serializer.deserialize(payload);
+  // A page always sends its request's payload (the build defaults it to {}); a direct call may
+  // send none, which is an empty object here as it is for an endpoint (callEndpoint).
+  const requestPayload = serializer.deserialize(payload ?? {});
   context.payload = requestPayload;
   context.evaluateOperators = createEvaluateOperators(context);
 

@@ -26,7 +26,7 @@ const validators = new WeakMap();
 
 function getValidator({ payloadSchema }) {
   let validate = validators.get(payloadSchema);
-  if (!validate) {
+  if (type.isNone(validate)) {
     // A schema ajv cannot compile throws here, on the first call - not swallowed.
     validate = compile({ schema: cleanBuildArtifact(payloadSchema) });
     validators.set(payloadSchema, validate);

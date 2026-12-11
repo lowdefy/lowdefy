@@ -1338,3 +1338,18 @@ test('callRequest refuses "$" keys before it checks the payloadSchema', async ()
     callRequest(context, { ...defaultParams, payload: { id: { $ne: null } } })
   ).rejects.toThrow(UserError);
 });
+
+test('callRequest checks a call that sends no payload as an empty object', async () => {
+  mockReadConfigFile.mockImplementation(
+    defaultReadConfigImp({
+      requestConfig: payloadRequestConfig({
+        payloadSchema: { type: 'object', properties: { id: { type: 'string' } } },
+        properties: {},
+      }),
+    })
+  );
+  mockTestRequest.mockImplementation(defaultResolverImp);
+  const { payload, ...params } = defaultParams;
+  await callRequest(context, params);
+  expect(mockTestRequest).toHaveBeenCalledTimes(1);
+});
