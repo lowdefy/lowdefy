@@ -586,3 +586,12 @@ test('api endpoint declaring both webhook and payloadOperators throws', () => {
     'Endpoint "hook" declares both "webhook" and "payloadOperators". A webhook body is not checked for "$" keys, so there is nothing to allow.'
   );
 });
+
+test('api endpoint payloadOperators allow path with an array index throws', () => {
+  const components = {
+    api: [{ id: 'save', type: 'Api', routine: [], payloadOperators: { allow: ['messages.0'] } }],
+  };
+  expect(() => buildApi({ components, context })).toThrow(
+    'Endpoint "save" "payloadOperators" allow path "messages.0" should be dot-separated keys with no array index or empty segment.'
+  );
+});

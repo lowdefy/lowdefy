@@ -17,7 +17,25 @@
 import { type } from '@lowdefy/helpers';
 import { ConfigError } from '@lowdefy/errors';
 
-// payloadOperators opts a request or endpoint out of the runtime refusal of "$" keys in a
+// The runtime matches an allowed path against object keys only, and an array on the path applies
+// to every element, so a path with an index or an empty segment would never match and would
+// silently allow nothing.
+function validateAllowPaths({ paths, location, configKey }) {
+  paths.forEach((path) => {
+    const segments = path.split('.');
+    const neverMatches = segments.some(
+      (segment) => segment === '' || /[[\]]/.test(segment) || /^\d+$/.test(segment)
+    );
+    if (neverMatches) {
+      throw new ConfigError(
+        `${location} "payloadOperators" allow path "${path}" should be dot-separated keys with no array index or empty segment. A path through an array applies to every element, so write "messages.input" for every element's input.`,
+        { received: path, configKey }
+      );
+    }
+  });
+}
+
+// payloadOperators opts a request, endpoint or agent out of the runtime refusal of "$" keys in a
 // payload an outside caller sent (@lowdefy/api refusePayloadOperators): "allow" for the whole
 // payload, or { allow: [paths] } for named dot paths. The schema only warns, and the runtime
 // reads the value as given, so any other shape stops the build.
@@ -35,6 +53,7 @@ function validatePayloadOperators({ payloadOperators, location, configKey }) {
     type.isArray(payloadOperators.allow) &&
     payloadOperators.allow.every((path) => type.isString(path));
   if (isPathList) {
+    validateAllowPaths({ paths: payloadOperators.allow, location, configKey });
     return;
   }
   throw new ConfigError(

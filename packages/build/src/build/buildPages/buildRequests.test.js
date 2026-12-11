@@ -964,3 +964,20 @@ test('request payloadSchema that is not an object throws', () => {
     buildPages({ components: pageWithRequest({ payloadSchema: 'string' }), context })
   ).toThrow('Request "my_request" at page "page_1" payloadSchema should be an object.');
 });
+
+test.each([
+  ['an array index', 'messages.0'],
+  ['a bracket index', 'messages[0].input'],
+  ['an empty path', ''],
+  ['a leading dot', '.messages'],
+  ['an empty segment', 'context..schema'],
+])('request payloadOperators allow path with %s throws', (_, path) => {
+  expect(() =>
+    buildPages({
+      components: pageWithRequest({ payloadOperators: { allow: ['messages', path] } }),
+      context,
+    })
+  ).toThrow(
+    `Request "my_request" at page "page_1" "payloadOperators" allow path "${path}" should be dot-separated keys with no array index or empty segment.`
+  );
+});
