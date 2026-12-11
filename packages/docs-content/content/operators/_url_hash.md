@@ -14,6 +14,8 @@ The `_url_hash` operator gets a value from the [fragment](https://en.wikipedia.o
 
 A browser never sends the fragment to the server, so a value in it stays out of the server's request logs, a host's firewall logs and `Referer` headers. The [magic-link landing page](/auth-configuration#the-magic-link-landing-page) uses this: the sign-in email carries the token in the fragment, and the page reads it with `_url_hash: token`. The fragment is still visible to the person and to scripts on the page, and stays in browser history, so do not put anything in it you would not show the person.
 
+`_url_hash` reads the address bar each time it is evaluated, so it sees the URL as it is now, not as the page opened. When an action changes the URL (as [`MagicLinkVerify`](/MagicLinkVerify) clears the token before it posts), a block property that reads the fragment changes with it on the next render. To act on what the URL carried when the page opened, read it once in `onInit` and keep it in state.
+
 As with `_url_query`, a key named `__proto__`, `constructor`, `prototype`, `__defineGetter__`, `__defineSetter__`, `__lookupGetter__` or `__lookupSetter__` is skipped, and a value that cannot be deserialized is kept as the raw string.
 
 #### Arguments
@@ -42,19 +44,30 @@ _url_hash:
 Returns: `"abc123"` on a URL ending `#token=abc123`.
 
 ###### Show a button only when the link carried a token:
+The page reads the token once, when it opens. `MagicLinkVerify` clears it from the URL before it posts, so a `visible` that read `_url_hash` directly would hide the button mid sign-in.
 ```yaml
-- id: verify_button
-  type: Button
-  visible:
-    _ne:
-      - _url_hash: token
-      - null
-  properties:
-    title: Sign in
-  events:
-    onClick:
-      - id: verify
-        type: MagicLinkVerify
+id: magic-link
+type: Box
+events:
+  onInit:
+    - id: read_link_token
+      type: SetState
+      params:
+        link_has_token:
+          _ne:
+            - _url_hash: token
+            - null
+blocks:
+  - id: verify_button
+    type: Button
+    visible:
+      _state: link_has_token
+    properties:
+      title: Sign in
+    events:
+      onClick:
+        - id: verify
+          type: MagicLinkVerify
 ```
 
 ###### Get the whole fragment:

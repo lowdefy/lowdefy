@@ -3305,7 +3305,7 @@
       "files": [
         "users/login-and-logout.yaml"
       ],
-      "hash": "9804f9bdb4211cbfd394b1df0e51fbba03b521318f99e31600d69d5ed7b93f11"
+      "hash": "78b83976829128950b52a958a5c5457b8fffcd1704e29b960f3664a8dac66348"
     },
     "user-authentication/two-factor": {
       "files": [
@@ -3356,7 +3356,7 @@
         "users/auth-configuration.yaml",
         "version.yaml"
       ],
-      "hash": "24410eb5f3db3f3bafa2273901c93c74045bb6f9749a8efec17b891a0c1e4298"
+      "hash": "6e3af5bf4d773ed9614620f34bac6e93c22702421246193c6d04f72d70ddc903"
     },
     "provider-reference/auth-js-providers": {
       "files": [
@@ -5077,7 +5077,7 @@
         "actions/MagicLinkVerify.yaml",
         "templates/actions.yaml.njk"
       ],
-      "hash": "b6243cff6c8ffe9c68e05c64dac11a0b7c934a38da6e4795c3a401f4d6966986"
+      "hash": "7ffbb7d33cd79b21137d6aab809a965ec8111024e8ba9bec88c236803d9b1da0"
     },
     "actions/mcpopenlink": {
       "files": [
@@ -5820,7 +5820,7 @@
         "operators/_url_hash.yaml",
         "templates/operators.yaml.njk"
       ],
-      "hash": "de5e59e5648f309250b1cf0e8782b476b1bcca982b01fd6a0d867bca4d76a01d"
+      "hash": "c1eba0c0eebc27122b6b99c69cb720484e8dc78893ebc6c424ecbd6e36a16f22"
     },
     "operators/_url_query": {
       "files": [

@@ -58,7 +58,9 @@ _ref:
 
       A browser never sends a URL's fragment to the server, so the token on the landing page does not reach the server's request logs, a host's firewall or log drains, or a `Referer` header. `MagicLinkVerify` clears the fragment from the address bar and browser history, then posts the token in a form to `/api/auth/magic-link/verify`. The server refuses a post whose `Origin` is not the app's own, and otherwise verifies the token as Better Auth's `GET` verify endpoint does: it sets the session cookie and redirects to the callback destination, or to `errorCallbackURL` with `?error=`.
 
-      Read the fragment in the page's config with [`_url_hash`](/_url_hash), for example to show the button only when the link carried a token. A link emailed in the older form, with `?token=` on the URL query, still works: the action falls back to the URL query for each value.
+      A link emailed in the older form, with `?token=` on the URL query, still works: the action falls back to the URL query for each value.
+
+      To show the button only when the link carried a token, read the token with [`_url_hash`](/_url_hash) once, in the page's `onInit`, and show the button from state. Because the action clears the token from the URL before it posts, a block property that reads `_url_hash` on every render loses the token on the next render after the click, and again when the browser restores the page from its back-forward cache, so the page flips to its "no token" state mid sign-in. The second example below does this.
 
       This action **must** be bound to a click. Do not run it in `onMount` and do not auto-redirect from the landing page: scanning sandboxes that execute JavaScript would consume the token anyway, and you would be no better off than linking at the verify endpoint directly.
 
@@ -117,6 +119,41 @@ _ref:
                 onClick:
                   - id: verify
                     type: MagicLinkVerify
+      ```
+
+      ###### Show the button only when the link carried a token, read once when the page opens:
+      ```yaml
+      id: magic-link
+      type: Box
+      events:
+        onInit:
+          - id: read_link_token
+            type: SetState
+            params:
+              link_has_token:
+                _ne:
+                  - _if_none:
+                      - _url_hash: token
+                      - _url_query: token
+                  - null
+      blocks:
+        - id: no_token_message
+          type: Paragraph
+          visible:
+            _not:
+              _state: link_has_token
+          properties:
+            content: This link carries no sign-in token. Ask for a new link from the login page.
+        - id: verify_button
+          type: Button
+          visible:
+            _state: link_has_token
+          properties:
+            title: Sign in
+          events:
+            onClick:
+              - id: verify
+                type: MagicLinkVerify
       ```
 
       ###### Send a new user to an onboarding page instead:
