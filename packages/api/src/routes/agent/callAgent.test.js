@@ -15,7 +15,7 @@
 */
 
 import { vi, beforeEach, describe, expect, test } from 'vitest';
-import { ConfigError, UserError } from '@lowdefy/errors';
+import { AuthorizationError, ConfigError, UserError } from '@lowdefy/errors';
 
 import callAgent from './callAgent.js';
 import testContext from '../../test/testContext.js';
@@ -1227,14 +1227,15 @@ describe('redact', () => {
 });
 
 describe('callAgent refuses "$" keys in the page values the browser sent', () => {
-  function createAgentContext() {
+  function createAgentContext({ auth = { public: true }, payloadOperators, user } = {}) {
     const mockResolver = vi.fn().mockResolvedValue({ response: {} });
     const agentConfig = {
-      auth: { public: true },
+      auth,
       agentId: 'my-agent',
       id: 'agent:my-agent',
       type: 'ClaudeAgent',
       connectionId: 'my-anthropic',
+      payloadOperators,
       tools: [],
       properties: {},
     };
@@ -1250,7 +1251,7 @@ describe('callAgent refuses "$" keys in the page values the browser sent', () =>
       connections: {
         Anthropic: { create: vi.fn().mockReturnValue({}), requests: {} },
       },
-      user: { id: 'user_1' },
+      user: user ?? { id: 'user_1' },
     });
     context.agents = { ClaudeAgent: { resolver: mockResolver, schema: {} } };
     return { context, mockResolver };
@@ -1260,7 +1261,7 @@ describe('callAgent refuses "$" keys in the page values the browser sent', () =>
     ['urlQuery', { urlQuery: { id: { $ne: null } } }, 'urlQuery.id.$ne'],
     ['pathParams', { pathParams: { a: { b: { c: { $gt: '' } } } } }, 'pathParams.a.b.c.$gt'],
     ['sharedState', { sharedState: { ids: ['a', { $regex: '.*' }] } }, 'sharedState.ids[1].$regex'],
-  ])('in %s, before the agent loads', async (_, values, path) => {
+  ])('in %s, before the agent connects or runs', async (_, values, path) => {
     const { context, mockResolver } = createAgentContext();
     const call = callAgent(context, {
       agentId: 'my-agent',
@@ -1272,7 +1273,7 @@ describe('callAgent refuses "$" keys in the page values the browser sent', () =>
     await expect(call).rejects.toThrow(
       `Agent "my-agent" refuses payload keys that start with "$". Found one at "${path}".`
     );
-    expect(context.readConfigFile).not.toHaveBeenCalledWith('agents/my-agent.json');
+    expect(context.connections.Anthropic.create).not.toHaveBeenCalled();
     expect(mockResolver).not.toHaveBeenCalled();
   });
 
@@ -1283,5 +1284,38 @@ describe('callAgent refuses "$" keys in the page values the browser sent', () =>
     expect(mockResolver).toHaveBeenCalledWith(
       expect.objectContaining({ properties: expect.objectContaining({ messages }) })
     );
+  });
+
+  test('passes them under the agent payloadOperators allow paths and refuses them elsewhere', async () => {
+    const { context, mockResolver } = createAgentContext({
+      payloadOperators: { allow: ['sharedState.filter'] },
+    });
+    const sharedState = { filter: { status: { $in: ['open'] } } };
+    await callAgent(context, { agentId: 'my-agent', pageId: 'my-page', messages: [], sharedState });
+    expect(mockResolver).toHaveBeenCalledTimes(1);
+    await expect(
+      callAgent(context, {
+        agentId: 'my-agent',
+        pageId: 'my-page',
+        messages: [],
+        sharedState,
+        urlQuery: { id: { $ne: null } },
+      })
+    ).rejects.toThrow('Found one at "urlQuery.id.$ne".');
+  });
+
+  test('gives a caller without the agent role the role refusal, not the "$" refusal', async () => {
+    const { context, mockResolver } = createAgentContext({
+      auth: { public: false, roles: ['admin'] },
+      user: { id: 'user_1', roles: ['viewer'] },
+    });
+    const call = callAgent(context, {
+      agentId: 'my-agent',
+      pageId: 'my-page',
+      messages: [],
+      urlQuery: { id: { $ne: null } },
+    });
+    await expect(call).rejects.toThrow(AuthorizationError);
+    expect(mockResolver).not.toHaveBeenCalled();
   });
 });

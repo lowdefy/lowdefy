@@ -21,7 +21,6 @@ import collectChatFiles from './collectChatFiles.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
 import prepareAgent from './prepareAgent.js';
 import redactMessages from './redactMessages.js';
-import refusePayloadOperators from '../endpoints/refusePayloadOperators.js';
 
 async function callAgent(
   context,
@@ -48,15 +47,6 @@ async function callAgent(
   logger.debug({ event: 'debug_agent', agentId, pageId });
   await authorizeViewAgent(context, { agentId });
 
-  // The page values the browser sent become the agent's _payload, read by its properties, tools
-  // and hooks, so they are held to the outside-caller rule before the agent loads
-  // (refusePayloadOperators). messages is chat data the agent stores, never a query, and is
-  // not walked.
-  refusePayloadOperators({
-    payload: { pathParams, sharedState, urlQuery },
-    subject: `Agent "${agentId}"`,
-  });
-
   const agentContext = {
     conversationId: conversationId ?? undefined,
     pageId,
@@ -75,6 +65,10 @@ async function callAgent(
       endpointDepth: 0,
       files: collectChatFiles({ messages }),
       mode: 'chat',
+      // The page values the browser sent become the agent's _payload, read by its properties,
+      // tools and hooks. messages is chat data the agent stores, never a query, and is not
+      // walked.
+      refuseOperators: true,
     }
   );
 

@@ -20,15 +20,31 @@ import authorizeAgent from './authorizeAgent.js';
 import createAgentConnection from './createAgentConnection.js';
 import getAgentConfig from './getAgentConfig.js';
 import getAgentResolver from './getAgentResolver.js';
+import refusePayloadOperators from '../endpoints/refusePayloadOperators.js';
 import resolveMcpSources from './resolveMcpSources.js';
 
 // Loads an agent for one caller: the agent a chat or CallAgent step runs, and each of its
 // sub-agents. readConfigFile hands every request on the server process the same cached config
 // object, so the evaluated properties and resolved MCP sources go on a new object: a value
 // written onto the cached one would be what the next caller's agent reads.
-async function loadAgent(context, { agentId, agentContext }) {
+async function loadAgent(context, { agentId, agentContext, refuseOperators = false }) {
   const agentFileConfig = await getAgentConfig(context, { agentId });
   authorizeAgent(context, { agentConfig: agentFileConfig });
+  // A chat's page values came from the browser (refuseOperators), so they are held to the
+  // outside-caller rule, with the agent's own payloadOperators, before any operator in its
+  // properties reads them (refusePayloadOperators). The paths match what _payload reads, so
+  // allow: [sharedState.filter] allows that key. A CallAgent step's values are config-built.
+  if (refuseOperators) {
+    refusePayloadOperators({
+      payload: {
+        pathParams: agentContext.pathParams,
+        sharedState: agentContext.sharedState,
+        urlQuery: agentContext.urlQuery,
+      },
+      allow: agentFileConfig.payloadOperators,
+      subject: `Agent "${agentId}"`,
+    });
+  }
   const agentType = getAgentResolver(context, { agentConfig: agentFileConfig });
 
   // Operators in agent properties (e.g. _user, _secret, _payload) read the caller.
