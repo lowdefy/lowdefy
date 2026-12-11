@@ -20,9 +20,52 @@ function splitPayloadPath(key) {
   return key.split(/[.[\]]/).filter((segment) => segment !== '');
 }
 
-// Whether a payloadSchema keeps the value at a payload path from being a "$" string: it types
-// the value as something other than a string, or gives it a pattern. The schema is followed
-// through properties and items only; a path behind $ref, oneOf, anyOf or allOf counts as untyped.
+const SCALAR_TYPES = new Set(['boolean', 'integer', 'null', 'number']);
+
+function readTypes(schema) {
+  if (type.isString(schema.type)) {
+    return [schema.type];
+  }
+  if (type.isArray(schema.type)) {
+    return schema.type;
+  }
+  return [];
+}
+
+// Inside an aggregation expression every string in an object or array is an expression too, so
+// an object or array is typed only when everything it can hold is: an array whose items are
+// typed, an object that closes additionalProperties and types every property.
+function isSchemaTyped(schema) {
+  if (type.isString(schema.pattern)) {
+    return true;
+  }
+  const types = readTypes(schema);
+  if (types.length === 0) {
+    return false;
+  }
+  return types.every((schemaType) => {
+    if (SCALAR_TYPES.has(schemaType)) {
+      return true;
+    }
+    if (schemaType === 'array') {
+      return type.isObject(schema.items) && isSchemaTyped(schema.items);
+    }
+    if (schemaType === 'object') {
+      return (
+        schema.additionalProperties === false &&
+        Object.values(schema.properties ?? {}).every(
+          (property) => type.isObject(property) && isSchemaTyped(property)
+        )
+      );
+    }
+    return false;
+  });
+}
+
+// Whether a payloadSchema keeps the value at a payload path from holding a "$" string: it types
+// the value, and everything inside it, as something other than a string, or gives it a pattern.
+// The schema is followed through properties and items only; a path behind $ref, oneOf, anyOf or
+// allOf counts as untyped.
 function isPayloadKeyTyped({ payloadSchema, key }) {
   if (!type.isObject(payloadSchema) || !type.isString(key)) {
     return false;
@@ -37,16 +80,7 @@ function isPayloadKeyTyped({ payloadSchema, key }) {
       return false;
     }
   }
-  if (type.isString(schema.pattern)) {
-    return true;
-  }
-  if (type.isString(schema.type)) {
-    return schema.type !== 'string';
-  }
-  if (type.isArray(schema.type)) {
-    return schema.type.length > 0 && !schema.type.includes('string');
-  }
-  return false;
+  return isSchemaTyped(schema);
 }
 
 export default isPayloadKeyTyped;

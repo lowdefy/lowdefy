@@ -308,16 +308,23 @@ test('checkWebsocketAccess refuses a payload the endpoint schema rejects without
   expect(logger.error).not.toHaveBeenCalled();
 });
 
-test('checkWebsocketAccess refuses a check payload with "$" keys as a missing websocket without an error log', async () => {
-  const context = createTestContext({ endpoint: returning(true) });
+test('checkWebsocketAccess passes "$" keys that check.payload builds to the check endpoint', async () => {
+  const context = createTestContext({
+    endpoint: {
+      endpointId: 'can-view-ticket',
+      type: 'InternalApi',
+      auth: { public: true },
+      routine: { ':return': { _eq: [{ _payload: 'filter.owner.$eq' }, 'user-1'] } },
+    },
+  });
   await expect(
     checkWebsocketAccess(context, {
-      payload: { ticket_id: { $ne: null } },
-      websocketConfig: websocketConfig({ endpointId: 'can-view-ticket' }),
+      payload: { owner: 'user-1' },
+      websocketConfig: websocketConfig({
+        endpointId: 'can-view-ticket',
+        payload: { filter: { owner: { $eq: { _payload: 'owner' } } } },
+      }),
     })
-  ).rejects.toThrow(refusal);
+  ).resolves.toBeUndefined();
   expect(logger.error).not.toHaveBeenCalled();
-  expect(logger.debug).toHaveBeenCalledWith(
-    expect.objectContaining({ event: 'debug_websocket_check_refused' })
-  );
 });

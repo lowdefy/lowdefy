@@ -49,12 +49,15 @@ async function checkWebsocketAccess(context, { payload, websocketConfig }) {
         });
     // The subscriber's client built the payload, so a payload the endpoint's
     // schema refuses is that caller's mistake, as for a CallAPI with no page
-    // (validatePayload), not a fault to log at error level.
+    // (validatePayload), not a fault to log at error level. prepareChannel
+    // already refused "$" keys in the subscriber's payload, and check.payload is
+    // the app's own config, which may build query operators around it.
     const result = await invokeEndpoint(context, {
       endpointId: check.endpointId,
       payload: checkPayload,
       endpointDepth: 0,
       outsideCaller: true,
+      refuseOperators: false,
     });
     // A routine that errored was logged by runRoutine.
     allowed = result.status === 'return' && result.response === true;

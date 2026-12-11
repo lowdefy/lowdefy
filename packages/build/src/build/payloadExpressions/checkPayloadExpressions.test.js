@@ -71,7 +71,11 @@ test('checkPayloadExpressions warns once per request, listing every position', (
 test.each([
   ['number', { type: 'number' }],
   ['boolean', { type: 'boolean' }],
-  ['object', { type: 'object' }],
+  [
+    'a closed object of numbers',
+    { type: 'object', additionalProperties: false, properties: { x: { type: 'number' } } },
+  ],
+  ['an array of integers', { type: 'array', items: { type: 'integer' } }],
   ['a pattern string', { type: 'string', pattern: '^[^$]' }],
 ])('checkPayloadExpressions is satisfied by a schema typing the key as %s', (_, schema) => {
   const { context, lines } = createContext();
@@ -82,6 +86,17 @@ test.each([
     context,
   });
   expect(lines).toHaveLength(0);
+});
+
+test('checkPayloadExpressions is not satisfied by an object whose values can be strings', () => {
+  const { context, lines } = createContext();
+  const config = aggregation({ $addFields: { out: { _payload: 'field' } } });
+  check({
+    config,
+    payloadSchema: { type: 'object', properties: { field: { type: 'object' } } },
+    context,
+  });
+  expect(lines).toHaveLength(1);
 });
 
 test('checkPayloadExpressions is not satisfied by an untyped string in the schema', () => {

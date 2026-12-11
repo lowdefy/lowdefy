@@ -33,6 +33,7 @@ async function invokeEndpoint(
     literalData = null,
     caughtFaults = null,
     outsideCaller = false,
+    refuseOperators = outsideCaller,
   }
 ) {
   if (endpointDepth >= 10) {
@@ -45,10 +46,11 @@ async function invokeEndpoint(
   authorizeApiEndpoint(context, { endpointConfig });
 
   const childPayload = payload ?? {};
-  // A payload the app's own config built (a CallApi step, a hook) may hold "$" keys; one an
-  // outside caller sent (an agent's tool call, a websocket subscriber) may not
-  // (refusePayloadOperators).
-  if (outsideCaller) {
+  // A payload the app's own config built (a CallApi step, a hook, a websocket check's
+  // check.payload) may hold "$" keys; one an outside caller sent (an agent's tool call) may not
+  // (refusePayloadOperators). refuseOperators is false where the caller's own part of the payload
+  // was refused before the call.
+  if (refuseOperators) {
     refusePayloadOperators({
       payload: childPayload,
       allow: endpointConfig.payloadOperators,

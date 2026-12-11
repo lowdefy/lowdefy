@@ -30,13 +30,23 @@ const payloadSchema = {
     either: { type: ['string', 'number'] },
     ids: { type: 'array', items: { type: 'integer' } },
     user: { type: 'object', properties: { age: { type: 'integer' } } },
+    point: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { x: { type: 'number' }, y: { type: 'number' } },
+    },
+    tags: { type: 'array', items: { type: 'string' } },
   },
 };
 
 test.each([
   ['count', true],
   ['active', true],
-  ['filter', true],
+  ['filter', false],
+  ['ids', true],
+  ['point', true],
+  ['tags', false],
+  ['user', false],
   ['code', true],
   ['ids.0', true],
   ['ids[1]', true],
@@ -56,5 +66,15 @@ test('isPayloadKeyTyped is false with no schema or a computed key', () => {
 });
 
 test('isPayloadKeyTyped reads the root schema for the whole payload', () => {
-  expect(isPayloadKeyTyped({ payloadSchema, key: '' })).toBe(true);
+  expect(isPayloadKeyTyped({ payloadSchema, key: '' })).toBe(false);
+  expect(
+    isPayloadKeyTyped({
+      payloadSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { count: { type: 'number' } },
+      },
+      key: '',
+    })
+  ).toBe(true);
 });
