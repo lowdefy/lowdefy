@@ -43,7 +43,7 @@ test('runJourneyHeadless refuses a journey with an unknown root key without open
     stepCount: 0,
     durationMs: 0,
     message:
-      'Invalid journey file: Journey has an unknown key "seriel". Keys are: name, description, pageId, data, user, pathParams, urlQuery, tags, variant, timeout, deprecated, serial, evidence, cases, stubs, steps.',
+      'Invalid journey file: Journey has an unknown key "seriel". Keys are: name, description, pageId, data, user, pathParams, urlQuery, urlHash, tags, variant, timeout, deprecated, serial, evidence, cases, stubs, steps.',
   });
   expect(mockCreateBuildHost).not.toHaveBeenCalled();
   expect(mockRunHeadlessJourney).not.toHaveBeenCalled();

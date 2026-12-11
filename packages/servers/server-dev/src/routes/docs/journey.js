@@ -37,7 +37,7 @@ import validateStateSelection from '../../../lib/docs/validateStateSelection.js'
 // when every step runs without a page (call, request and checks on them).
 async function docsJourneyHandler(c) {
   const body = await c.req.json().catch(() => ({}));
-  const { pathParams, steps, urlQuery, state, timeout } = body;
+  const { pathParams, steps, urlHash, urlQuery, state, timeout } = body;
   const pageId = body.pageId ?? undefined;
   const placeholderError = findSentPlaceholder({
     cases: body.cases,
@@ -46,6 +46,7 @@ async function docsJourneyHandler(c) {
     pathParams,
     steps,
     stubs: body.stubs,
+    urlHash,
     urlQuery,
     user: body.user,
   });
@@ -91,6 +92,12 @@ async function docsJourneyHandler(c) {
   if (!type.isNone(urlQuery) && !type.isObject(urlQuery)) {
     return c.json(
       { error: `The "urlQuery" param must be an object. Received ${JSON.stringify(urlQuery)}.` },
+      400
+    );
+  }
+  if (!type.isNone(urlHash) && !type.isObject(urlHash)) {
+    return c.json(
+      { error: `The "urlHash" param must be an object. Received ${JSON.stringify(urlHash)}.` },
       400
     );
   }
@@ -223,6 +230,7 @@ async function docsJourneyHandler(c) {
       pathParams,
       steps,
       user,
+      urlHash,
       urlQuery,
       state,
       stepTimeout: timeout,

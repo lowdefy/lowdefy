@@ -23,14 +23,19 @@ import writeCall from '../writeCall.js';
 
 const INTERACTION_STEPS = ['click', 'open', 'press', 'back', 'goto', 'fill', 'select', 'clear'];
 
-// A full load of the start page, with its path values and query.
+// A full load of the start page, with its path values, query and fragment.
 function reloadStep({ journey }) {
-  if (type.isNone(journey.pathParams) && type.isNone(journey.urlQuery)) {
+  if (
+    type.isNone(journey.pathParams) &&
+    type.isNone(journey.urlQuery) &&
+    type.isNone(journey.urlHash)
+  ) {
     return { goto: journey.pageId };
   }
   const goto = { pageId: journey.pageId };
   if (!type.isNone(journey.pathParams)) goto.pathParams = journey.pathParams;
   if (!type.isNone(journey.urlQuery)) goto.urlQuery = journey.urlQuery;
+  if (!type.isNone(journey.urlHash)) goto.urlHash = journey.urlHash;
   return { goto };
 }
 

@@ -58,3 +58,55 @@ test('A journey with a nested urlQuery opens a page whose _url_query reads it', 
   expect(result.failure).toBeUndefined();
   expect(result.passed).toBe(true);
 });
+
+test('createLocation writes urlHash into the fragment as it writes urlQuery into the query', () => {
+  const location = createLocation({
+    path: 'magic-link',
+    urlHash: { token: 'link-token', callbackURL: '/home' },
+    urlQuery: { tab: 'open' },
+  });
+  expect(location.pathname).toBe('/magic-link');
+  expect(location.search).toBe('?tab=open');
+  expect(new URLSearchParams(location.hash.slice(1)).get('token')).toBe('link-token');
+  expect(new URLSearchParams(location.hash.slice(1)).get('callbackURL')).toBe('/home');
+});
+
+test('createLocation with no urlHash gives a URL with no fragment', () => {
+  expect(createLocation({ path: 'reports', urlQuery: { tab: 'open' } }).hash).toBe('');
+});
+
+const READ_TOKEN_PAGE = {
+  id: 'magic-link',
+  events: {
+    onMount: [{ id: 'read_token', type: 'SetState', params: { token: { _url_hash: 'token' } } }],
+  },
+};
+
+test('A journey with a urlHash opens a page whose _url_hash reads it', async () => {
+  const { result } = await runTestJourney({
+    pages: [READ_TOKEN_PAGE],
+    steps: [
+      { expect: { state: { path: 'token', equals: 'link-token' } } },
+      { expect: { url: { contains: '/magic-link#token=link-token' } } },
+    ],
+    urlHash: { token: 'link-token' },
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+});
+
+test('A goto with a urlHash opens a page whose _url_hash reads it, and back returns to it', async () => {
+  const { result } = await runTestJourney({
+    pages: [{ id: 'home' }, READ_TOKEN_PAGE],
+    steps: [
+      { goto: { pageId: 'magic-link', urlHash: { token: 'goto-token' } } },
+      { expect: { state: { path: 'token', equals: 'goto-token' } } },
+      { goto: 'home' },
+      { back: true },
+      { expect: { url: { contains: '/magic-link#token=goto-token' } } },
+      { expect: { state: { path: 'token', equals: 'goto-token' } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+});

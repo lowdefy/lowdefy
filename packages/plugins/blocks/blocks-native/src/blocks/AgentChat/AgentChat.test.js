@@ -269,6 +269,25 @@ test('the send button is a stop button while a reply streams', async () => {
   expect(calls.map((call) => call.name)).toContain('stop');
 });
 
+test('a reply that arrives in one network chunk fires onMessageComplete once, with the reply', async () => {
+  const { calls, host } = await renderPage({
+    pageConfig: chatPage({ events: { onMessageComplete: record('complete') } }),
+  });
+  // sse() answers with the whole body at once, so useChat goes from `submitted` to `ready`
+  // without a render in `streaming`.
+  host.streamFetch.mockImplementation(async () => sse(textReply({ text: 'Logged ACME-900.' })));
+  await send('Log the payroll question');
+  await screen.findByText('Logged ACME-900.');
+  await waitFor(() => expect(calls.filter((call) => call.name === 'complete')).toHaveLength(1));
+  expect(calls.find((call) => call.name === 'complete').event).toMatchObject({
+    role: 'assistant',
+    messageId: 'a1',
+    content: 'Logged ACME-900.',
+    isAbort: false,
+    isDisconnect: false,
+  });
+});
+
 test('a link in a reply opens an app path as a page through the Link action', async () => {
   const { host } = await renderPage({ actions: { Link }, pageConfig: chatPage() });
   host.streamFetch.mockImplementation(async () =>

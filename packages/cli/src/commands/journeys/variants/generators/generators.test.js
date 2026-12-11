@@ -123,6 +123,14 @@ test('interrupt reloads the start page with its path values and urlQuery', () =>
   });
 });
 
+test('interrupt reloads the start page with its urlHash', () => {
+  const [variant] = interrupt({
+    journey: { ...journey, urlHash: { token: 't1' } },
+    exercised: writes,
+  });
+  expect(variant.steps[1]).toEqual({ goto: { pageId: 'tickets', urlHash: { token: 't1' } } });
+});
+
 test('a write through an endpoint is counted with expect.calls on the endpoint', () => {
   const viaEndpoint = exercised({
     requests: [{ pageId: 'tickets', requestId: 'save', calls: 1, write: false }],

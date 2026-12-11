@@ -104,6 +104,7 @@ async function runJourneyHeadless({
   pathParams,
   steps: inputSteps,
   user,
+  urlHash,
   urlQuery,
   state: stateSelection,
   stepTimeout = 5000,
@@ -148,7 +149,7 @@ async function runJourneyHeadless({
   if (!type.isUndefined(timeoutError)) {
     return { error: timeoutError };
   }
-  const journey = { pageId, pathParams, urlQuery, steps };
+  const journey = { pageId, pathParams, urlHash, urlQuery, steps };
   const classification = classifyJourney({ journey });
   if (!classification.headless) {
     const { index, reason, step } = classification;

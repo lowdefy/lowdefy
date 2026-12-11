@@ -21,11 +21,15 @@ import toLocation from './toLocation.js';
 // A page's URL as the engine reads window.location, on a fixed origin: a headless page has no
 // server address. The query is written as the browser's links and the browser runner's goto write
 // it (urlQuery.stringify: a value that is not a string as its JSON), which _url_query reads back
-// with urlQuery.parse, so a nested urlQuery reaches the page as it was given.
-function createLocation({ path, urlQuery }) {
+// with urlQuery.parse, so a nested urlQuery reaches the page as it was given. urlHash is written
+// into the fragment the same way, which _url_hash reads back.
+function createLocation({ path, urlHash, urlQuery }) {
   const search = urlQueryFn.stringify(urlQuery ?? {});
+  const hash = urlQueryFn.stringify(urlHash ?? {});
   return toLocation({
-    url: new URL(`http://localhost/${path}${search === '' ? '' : `?${search}`}`),
+    url: new URL(
+      `http://localhost/${path}${search === '' ? '' : `?${search}`}${hash === '' ? '' : `#${hash}`}`
+    ),
   });
 }
 

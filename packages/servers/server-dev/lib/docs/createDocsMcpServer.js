@@ -372,6 +372,7 @@ function createDocsMcpServer({ origin, honoContext, version } = {}) {
       pathParams,
       steps,
       user,
+      urlHash,
       urlQuery,
       state,
       timeout,
@@ -389,6 +390,7 @@ function createDocsMcpServer({ origin, honoContext, version } = {}) {
         pathParams,
         steps,
         stubs,
+        urlHash,
         urlQuery,
         user,
       });
@@ -407,8 +409,8 @@ function createDocsMcpServer({ origin, honoContext, version } = {}) {
       if (!type.isNone(device)) {
         const refused = deviceParamsError({
           tool: 'lowdefy_run_journey',
-          params: { urlQuery, user, data, stubs, exercised },
-          names: ['urlQuery', 'user', 'data', 'stubs', 'exercised'],
+          params: { urlHash, urlQuery, user, data, stubs, exercised },
+          names: ['urlHash', 'urlQuery', 'user', 'data', 'stubs', 'exercised'],
         });
         if (refused !== null) {
           return refused;
@@ -449,6 +451,7 @@ function createDocsMcpServer({ origin, honoContext, version } = {}) {
         pageId,
         pathParams,
         steps,
+        urlHash,
         urlQuery,
         state,
         stepTimeout: timeout,

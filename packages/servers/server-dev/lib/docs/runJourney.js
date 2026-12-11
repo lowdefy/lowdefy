@@ -106,6 +106,7 @@ async function runJourney({
   pathParams,
   steps: inputSteps,
   user,
+  urlHash,
   urlQuery,
   state: stateSelection,
   width = 1280,
@@ -145,6 +146,11 @@ async function runJourney({
       error: `runJourney requires "urlQuery" to be an object. Received ${JSON.stringify(
         urlQuery
       )}.`,
+    };
+  }
+  if (!type.isNone(urlHash) && !type.isObject(urlHash)) {
+    return {
+      error: `runJourney requires "urlHash" to be an object. Received ${JSON.stringify(urlHash)}.`,
     };
   }
   const { error: stepsError } = validateJourneySteps({ steps: inputSteps });
@@ -208,7 +214,7 @@ async function runJourney({
   if (!type.isUndefined(pageId)) {
     pagePath = readPagePath({ pageId });
     try {
-      url = buildPageUrl({ origin, pageId, path: pagePath, pathParams, urlQuery });
+      url = buildPageUrl({ origin, pageId, path: pagePath, pathParams, urlHash, urlQuery });
     } catch (error) {
       return { error: error.message, refused: true };
     }
@@ -242,6 +248,7 @@ async function runJourney({
         user: resolved.user,
         dataSet,
         stubs,
+        urlHash,
         urlQuery,
         width,
         height,
@@ -274,6 +281,7 @@ async function runJourneyInBrowser({
   user,
   dataSet,
   stubs,
+  urlHash,
   urlQuery,
   width,
   height,
@@ -347,6 +355,7 @@ async function runJourneyInBrowser({
       path: pagePath,
       pathParams,
       user,
+      urlHash,
       urlQuery,
       width,
       height,
