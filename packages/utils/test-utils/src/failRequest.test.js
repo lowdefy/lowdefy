@@ -50,15 +50,49 @@ test('failRequest sets a fail gate on the data session, once by default', () => 
   ]);
 });
 
+test('failRequest carries a code and status onto the gate, with a message naming them when none is given', () => {
+  failRequest({
+    gate: { requestId: 'fetch_link', statusCode: 404, code: 'NotFound' },
+    testSession,
+  });
+  failRequest({
+    gate: { requestId: 'fetch_file', message: 'Too big', statusCode: 413 },
+    testSession,
+  });
+  expect(session.failGates).toEqual([
+    {
+      requestId: 'fetch_link',
+      message: 'Forced failure with status 404 and code NotFound.',
+      code: 'NotFound',
+      statusCode: 404,
+      times: 1,
+      fired: 0,
+    },
+    { requestId: 'fetch_file', message: 'Too big', statusCode: 413, times: 1, fired: 0 },
+  ]);
+});
+
 test('failRequest refuses a gate it cannot set, naming what is wrong', () => {
   const cases = [
     [
       undefined,
-      'fail takes { requestId, endpoint?, pageId?, message, times? }. Received undefined.',
+      'fail takes { requestId, endpoint?, pageId?, message?, code?, statusCode?, times? }. Received undefined.',
     ],
     [{ requestId: 'a', message: 'Down', stepId: 'a' }, 'fail does not take "stepId".'],
     [{ message: 'Down' }, 'fail takes a requestId. Received undefined.'],
-    [{ requestId: 'a' }, 'fail takes the message the request fails with. Received undefined.'],
+    [
+      { requestId: 'a' },
+      'fail takes the message the request fails with, or the code or statusCode its error carries. Received none of them.',
+    ],
+    [
+      { requestId: 'a', statusCode: 4040 },
+      'fail "statusCode" should be an HTTP status, a whole number from 100 to 599. Received 4040.',
+    ],
+    [
+      { requestId: 'a', code: true },
+      'fail "code" should be a non-empty string or a whole number. Received true.',
+    ],
+    [{ requestId: 'a', message: '' }, 'fail "message" should be a non-empty string. Received "".'],
     [
       { requestId: 'a', message: 'Down', endpoint: '' },
       'fail "endpoint" should be an endpoint id. Received "".',

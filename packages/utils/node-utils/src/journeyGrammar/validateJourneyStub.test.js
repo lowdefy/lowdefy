@@ -46,6 +46,11 @@ const VALID_STUBS = [
     times: 2,
   },
   { requestId: 'update_run_lines', fail: 'Down', times: 'all' },
+  { requestId: 'fetch_link', fail: { statusCode: 404, code: 'NotFound' } },
+  { requestId: 'fetch_link', fail: { message: 'Too big', statusCode: 413 }, times: 2 },
+  { requestId: 'get_object', fail: { code: 'NoSuchKey' } },
+  { requestId: 'insert_doc', fail: { message: 'Duplicate key', code: 11000 } },
+  { requestId: 'fetch_link', fail: { message: 'Down' } },
 ];
 
 const INVALID_STUBS = [
@@ -85,6 +90,31 @@ const INVALID_STUBS = [
   [
     { requestId: 'save', fail: 'Down', times: 'every' },
     'Journey stub "times" should be a whole number above 0 or "all". Received "every".',
+  ],
+  [{ requestId: 'save', fail: {} }, 'Journey stub "fail" needs a message, code or statusCode.'],
+  [
+    { requestId: 'save', fail: { status: 404 } },
+    'Journey stub "fail" does not take "status". It takes message, code, statusCode.',
+  ],
+  [
+    { requestId: 'save', fail: { statusCode: '404' } },
+    'Journey stub "fail" "statusCode" should be an HTTP status, a whole number from 100 to 599. Received "404".',
+  ],
+  [
+    { requestId: 'save', fail: { statusCode: 99 } },
+    'Journey stub "fail" "statusCode" should be an HTTP status, a whole number from 100 to 599. Received 99.',
+  ],
+  [
+    { requestId: 'save', fail: { code: '' } },
+    'Journey stub "fail" "code" should be a non-empty string or a whole number. Received "".',
+  ],
+  [
+    { requestId: 'save', fail: { message: '', code: 'NotFound' } },
+    'Journey stub "fail" "message" should be a non-empty string. Received "".',
+  ],
+  [
+    { requestId: 'save', fail: 404 },
+    'Journey stub "fail" should be a message or { message?, code?, statusCode? }. Received 404.',
   ],
   [{ requestId: 'save', fail: 'Down', answer: 1 }, 'A forced failure stub does not take "answer".'],
   [

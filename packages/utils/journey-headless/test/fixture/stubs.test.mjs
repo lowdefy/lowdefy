@@ -30,7 +30,7 @@ import journeyFixture from './journeyFixture.mjs';
 // service price_run asks, and fail gates that fail a write once, twice and every time, on data set
 // "stubs". Each journey runs on a host of its own on the file's one app, so on a fresh session.
 
-const [stubsJourney, pageJourney, nestedJourney] = YAML.parse(
+const [stubsJourney, pageJourney, nestedJourney, statusJourney] = YAML.parse(
   fs.readFileSync(
     path.join(journeyFixture.configDirectory, 'tests', 'journeys', '_headless', 'stubs.yaml'),
     'utf8'
@@ -84,6 +84,21 @@ test('a fail gate narrowed to the endpoint a nested CallApi reaches fires on its
   expect(result.steps.map((step) => step.status)).toEqual(nestedJourney.steps.map(() => 'ok'));
   expect(host.dataSession.failGates.map(({ endpoint, fired }) => ({ endpoint, fired }))).toEqual([
     { endpoint: 'log_activity', fired: 1 },
+  ]);
+});
+
+// The acceptance case for a fail with a code and status: rate_status's :catch reads both with
+// _error and answers them, as it would an AxiosHttp 404.
+test('a forced failure with a status and code reaches the :catch as both', async () => {
+  const result = await run(statusJourney);
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(result.steps.map((step) => step.status)).toEqual(statusJourney.steps.map(() => 'ok'));
+  expect(host.dataSession.failGates).toMatchObject([
+    { requestId: 'fetch_rate', statusCode: 404, code: 'NotFound', fired: 1 },
+  ]);
+  expect(result.calls).toMatchObject([
+    { success: true, response: { found: false, statusCode: 404, code: 'NotFound' } },
   ]);
 });
 

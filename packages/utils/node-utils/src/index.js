@@ -121,6 +121,7 @@ import validateJourneySteps, {
   STEP_KEYS,
   TARGET_KEYS,
 } from './journeyGrammar/validateJourneySteps.js';
+import validateFailureFields from './journeyGrammar/validateFailureFields.js';
 import validateJourneyDataSession from './journeyGrammar/validateJourneyDataSession.js';
 import validateJourneyStub from './journeyGrammar/validateJourneyStub.js';
 import validateJourneyStubs from './journeyGrammar/validateJourneyStubs.js';
@@ -258,6 +259,7 @@ export {
   STEP_KEYS,
   TARGET_KEYS,
   validateJourneySteps,
+  validateFailureFields,
   validateJourneyDataSession,
   validateJourneyStub,
   validateJourneyStubs,

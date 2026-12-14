@@ -31,7 +31,11 @@ function throwAtFailGate({ args, session }) {
   );
   if (type.isUndefined(gate)) return;
   gate.fired += 1;
-  throw createForcedFailure({ message: gate.message });
+  throw createForcedFailure({
+    code: gate.code,
+    message: gate.message,
+    statusCode: gate.statusCode,
+  });
 }
 
 export default throwAtFailGate;

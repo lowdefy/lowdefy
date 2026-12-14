@@ -16,6 +16,8 @@
 
 import { type } from '@lowdefy/helpers';
 
+import validateFailureFields from './validateFailureFields.js';
+
 const ANSWER_KEYS = [
   'connectionType',
   'requestType',
@@ -26,9 +28,10 @@ const ANSWER_KEYS = [
   'match',
 ];
 const FAIL_KEYS = ['requestId', 'endpoint', 'pageId', 'fail', 'times'];
+const FAILURE_KEYS = ['message', 'code', 'statusCode'];
 
 const SHAPE =
-  'A journey stub should be an answer, { connectionType, requestType, answer, requestId?, endpoint?, pageId?, match? }, or a forced failure, { requestId, endpoint?, pageId?, fail, times? }.';
+  'A journey stub should be an answer, { connectionType, requestType, answer, requestId?, endpoint?, pageId?, match? }, or a forced failure, { requestId, endpoint?, pageId?, fail, times? }, where fail is a message or { message?, code?, statusCode? }.';
 
 function describe(value) {
   return JSON.stringify(value);
@@ -52,16 +55,41 @@ function checkText({ key, stub, required }) {
   return undefined;
 }
 
+// `fail` is the message the request fails with, or { message?, code?, statusCode? } for a
+// failure a routine tells apart by what the outside service answered.
+function checkFailure({ fail }) {
+  if (type.isString(fail)) {
+    return checkText({ key: 'fail', stub: { fail }, required: true });
+  }
+  if (!type.isObject(fail)) {
+    return `Journey stub "fail" should be a message or { message?, code?, statusCode? }. Received ${describe(
+      fail
+    )}.`;
+  }
+  const unknown = findUnknownKey({ keys: FAILURE_KEYS, stub: fail });
+  if (!type.isUndefined(unknown)) {
+    return `Journey stub "fail" does not take "${unknown}". It takes ${FAILURE_KEYS.join(', ')}.`;
+  }
+  if (Object.keys(fail).length === 0) {
+    return 'Journey stub "fail" needs a message, code or statusCode.';
+  }
+  return validateFailureFields({ failure: fail, name: 'Journey stub "fail"' });
+}
+
 function validateFail({ stub }) {
   const unknown = findUnknownKey({ keys: FAIL_KEYS, stub });
   if (!type.isUndefined(unknown)) {
     return `A forced failure stub does not take "${unknown}". It takes ${FAIL_KEYS.join(', ')}.`;
   }
-  const textError = ['requestId', 'endpoint', 'pageId', 'fail']
-    .map((key) => checkText({ key, stub, required: key === 'requestId' || key === 'fail' }))
+  const textError = ['requestId', 'endpoint', 'pageId']
+    .map((key) => checkText({ key, stub, required: key === 'requestId' }))
     .find((error) => !type.isUndefined(error));
   if (!type.isUndefined(textError)) {
     return textError;
+  }
+  const failError = checkFailure({ fail: stub.fail });
+  if (!type.isUndefined(failError)) {
+    return failError;
   }
   const { times } = stub;
   if (!type.isUndefined(times) && times !== 'all' && !(type.isInt(times) && times > 0)) {

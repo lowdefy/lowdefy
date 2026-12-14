@@ -208,12 +208,17 @@ write that state.
   that matches answers (`findStub`) and the request is recorded in `sunk`. A request no stub
   matches falls through to the resolver it would have had: the sink on an external or opened
   type, the real resolver on a redirect type.
-- **Fail gates** (`session.fail({ requestId, endpoint?, pageId?, message, times? })`,
-  `addFailGate`) throw, before the resolver runs, a `ServiceError` with the message, branded
-  forced (`createForcedFailure`, `@lowdefy/errors`' `markForcedFailure`), on any connection. The
-  brand is a registered, non-enumerable symbol, so an app's own error with a `forced` property is
-  never taken for one; `isForcedFailure` reads it in the error sinks and the wire projection,
-  which sends `forced: true` to the client. Once by default, `times: n` the next n,
+- **Fail gates** (`session.fail()`, `addFailGate`) take `requestId` and optionally `endpoint`,
+  `pageId`, `message`, `code`, `statusCode` and `times`. They throw, before the resolver runs, an
+  error with the message, and the `code` and `statusCode` given (so a `:catch` reading
+  `_error: statusCode` branches as on the service's own refusal; a gate with no message gets one
+  naming them). It is the class `wrapResolverError` gives a real error with those fields: a
+  `ServiceError` for a message alone, a 5xx, a 429 or a network code, a `RequestError` for any
+  other status or code, so code that branches on the class (a webhook's verify step) takes the
+  real error's path. It is branded forced (`createForcedFailure`, `@lowdefy/errors`' `markForcedFailure`), on
+  any connection. The brand is a registered, non-enumerable symbol, so an app's own error with a
+  `forced` property is never taken for one; `isForcedFailure` reads it in the error sinks and the
+  wire projection, which sends `forced: true` to the client. Once by default, `times: n` the next n,
   `times: 'all'` every one. Each gate counts `fired`; `listUnfiredFailGates` lists the ones no
   request reached, `session.unfiredFailGates()` for a test, and `describeFailGate` names one.
 - **Journey stubs** are checked against the app before they are set (`checkJourneyStubTargets`,

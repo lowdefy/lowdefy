@@ -20,14 +20,18 @@ import addFailGate from './addFailGate.js';
 
 // Sets a journey's `stubs` on its data session, in the order written: an entry with `fail` is a
 // fail gate (addFailGate), any other an answer stub, which answers its literal `answer`
-// (createStubResolver). An answer stub counts `answered`, so one no request reached can be
-// reported (listUnansweredStubs). Each entry was validated with node-utils' validateJourneyStub.
+// (createStubResolver). `fail` is the message, or { message?, code?, statusCode? }. An answer stub
+// counts `answered`, so one no request reached can be reported (listUnansweredStubs). Each entry
+// was validated with node-utils' validateJourneyStub.
 function addJourneyStubs({ session, stubs }) {
   (stubs ?? []).forEach((stub) => {
     if (!type.isUndefined(stub.fail)) {
+      const failure = type.isString(stub.fail) ? { message: stub.fail } : stub.fail;
       addFailGate({
+        code: failure.code,
         endpoint: stub.endpoint,
-        message: stub.fail,
+        message: failure.message,
+        statusCode: failure.statusCode,
         pageId: stub.pageId,
         requestId: stub.requestId,
         session,

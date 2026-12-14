@@ -365,7 +365,7 @@ const properties = {
   stubs: {
     type: 'array',
     description:
-      'Answers for outside requests and forced failures of any request, set on the data session the journey runs on. Each entry is an answer { connectionType, requestType, answer, requestId?, endpoint?, pageId?, match? } or a forced failure { requestId, endpoint?, pageId?, fail, times? }.',
+      'Answers for outside requests and forced failures of any request, set on the data session the journey runs on. Each entry is an answer { connectionType, requestType, answer, requestId?, endpoint?, pageId?, match? } or a forced failure { requestId, endpoint?, pageId?, fail, times? }, where fail is a message or { message?, code?, statusCode? }.',
     errorMessage: 'Journey "stubs" should be a list of answer and forced failure stubs.',
   },
   steps: {

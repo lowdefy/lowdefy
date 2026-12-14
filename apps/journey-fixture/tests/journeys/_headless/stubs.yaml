@@ -86,3 +86,19 @@
     - call: { endpoint: notify }
     - expect: { error: Nested activity write failed on purpose }
     - expect: { db: { collection: items, match: { kind: activity }, count: 0 } }
+# A forced failure that carries the status and code the rate service would refuse with: rate_status's
+# :catch reads them with _error, as it would read an AxiosHttp 404, and answers them.
+- name: a forced failure carries the status and code a :catch reads
+  data: stubs
+  user: finance
+  stubs:
+    - requestId: fetch_rate
+      endpoint: rate_status
+      fail: { statusCode: 404, code: NotFound }
+  steps:
+    - call: { endpoint: rate_status, payload: { currency: XXX } }
+    - expect: { status: 200 }
+    - expect:
+        calls:
+          endpoint: rate_status
+          response: { found: false, statusCode: 404, code: NotFound }
