@@ -66,7 +66,7 @@
     "@opentelemetry/api": "1.10.0",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.22",
-    "mongodb": "7.8.0",
+    "mongodb": "7.9.0",
     "mongodb-memory-server-core": "11.3.0",
     "vitest": "5.1.0"
   },

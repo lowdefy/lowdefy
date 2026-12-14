@@ -69,7 +69,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "espree": "11.2.0",
     "globals": "17.14.0",
-    "mongodb": "7.8.0",
+    "mongodb": "7.9.0",
     "mongodb-memory-server": "11.3.0",
     "prettier": "3.10.0",
     "turbo": "2.11.10"
