@@ -594,12 +594,21 @@ importers:
 
   packages/docs:
     dependencies:
+      '@lowdefy/block-utils':
+        specifier: 8.0.0
+        version: link:../utils/block-utils
       '@lowdefy/helpers':
         specifier: 8.0.0
         version: link:../utils/helpers
       minisearch:
         specifier: ^7.0.0
         version: 7.2.0
+      react:
+        specifier: ^19
+        version: 19.3.1
+      react-dom:
+        specifier: ^19
+        version: 19.3.1(react@19.3.1)
       yaml:
         specifier: 2.9.1
         version: 2.9.1
