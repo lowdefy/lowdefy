@@ -21,8 +21,6 @@ _ref:
     content:
       - id: md1
         type: MarkdownWithCode
-        style:
-          maxWidth: 800
         properties:
           content: |
             This guide covers upgrading an app from the previous NextAuth-shaped `auth:` configuration to the BetterAuth-based auth system. The `auth:` block is restructured, sessions are database-backed, the session user shape changes, and roles move onto organization memberships. Every app with auth is affected.

@@ -14,9 +14,13 @@
   limitations under the License.
 */
 
+import { extractBlockTypes } from '@lowdefy/block-utils';
+
+import * as metas from './metas.js';
 import * as operatorsClient from './operatorsClient.js';
 
 export default {
+  ...extractBlockTypes(metas),
   iconSets: ['brands'],
   operators: {
     client: Object.keys(operatorsClient),

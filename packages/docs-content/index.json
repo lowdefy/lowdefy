@@ -2900,7 +2900,7 @@
         "introduction.yaml",
         "templates/cli_command.yaml.njk"
       ],
-      "hash": "55bebeb9e8fda899c046a6a963aae571322d6378b2c2bfd8adf889b0d8413350"
+      "hash": "214881103c75cc4cd6d03a5daa4afe05f754230f45d4a95da9bc19859363bee3"
     },
     "tutorial/tutorial-start": {
       "files": [
@@ -3004,7 +3004,7 @@
         "concepts/advanced/page-paths.yaml",
         "version.yaml"
       ],
-      "hash": "27f153cf30caae1869e603f5fda7397aafda7c23b4da74b4f810f2e050ff4d6a"
+      "hash": "a771f5d166135c81078c3c9c122c8cd83308d2f3c9dbb55911c9e235a62666ed"
     },
     "concepts/selectors": {
       "files": [
@@ -3017,7 +3017,7 @@
         "concepts/core/blocks.yaml",
         "version.yaml"
       ],
-      "hash": "3325887bdb43359894d409628d1d11e7e3b72589130047213c26e6d1854085af"
+      "hash": "e6525953ca49605cd945233203ff1b674b2dc397e3c338a81fe77116d3e2e663"
     },
     "concepts/layout-overview": {
       "files": [
@@ -3119,7 +3119,7 @@
         "concepts/advanced/api.yaml",
         "version.yaml"
       ],
-      "hash": "1695b34579a27bff72663b2d52d469e9046a1b7ef7d64eaa081de05c7b0fd617"
+      "hash": "5624517449b7724c3a2d60d59609e94ecb14c042ae943fa9697daa23dbefae26"
     },
     "concepts/mobile-apps": {
       "files": [
@@ -3127,7 +3127,7 @@
         "concepts/advanced/mobile-apps.yaml",
         "version.yaml"
       ],
-      "hash": "705c7e2fa78c8d5076e656a14f4a5528863f804c0a2d270d333e1677415855d2"
+      "hash": "495049c9098d78d334c2e2d3f839823d9e8e7c05492482dd26e4c392f2e57057"
     },
     "concepts/notifications": {
       "files": [
@@ -3135,7 +3135,7 @@
         "concepts/advanced/notifications.yaml",
         "version.yaml"
       ],
-      "hash": "3ab4abbec82f9fd4b7d66068fe0bcf36ef5aab814fa92dd93963674529b84fde"
+      "hash": "e6c9d8277424eac60aed2cdb3836a67e2848990b413f95a6d70aa8fb2c732bca"
     },
     "concepts/dynamic-page-content": {
       "files": [
@@ -3143,14 +3143,14 @@
         "concepts/advanced/dynamic-page-content.yaml",
         "version.yaml"
       ],
-      "hash": "156fadf639dfafded3b6fc19821116e34508a24de12c6a6fe87a4668e7900e6c"
+      "hash": "be1178072e94f3281804b49a3a4eb3dd4613d355e2e884f43dcb7f0be7cbad5e"
     },
     "concepts/ai-agent-docs": {
       "files": [
         "concepts/advanced/ai-agent-docs.md",
         "concepts/advanced/ai-agent-docs.yaml"
       ],
-      "hash": "6788e729f0d58256f3c4eb684245138a0038aca638c8367de6f023e277dbce81"
+      "hash": "50bf52a0490a9c11577a8531086c5b4625a8abd907038b46c1edf167a18a3deb"
     },
     "agents/agents-introduction": {
       "files": [
@@ -3281,7 +3281,7 @@
         "plugins/plugins-icon-sets.md",
         "plugins/plugins-icon-sets.yaml"
       ],
-      "hash": "503f4cfb65a1efdd7f0d4b224d4c83d84d8cc0faa329d0cac535768903ff169f"
+      "hash": "40b362b040f021041a526685f38704e1d8205171b8b051aed1eba552df8ca403"
     },
     "plugins/posthog": {
       "files": [
@@ -3391,42 +3391,42 @@
         "testing/config-tests.md",
         "testing/config-tests.yaml"
       ],
-      "hash": "b28d9015443335550ea38ba665df22ed25f6f0a289499d35fffbea94f0dc000b"
+      "hash": "c657485d5c9e3f3040dcfc1cb6eb51492e5d1d405307470e616f19344f83d00e"
     },
     "testing/journey-data-sets": {
       "files": [
         "testing/journey-data-sets.md",
         "testing/journey-data-sets.yaml"
       ],
-      "hash": "0a74194135216b32e687e18787edd41ed4b771898df8216b47ae5033a2ea55b8"
+      "hash": "1703ee39a2897948c5e69f96d00a2e9e1c32aebbbc503b002138f24fa261b13c"
     },
     "testing/endpoint-tests": {
       "files": [
         "testing/endpoint-tests.md",
         "testing/endpoint-tests.yaml"
       ],
-      "hash": "243be845be4576ed35415a2d7bf309415c96341ec1979bb829ecc089f41b620c"
+      "hash": "4b249533a25ce4bcc7e89eced2100062e74ada363d30f05f6404752915808ad7"
     },
     "testing/access-table": {
       "files": [
         "testing/access-table.md",
         "testing/access-table.yaml"
       ],
-      "hash": "613b085f5d7fd4fdbed00dbda6530dc597108687bbfe37b8fc3d93a424f2ff81"
+      "hash": "e0a19c383ec8463acc451246672b7dc61cf79e95f66b6c5791ba8e383648f7ef"
     },
     "testing/explore-pull-request": {
       "files": [
         "testing/explore-pull-request.md",
         "testing/explore-pull-request.yaml"
       ],
-      "hash": "c97ee14faeeafe1ef3bdf5cbffabccb15dc5a3b0040ed60feb48ccaf1c569502"
+      "hash": "4527d186b6265d9fcbbf6d9665b829163ebb7aefaf012a23c40ec2e5cf4cc38f"
     },
     "testing/e2e-utils-migration": {
       "files": [
         "testing/e2e-utils-migration.md",
         "testing/e2e-utils-migration.yaml"
       ],
-      "hash": "720fec52987efb81ddda383ba2db18796cdb254a64e0647275a088560b3315b8"
+      "hash": "22a52a1ebcc2bb81dff8edf27b78a82ea39e75eff722bc6eb5e9526a889a65b8"
     },
     "input-blocks/inputgallery": {
       "files": [
@@ -5945,39 +5945,39 @@
       "files": [
         "upgrading/upgrade-guide.yaml"
       ],
-      "hash": "25a44310d5dd575332bf7370410f10542f2e534e4822261df1545f6edaaabf2e"
+      "hash": "d7ab392d4e7d8688e8331315c23a3e839b1424a2da2b7834d24b099ff5280b9f"
     },
     "migration/auth-upgrade": {
       "files": [
         "upgrading/auth-upgrade.yaml"
       ],
-      "hash": "be2088b1ebe8153f4fa0e3f6b4b24cbd6cf5f0cf793ad60e22a2e055eed9854e"
+      "hash": "d497d413011289b372daa911c6d02006743eadfc150079ce87a662e80390b1af"
     },
     "migration/v6-to-v7": {
       "files": [
         "upgrading/v6-to-v7.md",
         "upgrading/v6-to-v7.yaml"
       ],
-      "hash": "1e146db338b97ee4381214c93075666c14cdbbefc01de3f578cf8887f615e65e"
+      "hash": "5f1c219327f7460ada249360b2c947e43bdde7504410ad9874207c1e6bd5a9bf"
     },
     "migration/v3-to-v4": {
       "files": [
         "upgrading/v3-to-v4.yaml",
         "version.yaml"
       ],
-      "hash": "1ab6680202a13d41e14677ae57875b16c5624001ca1472391ec316ae92590b22"
+      "hash": "4b1b20ad0465779f7dc448cc4e72a6e104c2ff947b3f108cfcc7a9a74cdf1d9d"
     },
     "migration/v5-to-v6": {
       "files": [
         "upgrading/v5-to-v6.yaml"
       ],
-      "hash": "44a515adb51378ac454760de2cfa6e6eaf9f25bc3379fa8c7b251039ebb4526b"
+      "hash": "89277c70fe89d2bc0d9e008b571a92cc2cd9060d97b6798230322c31a5023de6"
     },
     "migration/v4-to-v5": {
       "files": [
         "upgrading/v4-to-v5.yaml"
       ],
-      "hash": "02880e87ecef7b51ee2fcd7f14efd39c6c9f885ba9a2dffc8db9c7f4d7c37c8b"
+      "hash": "c85c41553205f9e5bf47d1541b7b9350b27408514f6e9c00d175ee851ffd8912"
     },
     "reference/reference": {
       "files": [

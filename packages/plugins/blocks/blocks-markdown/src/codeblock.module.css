@@ -1,7 +1,10 @@
 @layer components {
   .markdown-default-code pre {
-    background-color: var(--ant-color-bg-layout);
-    padding: 0.5em;
+    background-color: var(--ant-color-fill-tertiary);
+    border: 1px solid var(--ant-color-border-secondary);
+    border-radius: var(--ant-border-radius);
+    overflow-x: auto;
+    padding: 0.875em 1em;
     word-wrap: normal;
   }
 

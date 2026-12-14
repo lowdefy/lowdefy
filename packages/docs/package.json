@@ -28,24 +28,32 @@
   },
   "type": "module",
   "exports": {
+    "./*": "./dist/*",
     "./actions": "./dist/actions.js",
+    "./blocks": "./dist/blocks.js",
     "./iconSets": "./dist/iconSets.js",
     "./operators/client": "./dist/operatorsClient.js",
+    "./metas": "./dist/metas.js",
     "./types": "./dist/types.js"
   },
   "files": [
     "dist/*"
   ],
   "scripts": {
-    "build": "swc src --out-dir dist --config-file ../../.swcrc --cli-config-file ../../.swc-cli.json",
+    "build": "swc src --out-dir dist --config-file ../../.swcrc --cli-config-file ../../.swc-cli.json --copy-files",
     "clean": "rm -rf .lowdefy",
     "prepublishOnly": "pnpm build",
     "test": "vitest run"
   },
   "dependencies": {
+    "@lowdefy/block-utils": "8.0.0",
     "@lowdefy/helpers": "8.0.0",
     "minisearch": "^7.0.0",
     "yaml": "2.9.1"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
   },
   "devDependencies": {
     "@lowdefy/docs-content": "workspace:*",
