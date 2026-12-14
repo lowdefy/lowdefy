@@ -18,17 +18,19 @@ import checkSessionOpen from './checkSessionOpen.js';
 import { listUnfiredFailGates } from './dataSets/index.js';
 
 // The fail gates session.fail set that no request has reached yet, as
-// { requestId, endpoint, pageId, message, times }, so a test can check its gate fired before it
+// { requestId, endpoint, pageId, message, code, statusCode, times }, so a test can check its gate fired before it
 // ends. reset() throws on any left, as a journey fails on one.
 function unfiredFailGates({ testSession }) {
   checkSessionOpen({ testSession });
   const { session } = testSession.dataSession;
   return listUnfiredFailGates({ session }).map(
-    ({ endpoint, message, pageId, requestId, times }) => ({
+    ({ code, endpoint, message, pageId, requestId, statusCode, times }) => ({
       requestId,
       endpoint,
       pageId,
       message,
+      code,
+      statusCode,
       times,
     })
   );

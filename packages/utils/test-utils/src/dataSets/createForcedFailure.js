@@ -16,12 +16,13 @@
 
 import { markForcedFailure, ServiceError } from '@lowdefy/errors';
 
-// The error a fail gate throws: a ServiceError carrying the test's message, as a real outage
-// would throw, so the routine's own error handling runs. It is branded forced (markForcedFailure)
-// as the test's doing, so a host never reports it as an app error; an app's own error cannot
-// carry the brand by accident.
-function createForcedFailure({ message }) {
-  return markForcedFailure(new ServiceError(message));
+// The error a fail gate throws: a ServiceError carrying the test's message, and the code and HTTP
+// status the test gave, as a real outage or refusal would throw, so the routine's own error
+// handling runs and a :catch branching on `_error: statusCode` or `_error: code` takes its branch.
+// It is branded forced (markForcedFailure) as the test's doing, so a host never reports it as an
+// app error; an app's own error cannot carry the brand by accident.
+function createForcedFailure({ code, message, statusCode }) {
+  return markForcedFailure(new ServiceError(message, { code, statusCode }));
 }
 
 export default createForcedFailure;

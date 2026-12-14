@@ -37,6 +37,8 @@ test('addJourneyStubs sets answer stubs and fail gates on the session in the ord
       { requestId: 'save_price', endpoint: 'price_run', fail: 'Write failed on purpose' },
       { requestId: 'claim_run', fail: 'Claim failed on purpose', times: 2 },
       { requestId: 'insert_activity', pageId: 'home', fail: 'Down', times: 'all' },
+      { requestId: 'fetch_link', fail: { statusCode: 404, code: 'NotFound' } },
+      { requestId: 'fetch_file', fail: { message: 'Too big', statusCode: 413 } },
     ],
   });
   expect(session.stubs).toEqual([
@@ -74,6 +76,26 @@ test('addJourneyStubs sets answer stubs and fail gates on the session in the ord
       pageId: 'home',
       message: 'Down',
       times: 'all',
+      fired: 0,
+    },
+    {
+      requestId: 'fetch_link',
+      endpoint: undefined,
+      pageId: undefined,
+      message: 'Forced failure with status 404 and code NotFound.',
+      code: 'NotFound',
+      statusCode: 404,
+      times: 1,
+      fired: 0,
+    },
+    {
+      requestId: 'fetch_file',
+      endpoint: undefined,
+      pageId: undefined,
+      message: 'Too big',
+      code: undefined,
+      statusCode: 413,
+      times: 1,
       fired: 0,
     },
   ]);

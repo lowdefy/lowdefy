@@ -57,11 +57,35 @@ const ANSWER = {
 const FAIL = {
   title: 'Forced failure',
   description:
-    'Makes a request throw a ServiceError with the `fail` message before it runs, on any connection, MongoDB included. Every other request runs for real.',
+    'Makes a request throw a ServiceError before it runs, on any connection, MongoDB included, with the `fail` message, or with the message, code and statusCode `fail` gives. Every other request runs for real.',
   type: 'object',
   properties: {
     ...NARROWING,
-    fail: { ...nonEmptyString, description: 'The message the request fails with.' },
+    fail: {
+      description:
+        'The message the request fails with, or { message?, code?, statusCode? } for an error that carries the code and HTTP status the outside service would answer with, so a `:catch` reading `_error: statusCode` or `_error: code` takes its branch.',
+      oneOf: [
+        { ...nonEmptyString },
+        {
+          type: 'object',
+          properties: {
+            message: { ...nonEmptyString, description: 'The message the request fails with.' },
+            code: {
+              description: "The error's code, such as NotFound or NoSuchKey.",
+              oneOf: [nonEmptyString, { type: 'integer' }],
+            },
+            statusCode: {
+              type: 'integer',
+              minimum: 100,
+              maximum: 599,
+              description: "The error's HTTP status, such as 404.",
+            },
+          },
+          minProperties: 1,
+          additionalProperties: false,
+        },
+      ],
+    },
     times: {
       description:
         'How many matching requests fail: 1 by default, a whole number, or "all" for every one in the journey.',
@@ -76,7 +100,7 @@ const journeyStubSchema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Journey stub',
   description:
-    "One entry of a journey's `stubs`: an answer stub ({ connectionType, requestType, answer, requestId?, endpoint?, pageId?, match? }) or a forced failure ({ requestId, endpoint?, pageId?, fail, times? }).",
+    "One entry of a journey's `stubs`: an answer stub ({ connectionType, requestType, answer, requestId?, endpoint?, pageId?, match? }) or a forced failure ({ requestId, endpoint?, pageId?, fail, times? }, where fail is a message or { message?, code?, statusCode? }).",
   oneOf: [ANSWER, FAIL],
 };
 
