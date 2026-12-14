@@ -21,8 +21,6 @@ _ref:
     content:
       - id: md1
         type: MarkdownWithCode
-        style:
-          maxWidth: 800
         properties:
           content:
             _ref: testing/explore-pull-request.md

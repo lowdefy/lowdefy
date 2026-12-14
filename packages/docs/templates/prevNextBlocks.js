@@ -14,28 +14,35 @@
   limitations under the License.
 */
 
-function navButton({ id, icon, item }) {
+const navLinkClass = [
+  'flex w-full flex-col gap-0.5 rounded-lg border border-solid px-4 py-3',
+  'border-[var(--ant-color-border)] text-[15px] font-medium text-[var(--ant-color-text)]',
+  'transition-colors hover:border-[var(--ant-color-primary)] hover:text-[var(--ant-color-link)]',
+  'before:text-xs before:font-normal before:text-[var(--ant-color-text-secondary)]',
+].join(' ');
+
+// A link, not a button, so the page it leads to can be opened in a new tab and read by a crawler.
+// The direction label is CSS content: the Anchor block renders its title as text only.
+function navLink({ id, direction, item }) {
+  const directionClass =
+    direction === 'previous'
+      ? "items-start before:content-['←_Previous']"
+      : "items-end text-right before:content-['Next_→']";
   return {
     id,
-    type: 'Button',
+    type: 'Anchor',
     layout: {
       span: 12,
     },
+    class: {
+      element: `${navLinkClass} ${directionClass}`,
+    },
     properties: {
-      block: true,
-      icon,
-      size: 'large',
+      pageId: item.pageId,
       title: item.title,
     },
     events: {
       onClick: [
-        {
-          id: `${id}_link`,
-          type: 'Link',
-          params: {
-            pageId: item.pageId,
-          },
-        },
         {
           id: `${id}_scroll_to_top`,
           type: 'ScrollTo',
@@ -66,7 +73,7 @@ function prevNextBlocks({ prev, next }) {
     id: 'prev_next_nav',
     type: 'Box',
     style: {
-      marginTop: '40px',
+      marginTop: '56px',
       marginBottom: '40px',
     },
     layout: {
@@ -74,10 +81,10 @@ function prevNextBlocks({ prev, next }) {
     },
     blocks: [
       prev
-        ? navButton({ id: 'previous_page_button', icon: 'arrow-left', item: prev })
+        ? navLink({ id: 'previous_page_link', direction: 'previous', item: prev })
         : navSpacer('previous_page_spacer'),
       next
-        ? navButton({ id: 'next_page_button', icon: 'arrow-right', item: next })
+        ? navLink({ id: 'next_page_link', direction: 'next', item: next })
         : navSpacer('next_page_spacer'),
     ],
   };

@@ -111,6 +111,7 @@ blocks:
 
       content:
         justify: center
+        gap: 48
         blocks:
           - id: max_width
             type: Box
@@ -118,7 +119,8 @@ blocks:
               {% if fullWidth %}
               flex: 1 1 auto
               {% else %}
-              flex: 0 1 {{ contentWidth or '800px' }}
+              # About 80 characters a line at the 16px prose size.
+              flex: 0 1 {{ contentWidth or '720px' }}
               {% endif %}
             style:
               minWidth: 0
@@ -135,6 +137,10 @@ blocks:
                 type: Box
                 layout:
                   gap: 16
+                # Prose reads at 16px; Ant Design's 14px default is sized for app controls.
+                style:
+                  fontSize: 16
+                  lineHeight: 1.7
                 blocks:
                   _var: content
               # Previous/Next footer strip, computed from this page's position
@@ -145,3 +151,22 @@ blocks:
                   vars:
                     pageId: {{ pageId }}
                     field: prevNextNav
+          {% if not fullWidth %}
+          - id: page_toc
+            type: PageToc
+            visible:
+              _gte:
+                - _media: width
+                - 1280
+            layout:
+              flex: 0 0 200px
+            style:
+              position: sticky
+              # Clears the 64px page header.
+              top: 88
+              alignSelf: flex-start
+              maxHeight: calc(100vh - 120px)
+              overflowY: auto
+            properties:
+              containerId: content
+          {% endif %}

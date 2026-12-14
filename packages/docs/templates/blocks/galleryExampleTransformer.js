@@ -296,7 +296,8 @@ function buildCard({ section, slug, showState }) {
             id: `gallery_collapse_${slug}`,
             type: 'Collapse',
             properties: {
-              defaultActiveKey: showState ? ['state'] : [],
+              // The config is what a reader comes for, so it starts open.
+              defaultActiveKey: showState ? ['state', 'config'] : ['config'],
               panels,
             },
             slots,
