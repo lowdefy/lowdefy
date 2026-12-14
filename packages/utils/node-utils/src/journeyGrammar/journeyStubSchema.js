@@ -57,7 +57,7 @@ const ANSWER = {
 const FAIL = {
   title: 'Forced failure',
   description:
-    'Makes a request throw a ServiceError before it runs, on any connection, MongoDB included, with the `fail` message, or with the message, code and statusCode `fail` gives. Every other request runs for real.',
+    'Makes a request throw before it runs, on any connection, MongoDB included, with the `fail` message, or with the message, code and statusCode `fail` gives: a ServiceError for a message alone, a 5xx, a 429 or a network code, a RequestError for any other status or code, as the real error would be. Every other request runs for real.',
   type: 'object',
   properties: {
     ...NARROWING,

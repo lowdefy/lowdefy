@@ -35,7 +35,8 @@ function isTimes(value) {
 // ServiceError with `message` before it runs, as a real outage would; every other request runs for
 // real. `code` and `statusCode` are carried on the error, as an outside service's refusal carries
 // them, for a routine that branches on what it was refused with; with either, `message` may be left
-// out. `endpoint` and `pageId` narrow it when two routines share a request id. `times` fails the
+// out, and a refusal (a 404, a duplicate key) throws a RequestError, as the real one would
+// (createForcedFailure). `endpoint` and `pageId` narrow it when two routines share a request id. `times` fails the
 // next n matching requests, or 'all' of them; once by default. The gate is kept on the data session
 // until reset().
 function failRequest({ gate, testSession }) {

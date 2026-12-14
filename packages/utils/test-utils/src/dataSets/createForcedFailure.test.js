@@ -30,16 +30,41 @@ test('createForcedFailure throws a forced ServiceError with the message alone', 
   expect(isForcedFailure(error)).toBe(true);
 });
 
-test('createForcedFailure carries the code and status a :catch reads with _error', () => {
+test('createForcedFailure throws a forced RequestError for a refusal, with the code and status a :catch reads', () => {
   const error = createForcedFailure({
     code: 'NotFound',
     message: 'Forced failure with status 404 and code NotFound.',
     statusCode: 404,
   });
   expect(isForcedFailure(error)).toBe(true);
+  expect(error.isLowdefyError).toBe(true);
   const caught = projectCaughtError(error);
-  expect(caught.name).toBe('ServiceError');
+  expect(caught.name).toBe('RequestError');
   expect(caught.code).toBe('NotFound');
   expect(caught.statusCode).toBe(404);
   expect(caught.message).toBe('Forced failure with status 404 and code NotFound.');
+});
+
+test('createForcedFailure throws a forced RequestError for a code with no status, as a duplicate key', () => {
+  const error = createForcedFailure({ code: 11000, message: 'Duplicate key' });
+  expect(isForcedFailure(error)).toBe(true);
+  expect(error.name).toBe('RequestError');
+  expect(error.code).toBe(11000);
+  expect(error.statusCode).toBeUndefined();
+});
+
+test('createForcedFailure throws a forced ServiceError for a 5xx, a 429 or a network code', () => {
+  [
+    { statusCode: 503 },
+    { statusCode: 429, code: 'Throttled' },
+    { code: 'ECONNREFUSED' },
+    { code: 'ETIMEDOUT' },
+  ].forEach((fields) => {
+    const error = createForcedFailure({ ...fields, message: 'Down' });
+    expect(isForcedFailure(error)).toBe(true);
+    expect(error.name).toBe('ServiceError');
+    expect(error.message).toBe('Down');
+    expect(error.code).toBe(fields.code);
+    expect(error.statusCode).toBe(fields.statusCode);
+  });
 });

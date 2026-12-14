@@ -17,4 +17,4 @@ stubs:
     fail: { statusCode: 404, code: NotFound }
 ```
 
-A plain message still works. A failure given only a code or status fails with a message naming them. `session.fail()` in `@lowdefy/test-utils` takes `code` and `statusCode` too.
+A plain message still works. A failure given only a code or status fails with a message naming them. The error is the class the real one would be: a `ServiceError` for a 5xx, a 429, a network code or a message alone, and a `RequestError` for a refusal such as a 404, so a webhook's `verify` request failed with a 401 is a refused signature, not an outage. `session.fail()` in `@lowdefy/test-utils` takes `code` and `statusCode` too.
