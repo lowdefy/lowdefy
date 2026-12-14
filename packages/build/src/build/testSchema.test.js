@@ -839,3 +839,45 @@ test('config.security with an unknown key emits a warning', () => {
   testSchema({ components, context });
   expect(mockLogWarn).toHaveBeenCalled();
 });
+
+test('request and endpoint payloadOperators emit no warnings for the two accepted forms', () => {
+  const components = {
+    lowdefy: '1.0.0',
+    api: [{ id: 'save', type: 'Api', routine: [], payloadOperators: { allow: ['messages'] } }],
+    pages: [
+      {
+        id: 'page_1',
+        type: 'Box',
+        requests: [
+          {
+            id: 'query',
+            type: 'MongoDBAggregation',
+            connectionId: 'db',
+            payloadOperators: 'allow',
+          },
+        ],
+      },
+    ],
+  };
+  testSchema({ components, context });
+  expect(mockLogWarn).not.toHaveBeenCalled();
+});
+
+test('request payloadOperators of another shape emits a warning', () => {
+  const components = {
+    lowdefy: '1.0.0',
+    pages: [
+      {
+        id: 'page_1',
+        type: 'Box',
+        requests: [
+          { id: 'query', type: 'MongoDBAggregation', connectionId: 'db', payloadOperators: true },
+        ],
+      },
+    ],
+  };
+  testSchema({ components, context });
+  expect(mockLogWarn).toHaveBeenCalledWith(
+    'Request "payloadOperators" should be "allow" or an object with an "allow" array of payload paths.'
+  );
+});

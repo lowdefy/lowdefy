@@ -23,6 +23,7 @@ import collectExceptions from '../utils/collectExceptions.js';
 import countOperators from '../utils/countOperators.js';
 import createCheckDuplicateId from '../utils/createCheckDuplicateId.js';
 import validateId from '../utils/validateId.js';
+import validatePayloadOperators from './validatePayloadOperators.js';
 
 // Provider tool-name rule (Anthropic and OpenAI both).
 const TOOL_NAME_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -538,6 +539,11 @@ function buildAgents({ components, context }) {
     if (!validateSubAgentNames(agent, context, toolNames)) return;
     if (!validateFileSystem(agent, context)) return;
     if (!validateRedact(agent, context)) return;
+    validatePayloadOperators({
+      payloadOperators: agent.payloadOperators,
+      location: `Agent "${agent.id}"`,
+      configKey,
+    });
 
     // Rename id to internal format
     agent.agentId = agent.id;

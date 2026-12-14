@@ -15,6 +15,12 @@ The `:parallel` control executes multiple independent routines simultaneously. A
 ###### Fetch from multiple sources in parallel
 
 ```yaml
+payloadSchema:
+  type: object
+  required: [account_id]
+  properties:
+    account_id:
+      type: string
 routine:
   - :parallel:
       - id: fetch_user_stats

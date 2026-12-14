@@ -1,0 +1,145 @@
+# K3: Public Payload Without payloadSchema
+# =========================================
+# Tests the payload-schema check: a page request on a public page, or a public
+# Api endpoint, that reads _payload with no payloadSchema warns. It stays a
+# warning in prod, so the prod build succeeds.
+#
+# Expected warnings:
+#   - request "no_payload_key" on public page "home" (it declares no payload)
+#   - request "with_payload_key" on public page "home"
+#   - endpoint "open_api"
+#
+# No warning for: a request or endpoint with a payloadSchema, a request that
+# never reads _payload, a request on a protected page, a protected endpoint,
+# an InternalApi, a webhook, and anything with ~ignoreBuildChecks: [payload-schema].
+
+lowdefy: local
+
+auth:
+  secret:
+    _secret: BETTER_AUTH_SECRET
+  database:
+    id: auth_db
+    type: MongoDBAuthAdapter
+    properties: {}
+  emailAndPassword:
+    enabled: true
+  pages:
+    protected:
+      - private
+  api:
+    public:
+      - open_api
+      - open_api_with_schema
+      - open_api_ignored
+      - open_internal
+      - open_webhook
+
+connections:
+  - id: testApi
+    type: AxiosHttp
+    properties:
+      baseURL: http://example.com
+
+api:
+  - id: open_api
+    type: Api
+    routine:
+      - :return:
+          _payload: id
+  - id: open_api_with_schema
+    type: Api
+    payloadSchema:
+      type: object
+      properties:
+        id:
+          type: string
+    routine:
+      - :return:
+          _payload: id
+  - id: open_api_ignored
+    type: Api
+    ~ignoreBuildChecks:
+      - payload-schema
+    routine:
+      - :return:
+          _payload: id
+  - id: open_internal
+    type: InternalApi
+    routine:
+      - :return:
+          _payload: id
+  - id: open_webhook
+    type: Api
+    webhook: true
+    routine:
+      - :return:
+          _payload: body
+  - id: private_api
+    type: Api
+    routine:
+      - :return:
+          _payload: id
+
+pages:
+  - id: home
+    type: Box
+    requests:
+      - id: no_payload_key
+        type: AxiosHttp
+        connectionId: testApi
+        properties:
+          url: /users
+          params:
+            id:
+              _payload: id
+      - id: with_payload_key
+        type: AxiosHttp
+        connectionId: testApi
+        payload:
+          id:
+            _state: id
+        properties:
+          url: /users
+          params:
+            id:
+              _payload: id
+      - id: with_schema
+        type: AxiosHttp
+        connectionId: testApi
+        payloadSchema:
+          type: object
+          properties:
+            id:
+              type: string
+        properties:
+          url: /users
+          params:
+            id:
+              _payload: id
+      - id: no_read
+        type: AxiosHttp
+        connectionId: testApi
+        properties:
+          url: /users
+      - id: ignored
+        type: AxiosHttp
+        connectionId: testApi
+        ~ignoreBuildChecks:
+          - payload-schema
+        properties:
+          url: /users
+          params:
+            id:
+              _payload: id
+  - id: private
+    type: Box
+    requests:
+      - id: private_request
+        type: AxiosHttp
+        connectionId: testApi
+        properties:
+          url: /users
+          params:
+            id:
+              _payload: id

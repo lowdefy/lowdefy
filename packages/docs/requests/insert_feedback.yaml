@@ -12,6 +12,31 @@ payload:
     _location: href
   feedback:
     _state: feedback
+payloadSchema:
+  type: object
+  additionalProperties: false
+  properties:
+    session_id:
+      type: [string, 'null']
+    page_id:
+      type: [string, 'null']
+    url_query:
+      type: [object, 'null']
+    url:
+      type: [string, 'null']
+    feedback:
+      type: [object, 'null']
+      properties:
+        email:
+          type: [string, 'null']
+          maxLength: 320
+        text:
+          type: [string, 'null']
+          maxLength: 5000
+        score:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
 properties:
   doc:
     _id:

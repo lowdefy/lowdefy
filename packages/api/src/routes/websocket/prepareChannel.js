@@ -24,6 +24,7 @@ import getConnection from '../connections/getConnection.js';
 import getConnectionConfig from '../connections/getConnectionConfig.js';
 import getWebsocketConfig from './getWebsocketConfig.js';
 import getWebsocketResolver from './getWebsocketResolver.js';
+import refusePayloadOperators from '../endpoints/refusePayloadOperators.js';
 import resolveTenancy from '../request/resolveTenancy.js';
 
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
@@ -46,6 +47,10 @@ async function prepareChannel(context, { websocketId, payload }) {
   await authorizeViewWebsocket(context, { websocketId });
   const websocketConfig = await getWebsocketConfig(context, { websocketId });
   authorizeWebsocket(context, { websocketConfig });
+  // The subscriber's client sent the payload, which properties and the check endpoint read, so
+  // it is held to the outside-caller rule even when the websocket has no check endpoint
+  // (refusePayloadOperators). A websocket has no payloadOperators.
+  refusePayloadOperators({ payload, subject: `Websocket "${websocketId}"` });
   await checkWebsocketAccess(context, { payload, websocketConfig });
   const websocketResolver = getWebsocketResolver(context, { websocketConfig });
 

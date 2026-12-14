@@ -22,6 +22,22 @@ _id:
 
 Ids specified in this way will be treated as ObjectIds by MongoDB requests and mutations.
 
+A `payloadSchema` sees an ObjectId in a payload as this `_oid` object, so type it as one:
+```yaml
+payloadSchema:
+  type: object
+  required: [_id]
+  properties:
+    _id:
+      type: object
+      required: [_oid]
+      additionalProperties: false
+      properties:
+        _oid:
+          type: string
+          pattern: '^[0-9a-f]{24}$'
+```
+
 ##### Decimals
 
 A JavaScript number is a binary floating point value, so `0.1 + 0.2` is `0.30000000000000004`. For money, stock quantities and anything else that must add up exactly, MongoDB has the [Decimal128](https://www.mongodb.com/docs/manual/reference/bson-types/#decimal128) type: 34 significant decimal digits, summed exactly by `$sum`, `$add`, `$inc` and `$multiply`.
@@ -183,6 +199,14 @@ Request types:
   - MongoDBUpdateOne
   - MongoDBVersionedUpdateOne
 
+#### Payloads
+
+A request runs with whatever payload its caller sends, so treat every `_payload` value as user input. See [Payload safety](/connections-and-requests#payload-safety) for the whole picture. In short, for MongoDB requests:
+
+- A payload key that starts with `$`, at any depth, is refused with a `400` before any operator runs, so `{ _id: { $ne: null } }` never reaches a filter. A request that must receive MongoDB syntax opts out with `payloadOperators`: `allow` for the whole payload, or `{ allow: [paths] }` for named paths it stores and never queries with. Opting out whole lets the caller send `$where` and `$function`, which run JavaScript on the database server, a `$lookup` inside a pipeline, which reads other collections, and a filter on any field.
+- Declare a `payloadSchema` that types every key the request reads: `type: string` (or the `_oid` shape above) for an id, an `enum` for a status or a field name, and `additionalProperties: false` with the allowed fields listed for an object used as a filter. `minProperties` alone still lets a caller filter on any field.
+- In an aggregation expression (`$addFields`, `$set`, `$project`, `$group`, `$replaceRoot`, `$replaceWith`, `$bucket`, `$bucketAuto`, `$sortByCount`, `$redact`, `$setWindowFields`, `$fill`, `$expr`, `$lookup.let`, `$graphLookup.startWith`, or an update pipeline), a string starting with `$` is read as a field path and `$$` as a variable: a payload value `"$$ROOT"` copies the whole document into the result. Wrap the value in `$literal`, or type it in `payloadSchema` as a non-string, with a `pattern` such as `'^[^$]'`, or with an `enum` of its allowed values. In `$match` outside `$expr`, a string is a value.
+- For filters, sorts and columns users choose, use a `Table` in server mode with [`MongoDBTableQuery`](#mongodbtablequery), which compiles the view on the server against a `fields` allow-list, rather than sending MongoDB syntax from the page.
 
 ### MongoDBAggregation
 
@@ -244,6 +268,38 @@ requests:
             score: 1
         - $sort:
             score: 1
+```
+
+###### Label the orders of one customer with a value from the page:
+The customer id is only compared in `$match`, so typing it as a string is enough. The note lands in `$addFields`, where a string starting with `$` would be read as a field path, so it is wrapped in `$literal`.
+```yaml
+requests:
+  - id: orders_with_note
+    type: MongoDBAggregation
+    connectionId: orders
+    payload:
+      customer_id:
+        _state: customer_id
+      note:
+        _state: note
+    payloadSchema:
+      type: object
+      required: [customer_id]
+      additionalProperties: false
+      properties:
+        customer_id:
+          type: string
+        note:
+          type: string
+    properties:
+      pipeline:
+        - $match:
+            customer_id:
+              _payload: customer_id
+        - $addFields:
+            note:
+              $literal:
+                _payload: note
 ```
 
 ### MongoDBBulkWrite
@@ -433,8 +489,14 @@ requests:
     type:  MongoDBDeleteOne
     connectionId: my_mongodb_collection_id
     payload:
-      selected_id
+      selected_id:
         _state: selected_id
+    payloadSchema:
+      type: object
+      required: [selected_id]
+      properties:
+        selected_id:
+          type: string
     properties:
       filter:
         _id:
@@ -930,6 +992,12 @@ requests:
     payload:
       _id:
         _input: _id
+    payloadSchema:
+      type: object
+      required: [_id]
+      properties:
+        _id:
+          type: string
     properties:
       query:
         _id:
@@ -1083,6 +1151,13 @@ requests:
     payload:
       comment:
         _state: comment_input
+    payloadSchema:
+      type: object
+      required: [comment]
+      properties:
+        comment:
+          type: string
+          maxLength: 2000
     properties:
       doc:
         comment:
@@ -1236,6 +1311,12 @@ requests:
     payload:
       recipe_id:
         _url_query: id
+    payloadSchema:
+      type: object
+      required: [recipe_id]
+      properties:
+        recipe_id:
+          type: string
     properties:
       pipeline:
         - $match:
@@ -1258,6 +1339,14 @@ requests:
         _url_query: id
       changes:
         _state: items
+    payloadSchema:
+      type: object
+      required: [recipe_id, changes]
+      properties:
+        recipe_id:
+          type: string
+        changes:
+          type: object
     properties:
       array:
         documentId:
@@ -1677,6 +1766,14 @@ requests:
     payload:
       selected_issues_list:
         _state: selected_issues_list
+    payloadSchema:
+      type: object
+      required: [selected_issues_list]
+      properties:
+        selected_issues_list:
+          type: array
+          items:
+            type: string
     properties:
       # Select all documents where the _id is in selected_issues_list in state
       filter:
@@ -1753,13 +1850,31 @@ requests:
     payload:
       _id:
         _state: _id
+      title:
+        _state: title
+      status:
+        _state: status
+    payloadSchema:
+      type: object
+      required: [_id]
+      additionalProperties: false
+      properties:
+        _id:
+          type: string
+        title:
+          type: string
+        status:
+          enum: [open, closed]
     properties:
       filter:
         _id:
           _payload: _id
       update:
         $set:
-          _state: true
+          title:
+            _payload: title
+          status:
+            _payload: status
 ```
 
 Like a comment:
@@ -1771,6 +1886,12 @@ requests:
     payload:
       comment_id:
         _state: comment._id
+    payloadSchema:
+      type: object
+      required: [comment_id]
+      properties:
+        comment_id:
+          type: string
     properties:
       filter:
         _id:
@@ -1816,6 +1937,16 @@ requests:
     payload:
       doc_id:
         _state: doc_id
+      status:
+        _state: status
+    payloadSchema:
+      type: object
+      required: [doc_id, status]
+      properties:
+        doc_id:
+          type: string
+        status:
+          enum: [draft, review, published]
     properties:
       filter:
         doc_id:
@@ -1824,7 +1955,7 @@ requests:
       update:
         $set:
           status:
-            _state: status
+            _payload: status
 ```
 
 ## Websockets
@@ -1836,7 +1967,7 @@ Websocket types:
 
 The `MongoDBChangeStream` [websocket](/websockets-introduction) opens a MongoDB [change stream](https://www.mongodb.com/docs/manual/changeStreams/) on the collection specified in the connection, and pushes every change event to subscribed pages in real time. The source starts when the first page subscribes and stops when the last one leaves — any number of subscribers share one change stream.
 
-Properties are evaluated per subscription, so `_user` and `_payload` operators in the `pipeline` produce user-specific streams.
+Properties are evaluated per subscription, so `_user` and `_payload` operators in the `pipeline` produce user-specific streams. A subscription payload with a key that starts with `$` is refused, but websockets take no `payloadSchema`: use `_payload` values only where a string is compared as a value, as in `$match`, or wrap them in `$literal`.
 
 A change stream reads the collection, so a connection with `read: false` refuses subscriptions, as it refuses read requests.
 

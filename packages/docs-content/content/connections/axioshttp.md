@@ -49,6 +49,8 @@ Connection types:
 Request types:
   - AxiosHttp
 
+A URL, header or body built from `_payload` is covered only by the request's [`payloadSchema`](/connections-and-requests#payload-safety): the refusal of payload keys that start with `$` protects MongoDB queries, not URLs. Give a value spliced into a `url` a `pattern` that allows one path segment, so it cannot add `../`, `?` or `#`, and never build the host from the payload.
+
 ### AxiosHttp
 
 #### Properties
@@ -98,7 +100,7 @@ Properties for a AxiosHttp can be set on either the connection, the request, or 
 ###### A basic full example requesting data from https://jsonplaceholder.typicode.com
 
 ```yaml
-lowdefy: 7.4.0
+lowdefy: 8.0.0
 name: Lowdefy starter
 connections:
   - id: my_api
@@ -159,6 +161,15 @@ requests:
         _state: order_id
       data:
         _state: true
+    payloadSchema:
+      type: object
+      required: [order_id]
+      properties:
+        order_id:
+          type: string
+          pattern: '^[A-Za-z0-9-]+$' # one path segment: no /, ? or #
+        data:
+          type: object
     properties:
       url:
         _nunjucks:

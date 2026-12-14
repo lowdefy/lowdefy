@@ -65,6 +65,10 @@ async function callAgent(
       endpointDepth: 0,
       files: collectChatFiles({ messages }),
       mode: 'chat',
+      // The page values the browser sent become the agent's _payload, read by its properties,
+      // tools and hooks. messages is chat data the agent stores, never a query, and is not
+      // walked.
+      refuseOperators: true,
     }
   );
 

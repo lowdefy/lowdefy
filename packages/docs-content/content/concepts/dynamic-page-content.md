@@ -68,6 +68,14 @@ api:
     type: InternalApi
     auth:
       public: false
+    payloadSchema:
+      type: object
+      properties:
+        params:
+          type: object
+          properties:
+            area:
+              type: string
     routine:
       - id: get_sections
         type: MongoDBFind
@@ -141,6 +149,16 @@ The page request's query string is forwarded to the resolver as `urlQuery` in th
 api:
   - id: resolve_products
     type: InternalApi
+    payloadSchema:
+      type: object
+      properties:
+        urlQuery:
+          type: object
+          properties:
+            category:
+              type: string
+            sort:
+              enum: [price, name, created_at] # a field name: list the ones the user may sort by
     routine:
       - id: get_products
         type: MongoDBFind
@@ -167,6 +185,8 @@ api:
                     - _payload: urlQuery.category
                     - '"'
 ```
+
+The URL query is the one part of this payload the visitor writes, so type each value the routine reads in the endpoint's `payloadSchema`, with an `enum` for a value used as a field name, such as `sort` above. A URL query key that starts with `$` is refused before the routine runs: the block renders its fallback and the server logs a warning, or the page request answers `400` when the block is `required`. An endpoint that must accept such keys declares `payloadOperators: { allow: [urlQuery] }`.
 
 The resolver executes on every navigation to the page — a menu link, a `Link` action (including to the same page), or the browser back and forward buttons all re-resolve the content on the server. Dynamic page config is never served from a client cache.
 
@@ -286,6 +306,16 @@ pages:
 api:
   - id: get_form_blocks
     type: InternalApi
+    payloadSchema:
+      type: object
+      required: [urlQuery]
+      properties:
+        urlQuery:
+          type: object
+          required: [formId]
+          properties:
+            formId:
+              type: string
     routine:
       - id: get_form
         type: MongoDBFindOne

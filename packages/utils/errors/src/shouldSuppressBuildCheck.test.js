@@ -65,6 +65,7 @@ test('VALID_CHECK_SLUGS includes every slug the build emits', () => {
   expect(VALID_CHECK_SLUGS['dynamic-endpoint-refs']).toBeDefined();
   expect(VALID_CHECK_SLUGS['websocket-refs']).toBeDefined();
   expect(VALID_CHECK_SLUGS['icons']).toBeDefined();
+  expect(VALID_CHECK_SLUGS['payload-expression']).toBeDefined();
 });
 
 test('returns false for missing configKey', () => {

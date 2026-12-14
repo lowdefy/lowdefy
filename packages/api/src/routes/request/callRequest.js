@@ -28,7 +28,9 @@ import getConnection from '../connections/getConnection.js';
 import getConnectionConfig from '../connections/getConnectionConfig.js';
 import getRequestConfig from './getRequestConfig.js';
 import getRequestResolver from './getRequestResolver.js';
+import refusePayloadOperators from '../endpoints/refusePayloadOperators.js';
 import resolveTenancy from './resolveTenancy.js';
+import validateRequestPayload from './validateRequestPayload.js';
 import validateSchemas from './validateSchemas.js';
 
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
@@ -40,7 +42,9 @@ async function callRequest(context, { blockId, pageId, payload, requestId }) {
   context.blockId = blockId;
   context.pageId = pageId;
   context.requestId = requestId;
-  const requestPayload = serializer.deserialize(payload);
+  // A page always sends its request's payload (the build defaults it to {}); a direct call may
+  // send none, which is an empty object here as it is for an endpoint (callEndpoint).
+  const requestPayload = serializer.deserialize(payload ?? {});
   context.payload = requestPayload;
   context.evaluateOperators = createEvaluateOperators(context);
 
@@ -57,6 +61,14 @@ async function callRequest(context, { blockId, pageId, payload, requestId }) {
     configKey: requestConfig['~k'],
   });
   authorizeRequest(context, { requestConfig });
+  // The browser sent the payload, so it is held to the outside-caller rule before any
+  // operator reads it (refusePayloadOperators).
+  refusePayloadOperators({
+    payload: requestPayload,
+    allow: requestConfig.payloadOperators,
+    subject: `Request "${requestId}"`,
+  });
+  validateRequestPayload({ requestConfig, payload: requestPayload });
 
   const connection = getConnection(context, { connectionConfig });
   const requestResolver = getRequestResolver(context, { connection, requestConfig });

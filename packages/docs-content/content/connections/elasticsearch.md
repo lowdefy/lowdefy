@@ -115,6 +115,8 @@ Request types:
 
 Request properties are passed to the [Elasticsearch client](https://www.elastic.co/docs/reference/elasticsearch/clients/javascript/api-reference) as they are. Everything goes at the top level of `properties`: the client sends each property in the request body, the URL path or the query string, as the Elasticsearch API expects. There is no `body` property. Use the snake_case parameter names from the Elasticsearch API, like `ignore_unavailable`.
 
+Lowdefy refuses payload keys that start with `$`, which stops MongoDB operators but means nothing to an Elasticsearch query: a payload object placed in a query body can still add clauses, scripts or other indices. Read single values with `_payload`, never a whole query object, and type each one in the request's [`payloadSchema`](/connections-and-requests#payload-safety).
+
 ### ElasticsearchDelete
 
 The `ElasticsearchDelete` request removes a JSON document from the specified index.
@@ -184,6 +186,12 @@ requests:
     payload:
       selected_user:
         _state: selected_user
+    payloadSchema:
+      type: object
+      required: [selected_user]
+      properties:
+        selected_user:
+          type: string
     properties:
       query:
         term:

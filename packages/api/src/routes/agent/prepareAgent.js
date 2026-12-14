@@ -27,16 +27,18 @@ import loadAgent from './loadAgent.js';
 // this caller (see loadAgent) and builds the resolver context. mode ('chat' |
 // 'generate') selects the resolver's execution path; endpointDepth threads the
 // endpoint call depth cap through agent tool and hook endpoint calls; files are
-// the chat's attached files `_agent: files` reads.
+// the chat's attached files `_agent: files` reads; refuseOperators holds the chat's page values
+// to the outside-caller rule (see loadAgent). A sub-agent reads the same values the agent it
+// serves accepted, so they are not checked again against its own payloadOperators.
 async function prepareAgent(
   context,
-  { agentId, agentContext, endpointDepth = 0, files, mode = 'chat' }
+  { agentId, agentContext, endpointDepth = 0, files, mode = 'chat', refuseOperators = false }
 ) {
   const {
     agentConfig,
     agentType,
     connection: connectionInstance,
-  } = await loadAgent(context, { agentId, agentContext });
+  } = await loadAgent(context, { agentId, agentContext, refuseOperators });
 
   // What `_agent` reads in the tool and hook endpoints this agent calls. Built here from the
   // agent being run, its conversation and the files of the chat request, so no tool input can

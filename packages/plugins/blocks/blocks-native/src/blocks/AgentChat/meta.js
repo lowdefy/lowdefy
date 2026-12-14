@@ -368,7 +368,8 @@ export default {
               },
               saveThread: {
                 ...endpointId,
-                description: '{ conversationId, messages, title?, scope?, tag }.',
+                description:
+                  '{ conversationId, messages, title?, scope?, tag }. Messages hold tool inputs whose keys can start with "$", so the endpoint declares payloadOperators: { allow: [messages] }.',
               },
               deleteThread: { ...endpointId, description: '{ conversationId }.' },
               titleThread: {

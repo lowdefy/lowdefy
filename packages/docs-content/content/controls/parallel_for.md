@@ -20,21 +20,30 @@ The control waits for all iterations to complete before continuing. Every item r
 
 ###### Update Multiple Users
 ```yaml
-- :parallel_for: user_id
-  :in:
-    _payload: user_ids
-  :do:
-    id: update_last_seen
-    type: MongoDBUpdateOne
-    connectionId: users
-    properties:
-      filter:
-        _id:
-          _item: user_id
-      update:
-        $set:
-          last_seen:
-            _date: now
+payloadSchema:
+  type: object
+  required: [user_ids]
+  properties:
+    user_ids:
+      type: array
+      items:
+        type: string
+routine:
+  - :parallel_for: user_id
+    :in:
+      _payload: user_ids
+    :do:
+      id: update_last_seen
+      type: MongoDBUpdateOne
+      connectionId: users
+      properties:
+        filter:
+          _id:
+            _item: user_id
+        update:
+          $set:
+            last_seen:
+              _date: now
 ```
 
 ###### Call a rate-limited API, five domains at a time

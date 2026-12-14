@@ -117,6 +117,14 @@ requests:
         _url_query: id
       changes:
         _state: lines
+    payloadSchema:
+      type: object
+      required: [invoice_id, changes]
+      properties:
+        invoice_id:
+          type: string
+        changes:
+          type: object
     properties:
       array: # the rows are items of an array in one document
         documentId:

@@ -202,6 +202,14 @@ id: search_records
 type: MongoDBAggregation
 connectionId: app_data
 tenant: authored
+payloadSchema:
+  type: object
+  required: [q]
+  properties:
+    q:
+      type: string
+      minLength: 1
+      maxLength: 200
 properties:
   pipeline:
     - $search:
@@ -225,6 +233,14 @@ properties:
 id: search_notes
 type: MongoDBAggregation
 connectionId: app_data
+payloadSchema:
+  type: object
+  required: [q]
+  properties:
+    q:
+      type: string
+      minLength: 1
+      maxLength: 200
 properties:
   pipeline:
     - $match:
@@ -289,6 +305,22 @@ routine:
 ```yaml
 # save_monthly_totals: runs bound to one organization, so the scoped
 # monthly_totals connection filters and stamps every write with it.
+payloadSchema:
+  type: object
+  required: [totals]
+  properties:
+    totals:
+      type: array
+      items:
+        type: object
+        required: [month, total]
+        additionalProperties: false
+        properties:
+          month:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+          total:
+            type: number
 routine:
   - id: save_totals
     type: MongoDBBulkWrite

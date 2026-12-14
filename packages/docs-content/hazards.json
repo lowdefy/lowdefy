@@ -6,6 +6,12 @@
     "see": "concepts/connections-and-requests"
   },
   {
+    "id": "payload-is-user-input",
+    "appliesTo": { "kinds": ["requests"] },
+    "message": "A request runs with whatever payload its caller sends, not only what its page builds. Declare a payloadSchema that types every key read with _payload (an id as a string, a status or field name as an enum). In a MongoDB aggregation expression, wrap a payload value in $literal: a \"$field\" string there reads that field. Payload keys that start with \"$\" are refused; do not add payloadOperators: allow to get past it.",
+    "see": "concepts/connections-and-requests"
+  },
+  {
     "id": "visible-false-prunes-state",
     "appliesTo": { "kinds": ["blocks"] },
     "message": "visible: false removes the block and its state. Style it hidden (for example style: { display: none }) to keep the value.",

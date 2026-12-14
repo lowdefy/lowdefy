@@ -168,6 +168,7 @@ test('getSchema returns hazards for a request, including a meta.hazards entry', 
   expect(result.hazards.map((hazard) => hazard.id)).toEqual([
     'write-request-hazard',
     'state-in-request-properties',
+    'payload-is-user-input',
   ]);
 });
 
@@ -250,7 +251,10 @@ test('getCoreDoc resolves a request doc on its connection page but keeps request
   // from the request kind the caller asked about.
   const doc = getCoreDoc({ kind: 'request', type: 'MongoDBFind' });
   expect(doc.slug).toEqual('connections/mongodb');
-  expect(doc.hazards.map((hazard) => hazard.id)).toEqual(['state-in-request-properties']);
+  expect(doc.hazards.map((hazard) => hazard.id)).toEqual([
+    'state-in-request-properties',
+    'payload-is-user-input',
+  ]);
 });
 
 test('getCoreDoc returns null for unknown slug', () => {
@@ -354,6 +358,7 @@ test('findConfig fires tenant-wall-lookup on a request over a walled connection 
   expect(walled.matches[0].hazards.map((hazard) => hazard.id)).toEqual([
     'write-request-hazard',
     'state-in-request-properties',
+    'payload-is-user-input',
     'tenant-wall-lookup',
   ]);
 
@@ -362,6 +367,7 @@ test('findConfig fires tenant-wall-lookup on a request over a walled connection 
   expect(shared.matches[0].hazards.map((hazard) => hazard.id)).toEqual([
     'write-request-hazard',
     'state-in-request-properties',
+    'payload-is-user-input',
   ]);
 });
 

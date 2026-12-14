@@ -307,3 +307,24 @@ test('checkWebsocketAccess refuses a payload the endpoint schema rejects without
   ).rejects.toThrow(refusal);
   expect(logger.error).not.toHaveBeenCalled();
 });
+
+test('checkWebsocketAccess passes "$" keys that check.payload builds to the check endpoint', async () => {
+  const context = createTestContext({
+    endpoint: {
+      endpointId: 'can-view-ticket',
+      type: 'InternalApi',
+      auth: { public: true },
+      routine: { ':return': { _eq: [{ _payload: 'filter.owner.$eq' }, 'user-1'] } },
+    },
+  });
+  await expect(
+    checkWebsocketAccess(context, {
+      payload: { owner: 'user-1' },
+      websocketConfig: websocketConfig({
+        endpointId: 'can-view-ticket',
+        payload: { filter: { owner: { $eq: { _payload: 'owner' } } } },
+      }),
+    })
+  ).resolves.toBeUndefined();
+  expect(logger.error).not.toHaveBeenCalled();
+});

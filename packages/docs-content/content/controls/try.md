@@ -40,71 +40,89 @@ Inside the `:catch` routine, the [`_error`](/_error) operator returns the error 
 
 ###### Try external API with fallback
 ```yaml
-- :try:
-    - id: get_weather
-      type: AxiosHttp
-      connectionId: weather-api
-      properties:
-        url: /current
-        params:
-          city:
-            _payload: city
-  :catch:
-    - id: get_default_weather
-      type: MongoDBFindOne
-      connectionId: weather-cache
-      properties:
-        query:
-          city:
-            _payload: city
-- :return:
-    weather:
-      _if:
-        test:
-          _step: get_weather
-        then:
-          _step: get_weather.data
-        else:
-          _step: get_default_weather
+payloadSchema:
+  type: object
+  required: [city]
+  properties:
+    city:
+      type: string
+routine:
+  - :try:
+      - id: get_weather
+        type: AxiosHttp
+        connectionId: weather-api
+        properties:
+          url: /current
+          params:
+            city:
+              _payload: city
+    :catch:
+      - id: get_default_weather
+        type: MongoDBFindOne
+        connectionId: weather-cache
+        properties:
+          query:
+            city:
+              _payload: city
+  - :return:
+      weather:
+        _if:
+          test:
+            _step: get_weather
+          then:
+            _step: get_weather.data
+          else:
+            _step: get_default_weather
 ```
 
 ###### Try database operation with fallback
 ```yaml
-- :try:
-    - id: update_user
-      type: MongoDBUpdateOne
-      connectionId: database
+payloadSchema:
+  type: object
+  required: [user]
+  properties:
+    user:
+      type: object
+      required: [_id]
       properties:
-        filter:
-          _id:
+        _id:
+          type: string
+routine:
+  - :try:
+      - id: update_user
+        type: MongoDBUpdateOne
+        connectionId: database
+        properties:
+          filter:
+            _id:
+              _payload: user._id
+          update:
+            $set:
+              last_login:
+                _date: now
+    :catch:
+      - :log:
+          message: 'Database update failed, creating new user record'
+          user_id:
             _payload: user._id
-        update:
-          $set:
+        :level: warn
+      - id: create_user
+        type: MongoDBInsertOne
+        connectionId: database
+        properties:
+          doc:
+            _id:
+              _payload: user._id
             last_login:
               _date: now
-  :catch:
-    - :log:
-        message: 'Database update failed, creating new user record'
-        user_id:
-          _payload: user._id
-      :level: warn
-    - id: create_user
-      type: MongoDBInsertOne
-      connectionId: database
-      properties:
-        doc:
-          _id:
-            _payload: user._id
-          last_login:
-            _date: now
-          created_at:
-            _date: now
-  :finally:
-    - :log:
-        message: 'User login process completed'
-      :level: info
-- :return:
-    success: true
-    user_id:
-      _payload: user._id
+            created_at:
+              _date: now
+    :finally:
+      - :log:
+          message: 'User login process completed'
+        :level: info
+  - :return:
+      success: true
+      user_id:
+        _payload: user._id
 ```

@@ -27,23 +27,33 @@ In a [webhook endpoint](/api#webhook-endpoints), `:status` and `:body` set the H
 ###### Example
 
 ```yaml
-- id: check_inventory
-  type: MongoDBFindOne
-  connectionId: products
+payloadSchema:
+  type: object
+  required: [product_id, requested_quantity]
   properties:
-    query:
-      product_id:
-        _payload: product_id
-- :if:
-    _lt:
-      - _step: check_inventory.quantity
-      - _payload: requested_quantity
-  :then:
-    :reject:
-      _string.concat:
-        - "Insufficient inventory. Only "
+    product_id:
+      type: string
+    requested_quantity:
+      type: integer
+      minimum: 1
+routine:
+  - id: check_inventory
+    type: MongoDBFindOne
+    connectionId: products
+    properties:
+      query:
+        product_id:
+          _payload: product_id
+  - :if:
+      _lt:
         - _step: check_inventory.quantity
-        - " items available"
+        - _payload: requested_quantity
+    :then:
+      :reject:
+        _string.concat:
+          - "Insufficient inventory. Only "
+          - _step: check_inventory.quantity
+          - " items available"
 ```
 
 ###### Answer a webhook with a status

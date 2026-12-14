@@ -14,112 +14,10 @@
   limitations under the License.
 */
 
-import { compile } from '@lowdefy/ajv';
 import { ConfigError, UserError } from '@lowdefy/errors';
-import { cleanBuildArtifact, type } from '@lowdefy/helpers';
+import { type } from '@lowdefy/helpers';
 
-// Compiled validators keyed by the payloadSchema object: a dev rebuild re-reads
-// the config file and yields a new object, so an edited schema is recompiled on
-// its next call, while a stable production artifact compiles once. Keying by the
-// object rather than the endpoint id also keeps two apps served by one process
-// from sharing an entry.
-const validators = new WeakMap();
-
-function getValidator({ payloadSchema }) {
-  let validate = validators.get(payloadSchema);
-  if (!validate) {
-    // A schema ajv cannot compile throws here, on the first call - not swallowed.
-    validate = compile({ schema: cleanBuildArtifact(payloadSchema) });
-    validators.set(payloadSchema, validate);
-  }
-  return validate;
-}
-
-// ajv (allErrors) reports every failing keyword, so a `type: [string, 'null']`
-// with an `enum` reports the type miss first. These keywords say what would be
-// accepted, so one of them wins over a `type` error on the same path; any other
-// keyword keeps ajv's order.
-const SPECIFIC_KEYWORDS = ['enum', 'pattern', 'required', 'additionalProperties'];
-
-function pickError({ errors }) {
-  const first = errors[0];
-  if (first.keyword !== 'type') {
-    return first;
-  }
-  return (
-    errors.find(
-      (error) =>
-        error.instancePath === first.instancePath && SPECIFIC_KEYWORDS.includes(error.keyword)
-    ) ?? first
-  );
-}
-
-function formatValue(value) {
-  if (type.isString(value)) {
-    return value;
-  }
-  return JSON.stringify(value);
-}
-
-function additionalPropertyNames({ errors, instancePath }) {
-  return errors
-    .filter(
-      (error) => error.keyword === 'additionalProperties' && error.instancePath === instancePath
-    )
-    .map((error) => error.params.additionalProperty);
-}
-
-// ajv's pattern and required messages already name the pattern and the
-// property; enum and additionalProperties messages name neither.
-function describeError({ error, errors }) {
-  if (error.keyword === 'enum') {
-    return `${error.message} (${error.params.allowedValues.map(formatValue).join(', ')})`;
-  }
-  if (error.keyword === 'additionalProperties') {
-    const names = additionalPropertyNames({ errors, instancePath: error.instancePath });
-    return `${error.message} (${names.join(', ')})`;
-  }
-  return error.message;
-}
-
-// A `type` error on a path that also has a specific error is the same problem
-// reported twice, and the listed additional properties are one problem.
-function countFurtherProblems({ errors, chosen }) {
-  const specificPaths = new Set(
-    errors
-      .filter((error) => SPECIFIC_KEYWORDS.includes(error.keyword))
-      .map((error) => error.instancePath)
-  );
-  return errors.filter((error) => {
-    if (error === chosen) {
-      return false;
-    }
-    if (error.keyword === 'type' && specificPaths.has(error.instancePath)) {
-      return false;
-    }
-    return !(
-      chosen.keyword === 'additionalProperties' &&
-      error.keyword === 'additionalProperties' &&
-      error.instancePath === chosen.instancePath
-    );
-  }).length;
-}
-
-function buildErrorMessage({ endpointConfig, errors }) {
-  const chosen = pickError({ errors });
-  const path = chosen.instancePath || '(root)';
-  let message = `Payload for endpoint "${
-    endpointConfig.endpointId
-  }" does not match its payloadSchema at ${path}: ${describeError({
-    error: chosen,
-    errors,
-  })}.`;
-  const more = countFurtherProblems({ errors, chosen });
-  if (more > 0) {
-    message += ` (and ${more} more)`;
-  }
-  return message;
-}
+import checkPayloadSchema from './checkPayloadSchema.js';
 
 // A declared payloadSchema is enforced on every caller; the only way to not
 // enforce it is to not declare one.
@@ -136,12 +34,15 @@ function validatePayload({ endpointConfig, payload, outsideCaller = false }) {
   if (type.isNone(endpointConfig.payloadSchema)) {
     return;
   }
-  const validate = getValidator({ payloadSchema: endpointConfig.payloadSchema });
-  const { valid, errors } = validate(payload);
-  if (valid) {
+  const refusal = checkPayloadSchema({
+    payload,
+    payloadSchema: endpointConfig.payloadSchema,
+    subject: `endpoint "${endpointConfig.endpointId}"`,
+  });
+  if (refusal === null) {
     return;
   }
-  const message = buildErrorMessage({ endpointConfig, errors });
+  const { message, errors } = refusal;
   if (outsideCaller) {
     throw new UserError(message, { cause: errors });
   }

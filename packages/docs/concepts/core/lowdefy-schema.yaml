@@ -476,6 +476,8 @@ _ref:
             | `types` | All type validation (blocks, operators, actions, requests, connections) |
             | `schema` | JSON schema validation errors |
             | `secrets` | Environment variable names that are not set in the build environment |
+            | `payload-schema` | Requests on public pages and public endpoints that read `_payload` with no `payloadSchema`. See [Payload safety](/connections-and-requests#build-warnings) |
+            | `payload-expression` | `_payload` values in MongoDB aggregation expressions, where a string starting with `$` is read as a field, and `_payload` under a `payloadOperators` allowed path in a `filter`, `query` or `pipeline` |
             | `plugin-checks` | Every plugin build check rule, and the plugin schema check |
             | `plugin-schema` | Block properties, action params and operator params that break their plugin schema |
 
@@ -583,4 +585,3 @@ _ref:
             Minor version changes include new features. At this stage, since the project is still in early development, they might also have minor breaking changes to individual blocks, actions, operators or connections. Please check the [changelog](https://github.com/lowdefy/lowdefy/blob/main/CHANGELOG.md) to see if any configuration changes are needed before updating.
 
             Major version updates may include major breaking changes or architecture changes. You might need to make more changes to your configuration to be compatible with the new version. We don't intend to release major versions regularly, and try to minimize breaking changes.
-

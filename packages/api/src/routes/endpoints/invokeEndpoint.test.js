@@ -16,7 +16,7 @@
 
 import { vi, beforeEach, expect, test } from 'vitest';
 import { operatorsServer } from '@lowdefy/operators-js';
-import { ConfigError, UserError } from '@lowdefy/errors';
+import { AuthorizationError, ConfigError, UserError } from '@lowdefy/errors';
 
 import createAuthorizeOutcome from '../../context/createAuthorizeOutcome.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
@@ -279,4 +279,128 @@ test('invokeEndpoint rejects a payload the calling config built that violates th
     endpointDepth: 0,
   });
   expect(result.response).toBe('hi');
+});
+
+function createEchoContext({ payloadOperators } = {}) {
+  return createTestContext({
+    endpointConfigs: {
+      target: {
+        endpointId: 'target',
+        type: 'Api',
+        payloadOperators,
+        routine: { ':return': { _payload: true } },
+      },
+    },
+  });
+}
+
+test('invokeEndpoint refuses "$" keys in an outside caller payload with a UserError', async () => {
+  const context = createEchoContext();
+  const payloads = [
+    { id: { $ne: null } },
+    { a: { b: { c: { $gt: '' } } } },
+    { ids: ['a', { $regex: '.*' }] },
+  ];
+  for (const payload of payloads) {
+    await expect(
+      invokeEndpoint(context, {
+        endpointId: 'target',
+        payload,
+        endpointDepth: 0,
+        outsideCaller: true,
+      })
+    ).rejects.toBeInstanceOf(UserError);
+  }
+  await expect(
+    invokeEndpoint(context, {
+      endpointId: 'target',
+      payload: payloads[0],
+      endpointDepth: 0,
+      outsideCaller: true,
+    })
+  ).rejects.toThrow(
+    'Endpoint "target" refuses payload keys that start with "$". Found one at "id.$ne".'
+  );
+});
+
+test('invokeEndpoint passes "$" keys in a payload the app config built', async () => {
+  const context = createEchoContext();
+  const payload = { filter: { status: { $in: ['open'] } }, rows: [{ $set: { a: 1 } }] };
+  const result = await invokeEndpoint(context, { endpointId: 'target', payload, endpointDepth: 0 });
+  expect(result.response).toEqual(payload);
+});
+
+test('invokeEndpoint passes "$" keys from an outside caller under the endpoint payloadOperators', async () => {
+  const allowAll = createEchoContext({ payloadOperators: 'allow' });
+  const query = { $or: [{ a: { $gt: 1 } }] };
+  const result = await invokeEndpoint(allowAll, {
+    endpointId: 'target',
+    payload: { query },
+    endpointDepth: 0,
+    outsideCaller: true,
+  });
+  expect(result.response).toEqual({ query });
+
+  const allowPaths = createEchoContext({ payloadOperators: { allow: ['messages'] } });
+  await expect(
+    invokeEndpoint(allowPaths, {
+      endpointId: 'target',
+      payload: { messages: [{ input: { $gt: 1 } }], conversationId: { $ne: null } },
+      endpointDepth: 0,
+      outsideCaller: true,
+    })
+  ).rejects.toThrow('Found one at "conversationId.$ne".');
+});
+
+test('invokeEndpoint refuses "$" keys under outsideKeys only, with the endpoint payloadOperators', async () => {
+  const context = createEchoContext();
+  const payload = { params: { filter: { $in: ['a'] } }, urlQuery: { q: { $ne: null } } };
+  await expect(
+    invokeEndpoint(context, {
+      endpointId: 'target',
+      payload,
+      endpointDepth: 0,
+      outsideKeys: ['urlQuery'],
+    })
+  ).rejects.toThrow(
+    'Endpoint "target" refuses payload keys that start with "$". Found one at "urlQuery.q.$ne".'
+  );
+  const passed = await invokeEndpoint(context, {
+    endpointId: 'target',
+    payload: { params: { filter: { $in: ['a'] } }, urlQuery: { q: 'x' } },
+    endpointDepth: 0,
+    outsideKeys: ['urlQuery'],
+  });
+  expect(passed.response).toEqual({ params: { filter: { $in: ['a'] } }, urlQuery: { q: 'x' } });
+
+  const allowUrlQuery = createEchoContext({ payloadOperators: { allow: ['urlQuery'] } });
+  const allowed = await invokeEndpoint(allowUrlQuery, {
+    endpointId: 'target',
+    payload,
+    endpointDepth: 0,
+    outsideKeys: ['urlQuery'],
+  });
+  expect(allowed.response).toEqual(payload);
+});
+
+test('invokeEndpoint authorizes the endpoint before it refuses "$" keys under outsideKeys', async () => {
+  const context = createTestContext({
+    endpointConfigs: {
+      target: {
+        endpointId: 'target',
+        type: 'Api',
+        routine: { ':return': true },
+        auth: { public: false, roles: ['admin'] },
+      },
+    },
+    user: { id: 'user_1', roles: ['viewer'] },
+  });
+  await expect(
+    invokeEndpoint(context, {
+      endpointId: 'target',
+      payload: { urlQuery: { q: { $ne: null } } },
+      endpointDepth: 0,
+      outsideKeys: ['urlQuery'],
+    })
+  ).rejects.toThrow(AuthorizationError);
 });

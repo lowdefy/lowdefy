@@ -223,6 +223,13 @@ without that permission a missing object is a 403 error, which throws.
 api:
   - id: record_upload
     type: Api
+    payloadSchema:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          pattern: '^uploads/' # only keys the upload policy hands out
     routine:
       - id: head_object
         type: AwsS3HeadObject

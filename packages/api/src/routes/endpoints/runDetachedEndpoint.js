@@ -23,6 +23,7 @@ import buildEndpointResult from '../../response/buildEndpointResult.js';
 import createAuthorizeOutcome from '../../context/createAuthorizeOutcome.js';
 import createEvaluateOperators from '../../context/createEvaluateOperators.js';
 import getEndpointConfig from './getEndpointConfig.js';
+import refusePayloadOperators from './refusePayloadOperators.js';
 import runRoutine from './runRoutine.js';
 import validatePayload from './validatePayload.js';
 
@@ -89,7 +90,15 @@ async function runDetachedEndpoint(
   const deserializedPayload = serializer.deserialize(payload ?? {});
   // A detached CallApi step's config built the payload. The dev server's agent
   // tool runs a system endpoint through here with a payload the agent wrote
-  // (outsideCaller): see validatePayload.
+  // (outsideCaller): see validatePayload. Only that payload is held to the outside-caller rule
+  // (refusePayloadOperators).
+  if (outsideCaller) {
+    refusePayloadOperators({
+      payload: deserializedPayload,
+      allow: endpointConfig.payloadOperators,
+      subject: `Endpoint "${endpointId}"`,
+    });
+  }
   validatePayload({ endpointConfig, payload: deserializedPayload, outsideCaller });
 
   const routineContext = {
