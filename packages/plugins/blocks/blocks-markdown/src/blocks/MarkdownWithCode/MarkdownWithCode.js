@@ -23,9 +23,9 @@ import ReactMarkdown from 'react-markdown';
 import gfm from 'remark-gfm';
 
 import markdownStyles from '../../style.module.css';
+import createCodeTheme from './createCodeTheme.js';
 
 // See https://github.com/react-syntax-highlighter/react-syntax-highlighter/issues/393 for esm issue.
-import { github, a11yDark } from 'react-syntax-highlighter/dist/cjs/styles/hljs/index.js';
 import javascript from 'react-syntax-highlighter/dist/cjs/languages/hljs/javascript.js';
 import typescript from 'react-syntax-highlighter/dist/cjs/languages/hljs/typescript.js';
 import python from 'react-syntax-highlighter/dist/cjs/languages/hljs/python.js';
@@ -58,6 +58,7 @@ SyntaxHighlighter.registerLanguage('xml', lang(xml));
 SyntaxHighlighter.registerLanguage('yaml', lang(yaml));
 
 function makeComponents(isDark) {
+  const codeTheme = createCodeTheme({ isDark });
   return {
     // react-markdown no longer tells the code component whether code is inline. Fenced and
     // indented code blocks are the only code wrapped in a pre, so they are highlighted here and
@@ -68,10 +69,7 @@ function makeComponents(isDark) {
         name.startsWith('language-')
       );
       return (
-        <SyntaxHighlighter
-          style={isDark ? a11yDark : github}
-          language={languageClass?.replace('language-', '')}
-        >
+        <SyntaxHighlighter style={codeTheme} language={languageClass?.replace('language-', '')}>
           {codeNode.children.map((child) => child.value).join('')}
         </SyntaxHighlighter>
       );
