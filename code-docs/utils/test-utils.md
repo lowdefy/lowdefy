@@ -208,8 +208,10 @@ write that state.
   that matches answers (`findStub`) and the request is recorded in `sunk`. A request no stub
   matches falls through to the resolver it would have had: the sink on an external or opened
   type, the real resolver on a redirect type.
-- **Fail gates** (`session.fail({ requestId, endpoint?, pageId?, message, times? })`,
-  `addFailGate`) throw, before the resolver runs, a `ServiceError` with the message, branded
+- **Fail gates** (`session.fail({ requestId, endpoint?, pageId?, message?, code?, statusCode?,
+times? })`, `addFailGate`) throw, before the resolver runs, a `ServiceError` with the message,
+  and the `code` and `statusCode` given (so a `:catch` reading `_error: statusCode` branches as on
+  the service's own refusal; a gate with no message gets one naming them), branded
   forced (`createForcedFailure`, `@lowdefy/errors`' `markForcedFailure`), on any connection. The
   brand is a registered, non-enumerable symbol, so an app's own error with a `forced` property is
   never taken for one; `isForcedFailure` reads it in the error sinks and the wire projection,

@@ -3391,7 +3391,7 @@
         "testing/config-tests.md",
         "testing/config-tests.yaml"
       ],
-      "hash": "b28d9015443335550ea38ba665df22ed25f6f0a289499d35fffbea94f0dc000b"
+      "hash": "c589dcf478b5f0b67d7c4d2d74c9cbc773c8211590725ae5d71a6c6b56757bb4"
     },
     "testing/journey-data-sets": {
       "files": [
@@ -3405,7 +3405,7 @@
         "testing/endpoint-tests.md",
         "testing/endpoint-tests.yaml"
       ],
-      "hash": "243be845be4576ed35415a2d7bf309415c96341ec1979bb829ecc089f41b620c"
+      "hash": "d6c9d37b1b2faa0cde5861fde2cadf7a111e29b18aa2a5e50bff8676338a202f"
     },
     "testing/access-table": {
       "files": [

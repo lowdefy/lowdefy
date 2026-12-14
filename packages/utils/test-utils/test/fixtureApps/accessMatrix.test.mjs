@@ -102,6 +102,7 @@ test('accessMatrix lists every page route and every endpoint of the build, with 
     'notify',
     'payment_events',
     'price_run',
+    'rate_status',
     'record_caller',
     'rethrown_operator',
     'save_walled',

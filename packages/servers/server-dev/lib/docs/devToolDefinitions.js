@@ -324,7 +324,7 @@ const devToolDefinitions = {
         .array(z.record(z.string(), z.any()))
         .optional()
         .describe(
-          'Needs data; literal, no _ref. {connectionType, requestType, answer, requestId?, endpoint?, pageId?, match?} answers an outside request; {requestId, endpoint?, pageId?, fail, times?} fails matching requests (once, n or "all") with that message, which expect.error reads.'
+          'Needs data; literal, no _ref. {connectionType, requestType, answer, requestId?, endpoint?, pageId?, match?} answers an outside request; {requestId, endpoint?, pageId?, fail, times?} fails matching requests (once, n or "all") with that message, which expect.error reads; fail may be {message?, code?, statusCode?}.'
         ),
       pathParams: z
         .record(z.string(), z.any())

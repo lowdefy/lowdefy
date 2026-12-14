@@ -389,7 +389,18 @@ steps:
 | Stub      | Fields                                                                                          | What it does                                                                                                                                                                                                                                                  |
 | --------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An answer | `connectionType`, `requestType`, `answer`; `requestId`, `endpoint`, `pageId`, `match` narrow it | The request answers `answer` in place of `null`. The first stub that matches answers, so one service can answer different requests differently. `match` is a partial match on the request's properties. The request is still recorded for `expect: { sunk }`. |
-| A failure | `requestId`, `fail`; `endpoint`, `pageId` narrow it; `times`                                    | The request throws with the `fail` message before it runs, on any connection, MongoDB included, as an outage would, so the routine's own error handling runs. Every other request runs for real.                                                              |
+| A failure | `requestId`, `fail`; `endpoint`, `pageId` narrow it; `times`                                    | The request throws with the `fail` message before it runs, on any connection, MongoDB included, as an outage would, so the routine's own error handling runs. `fail` is the message, or `{ message, code, statusCode }`. Every other request runs for real.   |
+
+- **What the service answered.** A routine that branches on what an outside service refused with, a 404 link, a 413 file or an S3 `NoSuchKey`, reads `_error: statusCode` or `_error: code` in its `:catch`. Give `fail` those fields and the error carries them, as the service's own error would. Each is optional, but give one; a failure with no `message` gets one naming its status and code.
+
+  ```yaml
+  stubs:
+    - requestId: fetch_link
+      endpoint: copy_file
+      fail: { statusCode: 404, code: NotFound }
+  ```
+
+  `statusCode` is an HTTP status, 100 to 599. `code` is a string, or a number for a driver that uses one, such as MongoDB's `11000`.
 
 - **How often.** A failure fires on the next matching request, once, so a journey can fail a write and then retry it to show the routine recovers. `times: 3` fails the next 3, and `times: all` every one, for a routine that runs the request in a loop.
 - **`endpoint` names the endpoint whose routine holds the request**, also when another endpoint reached it through a `CallApi`. A stub on a request in `log_activity` names `log_activity`, whichever endpoint the journey called.

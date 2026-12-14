@@ -1,0 +1,26 @@
+# Asks the outside rate service for a currency and answers with what a refusal carried: the :catch
+# reads the caught error's statusCode and code. tests/journeys/_headless/stubs.yaml fails fetch_rate
+# with { statusCode: 404, code: NotFound }, so the :catch answers both;
+# packages/utils/journey-headless/test/fixture/stubs.test.mjs and
+# packages/servers/server-dev/test/journeyFixture/headlessHost.test.mjs run it.
+id: rate_status
+type: Api
+routine:
+  - ':try':
+      - id: fetch_rate
+        type: AxiosHttp
+        connectionId: rate_service
+        properties:
+          url: /rates
+          params:
+            currency:
+              _payload: currency
+      - ':return':
+          found: true
+    ':catch':
+      - ':return':
+          found: false
+          statusCode:
+            _error: statusCode
+          code:
+            _error: code
