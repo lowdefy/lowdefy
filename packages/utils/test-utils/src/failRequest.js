@@ -30,19 +30,19 @@ function isTimes(value) {
   return value === 'all' || (type.isInt(value) && value > 0);
 }
 
-// Makes a request fail, for a test of a routine's error handling. The next request with this id
-// (a request step in an endpoint routine, or a page request's id), on any connection, throws a
-// ServiceError with `message` before it runs, as a real outage would; every other request runs
-// for real. `code` and `statusCode` are carried on the error, as an outside service's refusal
-// carries them, for a routine that branches on what it was refused with; with either, `message`
-// may be left out. `endpoint` and `pageId` narrow it when two routines share a request id. `times` fails
-// the next n matching requests, or 'all' of them; once by default. The gate is kept on the data
-// session until reset().
+// Makes a request fail, for a test of a routine's error handling. The next request with this id (a
+// request step in an endpoint routine, or a page request's id), on any connection, throws a
+// ServiceError with `message` before it runs, as a real outage would; every other request runs for
+// real. `code` and `statusCode` are carried on the error, as an outside service's refusal carries
+// them, for a routine that branches on what it was refused with; with either, `message` may be left
+// out. `endpoint` and `pageId` narrow it when two routines share a request id. `times` fails the
+// next n matching requests, or 'all' of them; once by default. The gate is kept on the data session
+// until reset().
 function failRequest({ gate, testSession }) {
   checkSessionOpen({ testSession });
   if (!type.isObject(gate)) {
     throw new Error(
-      `fail takes { requestId, endpoint?, pageId?, message, code?, statusCode?, times? }. Received ${JSON.stringify(
+      `fail takes { requestId, endpoint?, pageId?, message?, code?, statusCode?, times? }. Received ${JSON.stringify(
         gate
       )}.`
     );

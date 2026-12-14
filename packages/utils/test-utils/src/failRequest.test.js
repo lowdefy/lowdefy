@@ -76,7 +76,7 @@ test('failRequest refuses a gate it cannot set, naming what is wrong', () => {
   const cases = [
     [
       undefined,
-      'fail takes { requestId, endpoint?, pageId?, message, code?, statusCode?, times? }. Received undefined.',
+      'fail takes { requestId, endpoint?, pageId?, message?, code?, statusCode?, times? }. Received undefined.',
     ],
     [{ requestId: 'a', message: 'Down', stepId: 'a' }, 'fail does not take "stepId".'],
     [{ message: 'Down' }, 'fail takes a requestId. Received undefined.'],
