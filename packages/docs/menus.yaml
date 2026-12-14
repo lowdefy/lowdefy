@@ -467,6 +467,11 @@
           pageId: vercel
           properties:
             title: Vercel
+        - id: floo
+          type: MenuLink
+          pageId: floo
+          properties:
+            title: Floo
         - id: deployment-environments
           type: MenuLink
           pageId: deployment-environments
