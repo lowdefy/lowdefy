@@ -16,6 +16,7 @@
 
 import { Linking } from 'react-native';
 import * as QuickActions from 'expo-quick-actions';
+import { type } from '@lowdefy/helpers';
 
 import openPath from './openPath.js';
 import parseShellLink from './parseShellLink.js';
@@ -72,7 +73,7 @@ function startShortcuts({ app }) {
   if (!launchHandled) {
     launchHandled = true;
     // null, not undefined, on a launch that no quick action started.
-    if (QuickActions.initial) {
+    if (!type.isNone(QuickActions.initial)) {
       run(QuickActions.initial.id).catch(() => {});
     }
     Linking.getInitialURL()
