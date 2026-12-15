@@ -1662,7 +1662,7 @@ importers:
         version: 13.0.3
       knex:
         specifier: 3.3.0
-        version: 3.3.0(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.6))(pg@8.23.1)(tedious@20.3.8)
+        version: 3.3.0(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.6))(pg@8.23.1)(tedious@20.4.1)
       mysql2:
         specifier: 3.24.6
         version: 3.24.6(@types/node@26.6.6)
@@ -1670,8 +1670,8 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
       tedious:
-        specifier: 20.3.8
-        version: 20.3.8
+        specifier: 20.4.1
+        version: 20.4.1
     devDependencies:
       '@lowdefy/ajv':
         specifier: 8.0.0
@@ -12503,8 +12503,8 @@ packages:
     resolution: {integrity: sha512-3RTvqKZcK/17jnJ8rMKFXbyNogywTs1z0gVPPwFsJGX46rkmUHOdIaSQ/aVO1rS7nH+soiXiWk7rvUXxndm8Dg==}
     engines: {node: '>=8.0.0'}
 
-  tedious@20.3.8:
-    resolution: {integrity: sha512-ZrJiwyGn340Sa0V0g37Xqj5bvmJ1riYwvEtg7zdm/lpw70f2ZNIQ2fvHmntU5fEOorWDa48Jo1oKYAuUP+rh7Q==}
+  tedious@20.4.1:
+    resolution: {integrity: sha512-6PwHbFQMu8Pxqyj8uF/LhteO6O1tT2g+WUs/XQPACVAzaxEpdtJWvpTPGNorljH0ye6wMbOuPaCaN8on4WjGaQ==}
     engines: {node: '>=22'}
 
   teex@1.0.1:
@@ -20458,7 +20458,7 @@ snapshots:
 
   kleur@3.0.3: {}
 
-  knex@3.3.0(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.6))(pg@8.23.1)(tedious@20.3.8):
+  knex@3.3.0(better-sqlite3@13.0.3)(mysql2@3.24.6(@types/node@26.6.6))(pg@8.23.1)(tedious@20.4.1):
     dependencies:
       colorette: 2.0.19
       commander: 10.0.1
@@ -20478,7 +20478,7 @@ snapshots:
       better-sqlite3: 13.0.3
       mysql2: 3.24.6(@types/node@26.6.6)
       pg: 8.23.1
-      tedious: 20.3.8
+      tedious: 20.4.1
     transitivePeerDependencies:
       - supports-color
 
@@ -23299,7 +23299,7 @@ snapshots:
 
   tarn@3.1.2: {}
 
-  tedious@20.3.8:
+  tedious@20.4.1:
     dependencies:
       '@azure/core-auth': 1.11.0
       '@azure/identity': 4.14.1

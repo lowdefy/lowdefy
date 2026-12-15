@@ -50,7 +50,7 @@
     "knex": "3.3.0",
     "mysql2": "3.24.6",
     "pg": "8.23.1",
-    "tedious": "20.3.8"
+    "tedious": "20.4.1"
   },
   "devDependencies": {
     "@lowdefy/ajv": "8.0.0",
