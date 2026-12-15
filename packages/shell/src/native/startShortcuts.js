@@ -71,7 +71,8 @@ function startShortcuts({ app }) {
   const urls = Linking.addEventListener('url', ({ url }) => onUrl(url));
   if (!launchHandled) {
     launchHandled = true;
-    if (QuickActions.initial !== undefined) {
+    // null, not undefined, on a launch that no quick action started.
+    if (QuickActions.initial) {
       run(QuickActions.initial.id).catch(() => {});
     }
     Linking.getInitialURL()

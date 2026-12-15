@@ -14,9 +14,9 @@
   limitations under the License.
 */
 
-// A stand-in for expo-quick-actions: no quick action launched the app.
+// A stand-in for expo-quick-actions: no quick action launched the app, which it reports as null.
 module.exports = {
-  initial: undefined,
+  initial: null,
   setItems: async () => undefined,
   addListener: () => ({ remove: () => undefined }),
 };
