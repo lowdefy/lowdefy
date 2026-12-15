@@ -212,6 +212,10 @@ beforeEach(() => {
 
 const origin = 'http://localhost:3227';
 
+// What a fill types into: a text input or textarea, never an input a person cannot type into.
+const FILL_INPUT =
+  'input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]), textarea';
+
 test('runJourney returns an error when origin is missing', async () => {
   const result = await runJourney({ pageId: 'form', steps: [] });
   expect(result.error).toMatch(/requires an "origin" string/);
@@ -415,7 +419,7 @@ test('runJourney fills, clicks and asserts state, returning passed with the fina
   expect(result.error).toBeUndefined();
   expect(result.passed).toBe(true);
   expect(result.failure).toBeUndefined();
-  expect(page.fills).toEqual([{ selector: '#bl-name >> input, textarea', value: 'Ada' }]);
+  expect(page.fills).toEqual([{ selector: `#bl-name >> ${FILL_INPUT}`, value: 'Ada' }]);
   expect(page.clicks).toEqual(['#bl-submit']);
   expect(result.steps.map((step) => step.status)).toEqual(['ok', 'ok', 'ok']);
   expect(result.steps[1]).toMatchObject({ index: 1, step: { click: 'submit' } });
@@ -860,8 +864,7 @@ test('runJourney fills and selects inside a grid cell addressed by row and colum
   expect(result.passed).toBe(true);
   expect(page.fills).toEqual([
     {
-      selector:
-        '#bl-grid >> .ag-row[row-index="1"], .lf-table-row[data-row-index="1"] >> .ag-cell[col-id="name"], .lf-table-gridcell[data-col-key="name"][role="gridcell"] >> input, textarea',
+      selector: `#bl-grid >> .ag-row[row-index="1"], .lf-table-row[data-row-index="1"] >> .ag-cell[col-id="name"], .lf-table-gridcell[data-col-key="name"][role="gridcell"] >> ${FILL_INPUT}`,
       value: 'Ada',
     },
   ]);
@@ -1007,7 +1010,7 @@ test('runJourney fill looks in the block and in its portal for the input', async
     pageId: 'form',
     steps: [{ fill: { blockId: 'header_search', value: 'PAIA' } }],
   });
-  expect(page.fills).toEqual([{ selector: '#bl-header_search >> input, textarea', value: 'PAIA' }]);
+  expect(page.fills).toEqual([{ selector: `#bl-header_search >> ${FILL_INPUT}`, value: 'PAIA' }]);
   expect(page.unions).toContainEqual({
     selector: '#bl-header_search',
     other: '.ldf-portal-header_search',
@@ -1029,7 +1032,7 @@ test('runJourney fills a numeric value as a string', async () => {
   const page = createPage();
   openWith(page);
   await runJourney({ origin, pageId: 'form', steps: [{ fill: { blockId: 'age', value: 42 } }] });
-  expect(page.fills).toEqual([{ selector: '#bl-age >> input, textarea', value: '42' }]);
+  expect(page.fills).toEqual([{ selector: `#bl-age >> ${FILL_INPUT}`, value: '42' }]);
 });
 
 test('runJourney reports a failing expect.state with expected and actual and skips the rest', async () => {
@@ -2251,7 +2254,7 @@ test('runJourney fills the text read from an email into the block, staying on th
       configDirectory: '/apps/tenant',
       timeout: 5000,
     });
-    expect(page.fills).toEqual([{ selector: '#bl-otp >> input, textarea', value: '482913' }]);
+    expect(page.fills).toEqual([{ selector: `#bl-otp >> ${FILL_INPUT}`, value: '482913' }]);
     expect(page.goto).not.toHaveBeenCalled();
   } finally {
     delete process.env.LOWDEFY_SERVER_DEV_MAIL_SINK;
