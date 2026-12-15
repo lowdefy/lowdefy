@@ -44,6 +44,22 @@ connections:
   - _ref: connections/fixture_signature.yaml
   - _ref: connections/rate_service.yaml
   - _ref: connections/multi_database.yaml
+  # The model connection of fill_agent. Nothing calls it: the fill page's AgentChat stops every
+  # send in onBeforeSend.
+  - id: fill_model
+    type: Anthropic
+    properties:
+      apiKey: not-a-real-key
+
+# The agent the fill page's AgentChat names (fill.test.mjs in
+# packages/servers/server-dev/test/journeyFixture). It is never invoked.
+agents:
+  - id: fill_agent
+    type: ClaudeAgent
+    connectionId: fill_model
+    properties:
+      model: claude-haiku-4-5
+      instructions: Never invoked by the journey fixture.
 
 # Auth exists only to gate auditor_only, so a journey can be refused by a real
 # auth gate. An API key strategy is the one auth mechanism that needs no

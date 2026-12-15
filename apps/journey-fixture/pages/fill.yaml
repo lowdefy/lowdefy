@@ -1,7 +1,8 @@
 id: fill
 type: Box
-# Blocks a fill step types into without a text input of their own, and one it cannot
-# type into (packages/servers/server-dev/test/journeyFixture/fill.test.mjs).
+# Blocks a fill step types into without a text input of their own, one it cannot type
+# into, and one that draws an input it cannot type into before its text box
+# (packages/servers/server-dev/test/journeyFixture/fill.test.mjs).
 blocks:
   - id: fill_title
     type: Title
@@ -28,3 +29,26 @@ blocks:
   - id: hidden_input
     type: TextInput
     visible: false
+  # With attachments on, AgentChat draws a hidden file input before its composer's
+  # textarea: a fill types into the textarea. onBeforeSend records the text the composer
+  # sends, then Throw stops the send, so the agent is never called.
+  - id: fill_chat
+    type: AgentChat
+    properties:
+      agentId: fill_agent
+      height: 240px
+      sender:
+        attachments:
+          enabled: true
+    events:
+      onBeforeSend:
+        - id: record_sent_text
+          type: SetState
+          params:
+            sent_text:
+              _event: text
+        - id: stop_send
+          type: Throw
+          params:
+            throw: true
+            message: Not sent

@@ -856,6 +856,23 @@ async function restOnHoverDropdownItem({ page, target, locator, timeout }) {
   await page.waitForTimeout(HOVER_ENTER_WAIT_MS);
 }
 
+// The inputs a fill types into: a text input or a textarea. An input a person cannot type
+// into (a file picker, a hidden input, a checkbox, a radio, a button) is skipped, so a block that
+// draws one before its text box, such as AgentChat's hidden attachment picker, is typed into at
+// its text box.
+const UNTYPED_INPUT_TYPES = [
+  'file',
+  'hidden',
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'image',
+];
+const TYPED_INPUT = UNTYPED_INPUT_TYPES.map((inputType) => `:not([type="${inputType}"])`).join('');
+const FILL_INPUT = `input${TYPED_INPUT}, textarea`;
+
 // Where a fill looks for the input. A block that renders its input in a portal (the Search
 // modal) marks the portal root with the block's portal class, so a block-scoped fill also
 // searches that portal. The block's own input comes first in document order, and a closed
@@ -890,7 +907,7 @@ async function runFill({ journey, page, step, timeout }) {
     target,
     action: async () => {
       const located = await resolveActionTarget({ page, target, timeout });
-      const input = fillScope({ page, target, located }).locator('input, textarea').first();
+      const input = fillScope({ page, target, located }).locator(FILL_INPUT).first();
       const colorTrigger = located.locator(COLOR_PICKER_TRIGGER).first();
       // A colour picker shows no input until its popup opens, so its trigger counts too.
       try {

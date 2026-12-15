@@ -18,7 +18,8 @@ import { fixtureTest, postJourney } from './fixtureClient.mjs';
 import { expect } from 'vitest';
 
 // A fill step on a block with no text input of its own: a ColorSelector, whose input
-// shows only in its picker popup, and a Switch, which fill cannot type into. Run by the
+// shows only in its picker popup, and a Switch, which fill cannot type into; and on an
+// AgentChat, which draws a hidden file input before its composer's textarea. Run by the
 // real runner over the fixture app's fill page.
 
 fixtureTest('fill sets a ColorSelector to a hex colour and closes its picker', async () => {
@@ -102,4 +103,19 @@ fixtureTest('fill of a block that never shows fails as not actionable', async ()
   });
   expect(result.passed).toBe(false);
   expect(result.failure.message).toMatch(/^Block "hidden_input" was not actionable: /);
+});
+
+fixtureTest('fill types into an AgentChat composer past its hidden file input', async () => {
+  const result = await postJourney({
+    pageId: 'fill',
+    state: ['sent_text'],
+    steps: [
+      { fill: { blockId: 'fill_chat', value: 'What changed this week?' } },
+      { press: 'Enter' },
+      { expect: { state: { path: 'sent_text', equals: 'What changed this week?' } } },
+    ],
+  });
+  expect(result.failure).toBeUndefined();
+  expect(result.passed).toBe(true);
+  expect(result.state).toEqual({ sent_text: 'What changed this week?' });
 });
