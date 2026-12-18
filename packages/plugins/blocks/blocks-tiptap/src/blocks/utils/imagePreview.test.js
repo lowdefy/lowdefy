@@ -1,6 +1,3 @@
-/**
- * @vitest-environment jsdom
- */
 /*
   Copyright 2020-2026 Lowdefy, Inc
 
@@ -16,6 +13,10 @@
   See the License for the specific language governing permissions and
   limitations under the License.
 */
+
+/**
+ * @vitest-environment jsdom
+ */
 
 import { vi, afterEach, beforeEach, describe, expect, test } from 'vitest';
 
