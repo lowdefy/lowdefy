@@ -3119,7 +3119,7 @@
         "concepts/advanced/api.yaml",
         "version.yaml"
       ],
-      "hash": "1695b34579a27bff72663b2d52d469e9046a1b7ef7d64eaa081de05c7b0fd617"
+      "hash": "5e070d3c262b1b0dfb2b55e1b35a5608b5ad6103baf61d7fb374fde111be45d1"
     },
     "concepts/mobile-apps": {
       "files": [
@@ -3924,22 +3924,24 @@
       "files": [
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapInput/gallery.yaml",
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapInput/meta.js",
+        "blocks/input/TiptapImageUploadsGuide.md",
         "blocks/input/TiptapInput.yaml",
         "blocks/input/TiptapUploadEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "207e59ca3c20222e916e654151e063e35ca6834419c9939d37e8b709cadee8c8"
+      "hash": "05239c5a1a7a95986d3ca9b60ce37f62f49006070f3e3a7a2ced9b87987515c9"
     },
     "input-blocks/tiptapmentioninput": {
       "files": [
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapMentionInput/gallery.yaml",
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapMentionInput/meta.js",
+        "blocks/input/TiptapImageUploadsGuide.md",
         "blocks/input/TiptapMentionInput.yaml",
         "blocks/input/TiptapMentionInputGuide.md",
         "blocks/input/TiptapUploadEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "0265bb3ffafee13908f7f6acbba9b7e2ebe43cbcc6ad32a3df7fd059ab80fad4"
+      "hash": "d82d0fb61eb68010c96cd549467ae88f55ca5445dd5a9254f19d79c8bd75f21b"
     },
     "input-blocks/titleinput": {
       "files": [

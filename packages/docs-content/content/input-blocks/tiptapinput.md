@@ -1,6 +1,6 @@
 # TiptapInput
 
-Rich-text editor built on TipTap. Supports bold, italic, strike-through, highlights, headings, lists, tables, links, and drag/drop or paste image uploads via a configurable upload-policy request (`uploadPolicyRequestId`) or API endpoint (`uploadPolicyEndpointId`) — any storage provider (S3, GCS, Azure). Configure `downloadPolicyRequestId` to resolve inserted image URLs through a download request, or `imageSrc` to save a stable app URL such as a [link endpoint](/api#link-endpoints), which lets the bucket stay private.
+Rich-text editor built on TipTap. Supports bold, italic, strike-through, highlights, headings, lists, tables, links, and drag/drop or paste image uploads via a configurable upload-policy request (`uploadPolicyRequestId`) or API endpoint (`uploadPolicyEndpointId`) — any storage provider (S3, GCS, Azure). Configure `downloadPolicyRequestId` to resolve inserted image URLs through a download request, or `imageSrc` to save a stable app URL such as a [link endpoint](/api#link-endpoints), which lets the bucket stay private. `onUpload` fires once per uploaded image, and an upload policy that returns a file record's `id` has the editor store `{ file_id, url }`. See the guides below.
 
 ## Upload images through an endpoint
 
@@ -59,6 +59,107 @@ api:
       - :return:
           _step: policy
 ```
+
+
+## Keeping a record of each pasted image
+
+An app that keeps a record per file can have the editor store a reference to that record instead of a copy of the upload's details. Three parts work together:
+
+- An upload endpoint (`uploadPolicyEndpointId`) writes a record marked `pending`, signs the upload, and returns the policy with the record's `id`.
+- `imageSrc` receives that `id` and saves an app link built from it.
+- `onUpload` fires once per file, after it has uploaded and just before the image is inserted. `_event.file` is `{ id, key, bucket, name, type, size }`. Call an endpoint from it to mark the record uploaded. If its actions fail, the image is not inserted.
+
+When the upload policy returns an `id`, the `fileList` entry in the editor's value is `{ file_id, url }`. Without an `id`, `imageSrc` receives `{ key, bucket, name, type }` and the entry keeps the upload's details as before. A failed upload, or an editor closed before the image could be inserted, does not trigger `onUpload` and inserts nothing, so a record left `pending` is one no content refers to.
+
+```yaml
+id: notes
+type: TiptapInput
+properties:
+  uploadPolicyEndpointId: files/sign-upload
+  uploadPolicyPayload:
+    ticket_id:
+      _state: ticket._id
+  imageSrc:
+    _function:
+      __string.concat:
+        - /api/endpoints/files/file/
+        - __args: 0.id
+events:
+  onUpload:
+    - id: confirm_upload
+      type: CallAPI
+      params:
+        endpointId: files/confirm-upload
+        payload:
+          file_id:
+            _event: file.id
+```
+
+The upload endpoint receives the payload with the chosen `file` added, and returns the policy with the record's `id`:
+
+```yaml
+id: files/sign-upload
+type: Api
+routine:
+  - :set_state:
+      file_id:
+        _uuid: true
+  - id: record
+    type: MongoDBInsertOne
+    connectionId: files
+    properties:
+      doc:
+        _id:
+          _state: file_id
+        ticket_id:
+          _payload: ticket_id
+        name:
+          _payload: file.name
+        type:
+          _payload: file.type
+        size:
+          _payload: file.size
+        status: pending
+        created_by:
+          _user: id
+  - id: policy
+    type: AwsS3PresignedPostPolicy
+    connectionId: files_bucket
+    properties:
+      key:
+        _string.concat:
+          - files/
+          - _state: file_id
+      expires: 300
+  - :return:
+      _object.assign:
+        - _step: policy
+        - id:
+            _state: file_id
+```
+
+The confirm endpoint marks the record uploaded, only for the person who signed it:
+
+```yaml
+id: files/confirm-upload
+type: Api
+routine:
+  - id: confirm
+    type: MongoDBUpdateOne
+    connectionId: files
+    properties:
+      filter:
+        _id:
+          _payload: file_id
+        created_by:
+          _user: id
+        status: pending
+      update:
+        $set:
+          status: uploaded
+```
+
+`files/file` is a [link endpoint](/api#link-endpoints) that reads the record by the `id` in its path, checks the caller may see it, and redirects to a presigned URL for its key. The editor shows a pasted image from the chosen file until the content is saved, so the link may answer only once the record is attached.
 
 ```yaml
 - id: tiptap_default
@@ -265,7 +366,7 @@ api:
 | `link.defaultProtocol` | string | `"https"` | Protocol prefixed to URLs that omit one (e.g. "https"). |
 | `placeholder` | string | - | Placeholder shown when the editor is empty. |
 | `rows` | integer | - | Fix the editor height to exactly this many rows. Takes precedence over autoSize. |
-| `imageSrc` | object | - | Optional _function that receives { key, bucket, name, type } of an uploaded image and returns the src saved for it, typically a stable app URL such as a link endpoint (/api/endpoints/&lt;endpointId>/&lt;key>) that redirects the signed-in caller to a fresh presigned URL, so the bucket can stay private. Takes precedence over downloadPolicyRequestId: when set, no download request runs. |
+| `imageSrc` | object | - | Optional _function that receives { id, key, bucket, name, type } of an uploaded image and returns the src saved for it, typically a stable app URL such as a link endpoint (/api/endpoints/&lt;endpointId>/&lt;key>, or /api/endpoints/&lt;endpointId>/&lt;id> when the upload policy returns the id of the app's file record) that redirects the signed-in caller to a fresh presigned URL, so the bucket can stay private. id is set only when the upload policy returned one; the fileList entry is then { file_id, url }. Takes precedence over downloadPolicyRequestId: when set, no download request runs. |
 | `downloadPolicyRequestId` | string | - | Id of a download request (e.g. AwsS3PresignedGetObject) used to resolve the inserted image URL after upload. Inline images persist in saved content, so the request should set public: true (and the upload request the provider public-read acl) to return a stable, non-expiring URL. Ignored when imageSrc is set, which takes precedence. When neither is set, a legacy unsigned object URL is constructed from the upload response (S3-shaped, deprecated). |
 | `s3PostPolicyRequestId` | string | - | Deprecated — use uploadPolicyRequestId instead. |
 | `uploadPolicyRequestId` | string | - | Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas). When set, images dragged or pasted into the editor are uploaded via that request and inserted as &lt;img> nodes. Leave unset, with uploadPolicyEndpointId, to disable image uploads. uploadPolicyEndpointId wins over this. |
@@ -281,6 +382,7 @@ api:
 | Event | Event Data | Description |
 | --- | --- | --- |
 | `onChange` | \- | Trigger action when the editor content is changed. |
+| `onUpload` | \- | Trigger action when a pasted or dropped image has uploaded, once per file, just before the image is inserted. _event.file is { id, key, bucket, name, type, size }, with id only when the upload policy returned one. A failed upload, or an editor closed before the image could be inserted, does not trigger it. If its actions fail, the image is not inserted. Use it to confirm the upload, such as calling an endpoint that marks the file record no longer pending. |
 
 No CSS keys defined.
 
