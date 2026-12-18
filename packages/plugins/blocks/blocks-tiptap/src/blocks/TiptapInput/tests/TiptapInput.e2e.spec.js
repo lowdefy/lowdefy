@@ -114,3 +114,73 @@ test.describe('TiptapInput image preview', () => {
     await expect(savedHtml).not.toContainText('blob:');
   });
 });
+
+async function pasteImage(editor, name) {
+  await editor.evaluate(async (element, fileName) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 100;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#1677ff';
+    context.fillRect(0, 0, 160, 100);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([blob], fileName, { type: 'image/png' }));
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+    );
+  }, name);
+}
+
+// An upload policy that returns a file record id: onUpload confirms each upload on an endpoint,
+// and the value stores a reference to the record instead of the upload's details.
+test.describe('TiptapInput upload by file id', () => {
+  let policyCount;
+
+  test.beforeEach(async ({ page }) => {
+    policyCount = 0;
+    await page.route('**/api/request/tiptap-input/upload_policy', (route) => {
+      policyCount += 1;
+      return route.fulfill({
+        json: {
+          id: 'upload_policy',
+          success: true,
+          response: {
+            method: 'PUT',
+            url: '/e2e-upload',
+            key: `uploads/photo-${policyCount}.png`,
+            bucket: 'e2e',
+            id: `file-${policyCount}`,
+          },
+        },
+      });
+    });
+    await page.route('**/e2e-upload', (route) => route.fulfill({ status: 200 }));
+    await page.route('**/e2e-file/**', (route) => route.fulfill({ status: 404 }));
+    await navigateToTestPage(page, 'tiptap-input');
+  });
+
+  test('onUpload calls the confirm endpoint once per pasted image', async ({ page }) => {
+    const confirmed = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/endpoints/confirm_upload')) {
+        confirmed.push(request.postDataJSON().payload.file_id);
+      }
+    });
+    const editor = editorLocator(page, 'tiptap_upload_id');
+    await editor.click();
+
+    await pasteImage(editor, 'first.png');
+    await expect(editor.locator('img')).toHaveCount(1);
+    await pasteImage(editor, 'second.png');
+    await expect(editor.locator('img')).toHaveCount(2);
+
+    // onUpload is awaited before each image is inserted, so both confirms have been sent once both
+    // images show, and no more follow.
+    expect(confirmed).toEqual(['file-1', 'file-2']);
+    const files = page.locator('#tiptap_upload_id_files');
+    await expect(files).toContainText('{"file_id":"file-1","url":"/e2e-file/file-1"}');
+    await expect(files).toContainText('{"file_id":"file-2","url":"/e2e-file/file-2"}');
+    await expect(files).not.toContainText('"key"');
+  });
+});

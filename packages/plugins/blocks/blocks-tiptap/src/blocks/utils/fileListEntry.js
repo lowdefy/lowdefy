@@ -18,10 +18,11 @@ import { type } from '@lowdefy/helpers';
 
 // The editor's fileList holds a reference to the app's file record when the upload endpoint gave
 // an id, so the value never carries a copy of the upload's details that drifts from that record.
+// It is stored as file_id because apps find file references by that shape anywhere in a value.
 // url stays in both shapes: emit drops an entry once its image is no longer in the document.
 function fileListEntry({ file, url }) {
   if (!type.isNone(file.id)) {
-    return { id: file.id, url };
+    return { file_id: file.id, url };
   }
   return {
     bucket: file.bucket,

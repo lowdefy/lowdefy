@@ -73,3 +73,30 @@ blocks:
     properties:
       content:
         _state: tiptap_upload.html
+
+  # The spec answers the upload policy with a file record id; onUpload confirms it on an endpoint.
+  - id: tiptap_upload_id
+    type: TiptapInput
+    properties:
+      uploadPolicyRequestId: upload_policy
+      imageSrc:
+        _function:
+          __string.concat:
+            - /e2e-file/
+            - __args: 0.id
+    events:
+      onUpload:
+        - id: confirm_upload
+          type: CallAPI
+          params:
+            endpointId: confirm_upload
+            payload:
+              file_id:
+                _event: file.id
+
+  - id: tiptap_upload_id_files
+    type: Span
+    properties:
+      content:
+        _json.stringify:
+          - _state: tiptap_upload_id.fileList

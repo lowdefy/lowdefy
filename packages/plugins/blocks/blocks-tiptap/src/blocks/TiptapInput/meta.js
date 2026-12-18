@@ -188,7 +188,7 @@ export default {
       imageSrc: {
         type: 'object',
         description:
-          "Optional _function that receives { id, key, bucket, name, type } of an uploaded image and returns the src saved for it, typically a stable app URL such as a link endpoint (/api/endpoints/<endpointId>/<key>, or /api/endpoints/<endpointId>/<id> when the upload policy returns the id of the app's file record) that redirects the signed-in caller to a fresh presigned URL, so the bucket can stay private. id is set only when the upload policy returned one; the fileList entry is then { id, url }. Takes precedence over downloadPolicyRequestId: when set, no download request runs.",
+          "Optional _function that receives { id, key, bucket, name, type } of an uploaded image and returns the src saved for it, typically a stable app URL such as a link endpoint (/api/endpoints/<endpointId>/<key>, or /api/endpoints/<endpointId>/<id> when the upload policy returns the id of the app's file record) that redirects the signed-in caller to a fresh presigned URL, so the bucket can stay private. id is set only when the upload policy returned one; the fileList entry is then { file_id, url }. Takes precedence over downloadPolicyRequestId: when set, no download request runs.",
         docs: { displayType: 'yaml' },
       },
       downloadPolicyRequestId: {

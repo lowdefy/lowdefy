@@ -29,9 +29,14 @@ _ref:
       under their own menu section, as distinctly coloured chips, and with a
       hover popover listing the group's current members. Set `imageSrc` to save
       pasted images at a stable app URL such as a [link endpoint](/api#link-endpoints).
-      See the guide below.
+      `onUpload` fires once per uploaded image, and an upload policy that returns
+      a file record's `id` has the editor store `{ file_id, url }`. See the guide below.
     guide:
       _build.string.concat:
         - _ref: blocks/input/TiptapMentionInputGuide.md
         - "\n\n"
         - _ref: blocks/input/TiptapUploadEndpointGuide.md
+        - "
+
+"
+        - _ref: blocks/input/TiptapImageUploadsGuide.md

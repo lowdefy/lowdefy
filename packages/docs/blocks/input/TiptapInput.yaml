@@ -30,6 +30,13 @@ _ref:
       any storage provider (S3, GCS, Azure). Configure `downloadPolicyRequestId`
       to resolve inserted image URLs through a download request, or `imageSrc`
       to save a stable app URL such as a [link endpoint](/api#link-endpoints),
-      which lets the bucket stay private.
+      which lets the bucket stay private. `onUpload` fires once per uploaded
+      image, and an upload policy that returns a file record's `id` has the
+      editor store `{ file_id, url }`. See the guides below.
     guide:
-      _ref: blocks/input/TiptapUploadEndpointGuide.md
+      _build.string.concat:
+        - _ref: blocks/input/TiptapUploadEndpointGuide.md
+        - "
+
+"
+        - _ref: blocks/input/TiptapImageUploadsGuide.md

@@ -95,7 +95,7 @@ describe.each([
   ['TiptapInput', useTiptapState],
   ['TiptapMentionInput', useTiptapMentionState],
 ])('%s upload by file id', (name, useState) => {
-  test('a descriptor id goes to imageSrc and onUpload, and fileList stores { id, url }', async () => {
+  test('a descriptor id goes to imageSrc and onUpload, and fileList stores { file_id, url }', async () => {
     mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
     imageSrc.mockClear();
     const editor = createEditor();
@@ -123,7 +123,9 @@ describe.each([
       ],
     ]);
     const saved = methods.setValue.mock.calls.at(-1)[0];
-    expect(saved.fileList).toEqual([{ id: 'file-1', url: '/api/endpoints/files/file/file-1' }]);
+    expect(saved.fileList).toEqual([
+      { file_id: 'file-1', url: '/api/endpoints/files/file/file-1' },
+    ]);
     expect(saved.html).toContain('src="/api/endpoints/files/file/file-1"');
   });
 
@@ -144,7 +146,7 @@ describe.each([
     expect(editor.getHTML()).toContain('<img');
   });
 
-  test('removing the image from the document removes its { id, url } entry', async () => {
+  test('removing the image from the document removes its { file_id, url } entry', async () => {
     mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
     const editor = createEditor();
     const methods = createMethods();
