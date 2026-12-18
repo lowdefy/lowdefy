@@ -74,11 +74,11 @@ blocks:
       content:
         _state: tiptap_upload.html
 
-  # The spec answers the upload policy with a file record id; onUpload confirms it on an endpoint.
+  # The upload endpoint returns a file record id; onUpload confirms it on another endpoint.
   - id: tiptap_upload_id
     type: TiptapInput
     properties:
-      uploadPolicyRequestId: upload_policy
+      uploadPolicyEndpointId: image-upload-policy-with-id
       imageSrc:
         _function:
           __string.concat:

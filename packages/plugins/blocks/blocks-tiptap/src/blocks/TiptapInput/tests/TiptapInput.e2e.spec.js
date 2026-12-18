@@ -132,29 +132,10 @@ async function pasteImage(editor, name) {
   }, name);
 }
 
-// An upload policy that returns a file record id: onUpload confirms each upload on an endpoint,
+// An upload endpoint that returns a file record id: onUpload confirms each upload on an endpoint,
 // and the value stores a reference to the record instead of the upload's details.
 test.describe('TiptapInput upload by file id', () => {
-  let policyCount;
-
   test.beforeEach(async ({ page }) => {
-    policyCount = 0;
-    await page.route('**/api/request/tiptap-input/upload_policy', (route) => {
-      policyCount += 1;
-      return route.fulfill({
-        json: {
-          id: 'upload_policy',
-          success: true,
-          response: {
-            method: 'PUT',
-            url: '/e2e-upload',
-            key: `uploads/photo-${policyCount}.png`,
-            bucket: 'e2e',
-            id: `file-${policyCount}`,
-          },
-        },
-      });
-    });
     await page.route('**/e2e-upload', (route) => route.fulfill({ status: 200 }));
     await page.route('**/e2e-file/**', (route) => route.fulfill({ status: 404 }));
     await navigateToTestPage(page, 'tiptap-input');
@@ -177,13 +158,13 @@ test.describe('TiptapInput upload by file id', () => {
 
     // onUpload is awaited before each image is inserted, so both confirms have been sent once both
     // images show.
-    expect(confirmed).toEqual(['file-1', 'file-2']);
+    expect(confirmed).toEqual(['file-first.png', 'file-second.png']);
     const files = page.locator('#tiptap_upload_id_files');
     await expect
       .poll(async () => JSON.parse(await files.textContent()))
       .toEqual([
-        { file_id: 'file-1', url: '/e2e-file/file-1' },
-        { file_id: 'file-2', url: '/e2e-file/file-2' },
+        { file_id: 'file-first.png', url: '/e2e-file/file-first.png' },
+        { file_id: 'file-second.png', url: '/e2e-file/file-second.png' },
       ]);
   });
 });
