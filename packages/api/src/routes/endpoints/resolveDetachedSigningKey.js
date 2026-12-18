@@ -14,6 +14,7 @@
   limitations under the License.
 */
 
+import { ConfigError } from '@lowdefy/errors';
 import { ServerParser } from '@lowdefy/operators';
 import { _app, _secret } from '@lowdefy/operators-js/operators/server';
 import { type } from '@lowdefy/helpers';
@@ -47,6 +48,13 @@ function resolveDetachedSigningKey({ appMeta, authJson, env = process.env, secre
   }
   if (!type.isString(env.LOWDEFY_DETACHED_SECRET) || env.LOWDEFY_DETACHED_SECRET === '') {
     return null;
+  }
+  // The label the key is derived with is public, so a key derived from CRON_SECRET's value lets
+  // anyone holding CRON_SECRET sign any caller: the hole the signature closes.
+  if (env.LOWDEFY_DETACHED_SECRET === env.CRON_SECRET) {
+    throw new ConfigError(
+      'LOWDEFY_DETACHED_SECRET must not equal CRON_SECRET. Set it to its own random value of 32 or more characters.'
+    );
   }
   return deriveDetachedSigningKey({ secret: env.LOWDEFY_DETACHED_SECRET });
 }

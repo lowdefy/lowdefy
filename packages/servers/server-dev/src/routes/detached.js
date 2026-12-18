@@ -52,11 +52,12 @@ async function detachedHandler(c) {
 
   const endpointId = getPathSegments(c, '/api/detached/').join('/');
   const body = parseRequestBody({ text: await c.req.text() });
-  context.logger.info({ event: 'call_detached_endpoint', endpointId });
   const { accepted } = acceptDetachedEndpoint(context, { body, endpointId });
   if (!accepted) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
+  // Logged only once the call is accepted, so a refused call is never counted as a call.
+  context.logger.info({ event: 'call_detached_endpoint', endpointId });
   return c.json({ accepted }, 202);
 }
 

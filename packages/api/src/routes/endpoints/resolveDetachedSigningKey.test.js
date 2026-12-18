@@ -66,3 +66,14 @@ test('resolveDetachedSigningKey returns null with neither auth nor LOWDEFY_DETAC
     })
   ).toBeNull();
 });
+
+test('resolveDetachedSigningKey throws when LOWDEFY_DETACHED_SECRET equals CRON_SECRET', () => {
+  expect(() =>
+    resolveDetachedSigningKey({
+      appMeta: {},
+      authJson: { configured: false },
+      env: { CRON_SECRET: 'shared-secret', LOWDEFY_DETACHED_SECRET: 'shared-secret' },
+      secrets: {},
+    })
+  ).toThrow('LOWDEFY_DETACHED_SECRET must not equal CRON_SECRET.');
+});
