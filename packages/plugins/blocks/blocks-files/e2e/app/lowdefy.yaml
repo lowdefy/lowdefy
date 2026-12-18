@@ -15,8 +15,39 @@
 lowdefy: local
 name: blocks-files E2E Tests
 
+api:
+  # Stands in for an app's upload-policy endpoint: it refuses a locked record, and otherwise
+  # returns a policy for a key built from the payload. The spec answers the upload with page.route.
+  - id: upload-policy
+    type: Api
+    routine:
+      - :if:
+          _eq:
+            - _payload: recordId
+            - locked
+        :then:
+          :reject: Files cannot be added to a locked record.
+      - :return:
+          method: POST
+          url: /e2e-upload-target
+          bucket: e2e
+          key:
+            _string.concat:
+              - records/
+              - _payload: recordId
+              - /
+              - _payload: file.name
+          fields:
+            key:
+              _string.concat:
+                - records/
+                - _payload: recordId
+                - /
+                - _payload: file.name
+
 pages:
   - _ref: ../../src/blocks/Upload/tests/Upload.e2e.yaml
+  - _ref: ../../src/blocks/Upload/tests/UploadEndpoint.e2e.yaml
   - _ref: ../../src/blocks/UploadPhoto/tests/UploadPhoto.e2e.yaml
   - _ref: ../../src/blocks/UploadDragger/tests/UploadDragger.e2e.yaml
   - _ref: ../../src/blocks/Download/tests/Download.e2e.yaml

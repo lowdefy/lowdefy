@@ -15,11 +15,14 @@
 */
 
 import showUploadList from '../../schemas/showUploadList.js';
+import uploadPolicyEndpointProperties from '../../schemas/uploadPolicyEndpointProperties.js';
+import uploadPolicySourceSchema from '../../schemas/uploadPolicySourceSchema.js';
 import uploadTheme from '../../schemas/uploadTheme.js';
 
 export default {
   category: 'input',
-  actions: ['Request'],
+  actions: ['Request', 'CallAPI'],
+  operators: ['_event'],
   icons: ['camera', 'loading', 'delete', 'download', 'view'],
   valueType: 'object',
   cssKeys: {
@@ -52,12 +55,19 @@ export default {
       event: { file: 'The removed file.', fileList: 'The full list of files.' },
     },
     onError: {
-      description: 'Triggered when the upload has failed.',
-      event: { file: 'The file that failed.', fileList: 'The full list of files.' },
+      description:
+        'Triggered when the upload has failed, or when the uploadPolicyEndpointId endpoint refused the file, which then leaves the list.',
+      event: {
+        file: 'The file that failed.',
+        fileList: 'The full list of files.',
+        message:
+          "The endpoint's message, when the uploadPolicyEndpointId endpoint refused the file.",
+      },
     },
   },
   properties: {
     type: 'object',
+    ...uploadPolicySourceSchema,
     properties: {
       title: {
         type: 'string',
@@ -89,7 +99,7 @@ export default {
         type: 'boolean',
         default: false,
         description:
-          'Instead of uploading, read the file and emit { name, size, type, content } — content a base64 string — as the block value and onChange event. Use with a CallAPI action to store the file with a server-side write request (e.g. AwsS3PutObject). Replaces uploadPolicyRequestId.',
+          'Instead of uploading, read the file and emit { name, size, type, content } — content a base64 string — as the block value and onChange event. Use with a CallAPI action to store the file with a server-side write request (e.g. AwsS3PutObject). Wins over uploadPolicyEndpointId and uploadPolicyRequestId.',
       },
       maxCount: {
         type: 'number',
@@ -98,14 +108,13 @@ export default {
       uploadPolicyRequestId: {
         type: 'string',
         description:
-          'Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas) that defines to which storage bucket and how the file should be uploaded. Required unless emitFileContent is true.',
+          'Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas) that defines to which storage bucket and how the file should be uploaded. Set exactly one of uploadPolicyEndpointId, uploadPolicyRequestId or emitFileContent. uploadPolicyEndpointId wins over this.',
         docs: {
           displayType: 'manual',
           block: {
             id: 'block_properties_uploadPolicyRequestId',
             layout: { _global: 'settings_input_layout' },
             type: 'Label',
-            required: true,
             properties: {
               title: 'uploadPolicyRequestId',
               span: 8,
@@ -128,6 +137,7 @@ export default {
         },
       },
       showUploadList,
+      ...uploadPolicyEndpointProperties,
       singleFile: {
         type: 'boolean',
         default: false,

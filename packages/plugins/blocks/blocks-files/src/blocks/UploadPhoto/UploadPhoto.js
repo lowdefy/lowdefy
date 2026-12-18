@@ -23,6 +23,7 @@ import useFileList from '../utils/useFileList.js';
 import getEmitFileContent from '../utils/getEmitFileContent.js';
 import getShowUploadList from '../utils/getShowUploadList.js';
 import getUploadRequest from '../utils/getUploadRequest.js';
+import registerUploadPolicyEvent from '../../utils/registerUploadPolicyEvent.js';
 import withTheme from '../../withTheme.js';
 
 const UploadPhoto = ({
@@ -35,7 +36,7 @@ const UploadPhoto = ({
   styles = {},
   value,
 }) => {
-  const [state, loadFileList, setFileList, removeFile, setValue] = useFileList({
+  const [state, loadFileList, setFileList, removeFile, setValue, rejectFile] = useFileList({
     properties,
     methods,
     value,
@@ -44,23 +45,22 @@ const UploadPhoto = ({
   const emitFileContent = properties.emitFileContent === true;
   const uploadRequest = emitFileContent
     ? getEmitFileContent({ methods, setFileList, setLoading })
-    : getUploadRequest({ methods, setFileList, setLoading });
+    : getUploadRequest({ methods, properties, rejectFile, setFileList, setLoading });
 
   useEffect(() => {
     methods.setValue({ file: null, fileList: [] });
+  }, []);
+  // Registered again when the endpoint or request id changes, so an id that resolves after
+  // mount is the one getUploadRequest calls.
+  useEffect(() => {
     if (!emitFileContent) {
-      methods.registerEvent({
-        name: '__getUploadPolicy',
-        actions: [
-          {
-            id: '__getUploadPolicy',
-            type: 'Request',
-            params: [properties.uploadPolicyRequestId],
-          },
-        ],
+      registerUploadPolicyEvent({
+        methods,
+        uploadPolicyEndpointId: properties.uploadPolicyEndpointId,
+        uploadPolicyRequestId: properties.uploadPolicyRequestId,
       });
     }
-  }, []);
+  }, [emitFileContent, properties.uploadPolicyEndpointId, properties.uploadPolicyRequestId]);
   useEffect(() => {
     if (JSON.stringify(value) !== JSON.stringify(state)) {
       setValue(value);

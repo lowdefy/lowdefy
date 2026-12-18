@@ -4,6 +4,103 @@ __Deprecated__ — use the provider-neutral <a href="/UploadPhoto">UploadPhoto</
 
 > The S3UploadPhoto requires an AwsS3Bucket connection and AwsS3PresignedPostPolicy request to upload files. The examples on this page demonstrate UI configuration only — uploads will not function without a configured S3 connection.
 
+## Upload through an endpoint
+
+An upload-policy request makes one connection call, so it can sign an upload but cannot also check who is asking or keep a record of the file. Set `uploadPolicyEndpointId` instead to get the policy from an [API endpoint](/api): its routine can check the caller, write a record of the file and then sign the upload, so every file the app stores has a record the server wrote.
+
+When a file is chosen, the block calls the endpoint with `uploadPolicyPayload` and the file:
+
+```yaml
+# The endpoint's payload
+recordId: abc123 # from uploadPolicyPayload
+file:
+  name: report.pdf
+  lastModified: 1700000000000
+  size: 20480
+  type: application/pdf
+  uid: rc-upload-1
+```
+
+The endpoint's `:return` is the same descriptor an upload-policy request returns, `{ method, url, key, bucket, fields | headers }`, and the block uploads the file to it. `uploadPolicyPayload` is read when the file is chosen, so a value that resolves after the page loads is the one sent, and it is sent as data: nothing in it is evaluated again.
+
+When the endpoint refuses the file, with a `:reject` or an error, nothing is uploaded, the file leaves the list and the endpoint's message shows. The block's `onError` event receives it as `message`.
+
+Set exactly one of `uploadPolicyEndpointId`, `uploadPolicyRequestId` or `emitFileContent`. Set together, `uploadPolicyEndpointId` wins over `uploadPolicyRequestId`, and `emitFileContent` wins over both.
+
+### Worked example
+
+The page sends the record the file belongs to:
+
+```yaml
+- id: attachment
+  type: Upload
+  properties:
+    uploadPolicyEndpointId: attachment-upload-policy
+    uploadPolicyPayload:
+      recordId:
+        _state: record._id
+```
+
+The endpoint refuses a record the user may not change, writes a record of the file, and signs the upload under that record's id:
+
+```yaml
+api:
+  - id: attachment-upload-policy
+    type: Api
+    routine:
+      - id: record
+        type: MongoDBFindOne
+        connectionId: records
+        properties:
+          query:
+            _id:
+              _payload: recordId
+            editors:
+              _user: id
+      - :if:
+          _eq:
+            - _step: record
+            - null
+        :then:
+          :reject: You cannot add files to this record.
+      - id: file
+        type: MongoDBInsertOne
+        connectionId: files
+        properties:
+          doc:
+            _id:
+              _uuid: true
+            recordId:
+              _payload: recordId
+            name:
+              _payload: file.name
+            size:
+              _payload: file.size
+            type:
+              _payload: file.type
+            createdBy:
+              _user: id
+            created:
+              _date: now
+      - id: policy
+        type: AwsS3PresignedPostPolicy
+        connectionId: files_bucket
+        properties:
+          key:
+            _string.concat:
+              - records/
+              - _payload: recordId
+              - /
+              - _step: file.insertedId
+          expires: 300
+      - :return:
+          _step: policy
+```
+
+### On the S3 upload blocks
+
+The S3 upload blocks wrap the provider-neutral upload blocks and take the same `uploadPolicyEndpointId` and `uploadPolicyPayload`. On them, set one of `s3PostPolicyRequestId` or `uploadPolicyEndpointId`; `uploadPolicyEndpointId` wins over `s3PostPolicyRequestId`. The example above uses `Upload`, which behaves the same.
+
 ```yaml
 - id: basic_default
   type: S3UploadPhoto
@@ -255,7 +352,9 @@ __Deprecated__ — use the provider-neutral <a href="/UploadPhoto">UploadPhoto</
 | `title` | string | `"Upload image"` | Title of the file input to be displayed instead of 'Upload image'. |
 | `disabled` | boolean | - | Disable the file input. |
 | `maxCount` | number | - | Maximum number of files that can be uploaded. |
-| `s3PostPolicyRequestId` | string | - | Id of a request of type AwsS3PresignedPostPolicy that defines to which S3 bucket and how the file should be uploaded. |
+| `s3PostPolicyRequestId` | string | - | Id of a request of type AwsS3PresignedPostPolicy that defines to which S3 bucket and how the file should be uploaded. Set exactly one of s3PostPolicyRequestId or uploadPolicyEndpointId. uploadPolicyEndpointId wins over this. |
+| `uploadPolicyEndpointId` | string | - | Id of an API endpoint that returns the upload policy, as on the Upload block. Set exactly one of s3PostPolicyRequestId or uploadPolicyEndpointId. uploadPolicyEndpointId wins over s3PostPolicyRequestId. |
+| `uploadPolicyPayload` | object | - | Sent to the uploadPolicyEndpointId endpoint with every file, such as the record the file is for. Read when the file is chosen, so a value that resolves after the page loads is current. The block adds `file` to it. |
 | `showUploadList` | boolean | `true` | Whether to show default upload list. |
 | `singleFile` | boolean | `false` | Only allow a single file to be uploaded. Only one file can be selected in the prompt. |
 | `theme` | object | - | Antd design token overrides for this block. See [antd design tokens](https://ant.design/components/upload#design-token). See [Ant Design upload tokens](https://ant.design/components/upload#design-token). |
@@ -273,7 +372,7 @@ __Deprecated__ — use the provider-neutral <a href="/UploadPhoto">UploadPhoto</
 | `onProgress` | `{ file, fileList }` | Triggered when the upload state is in progress. |
 | `onSuccess` | `{ file, fileList }` | Triggered when the upload state is done uploading. |
 | `onRemove` | `{ file, fileList }` | Triggered when the upload has been removed. |
-| `onError` | `{ file, fileList }` | Triggered when the upload has failed. |
+| `onError` | `{ file, fileList, message }` | Triggered when the upload has failed, or when the uploadPolicyEndpointId endpoint refused the file, which then leaves the list. |
 
 | Key | Target |
 | --- | --- |

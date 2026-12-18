@@ -86,6 +86,19 @@
           title: Upload (Max 3)
           type: default
 
+- title: Upload Through An Endpoint
+  blocks:
+    - id: upload_policy_endpoint
+      type: Upload
+      properties:
+        uploadPolicyEndpointId: attachment-upload-policy
+        uploadPolicyPayload:
+          recordId: abc123
+        button:
+          icon: upload
+          title: Attach to Record
+          type: default
+
 - title: Emit File Content
   blocks:
     - id: emit_file_content

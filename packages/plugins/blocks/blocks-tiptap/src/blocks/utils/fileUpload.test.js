@@ -98,3 +98,45 @@ test('imageSrc that is not a function throws before the upload', async () => {
   expect(mockUploadFile).not.toHaveBeenCalled();
   expect(methods.triggerEvent).not.toHaveBeenCalled();
 });
+
+test('with uploadPolicyEndpointId the image uploads through the endpoint and imageSrc receives its key', async () => {
+  const methods = createMethods();
+  const file = { name: 'pasted.png', type: 'image/png' };
+  const imageSrc = vi.fn(({ key }) => `/api/endpoints/files/inline/${key}`);
+  const src = await fileUpload({
+    file,
+    methods,
+    hasDownloadRequest: false,
+    imageSrc,
+    uploadPolicyEndpointId: 'upload-policy',
+    uploadPolicyPayload: { recordId: 'r1' },
+  });
+  expect(mockGetUploadPolicy).toHaveBeenCalledWith({
+    methods,
+    file,
+    uploadPolicyEndpointId: 'upload-policy',
+    uploadPolicyPayload: { recordId: 'r1' },
+  });
+  expect(mockUploadFile).toHaveBeenCalledWith({ descriptor, file });
+  expect(imageSrc).toHaveBeenCalledWith({
+    key: 'log-events/2024/x y+z.png',
+    bucket: 'files',
+    name: 'pasted.png',
+    type: 'image/png',
+  });
+  expect(src).toBe('/api/endpoints/files/inline/log-events/2024/x y+z.png');
+});
+
+test('when the upload-policy endpoint refuses, nothing is uploaded and its message is thrown', async () => {
+  mockGetUploadPolicy.mockRejectedValueOnce(new Error('You cannot add images here.'));
+  const file = { name: 'pasted.png', type: 'image/png' };
+  await expect(
+    fileUpload({
+      file,
+      methods: createMethods(),
+      hasDownloadRequest: false,
+      uploadPolicyEndpointId: 'upload-policy',
+    })
+  ).rejects.toThrow('You cannot add images here.');
+  expect(mockUploadFile).not.toHaveBeenCalled();
+});

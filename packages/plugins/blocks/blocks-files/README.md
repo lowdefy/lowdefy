@@ -28,6 +28,11 @@ Upload-policy requests: `AwsS3PresignedPostPolicy` (`@lowdefy/plugin-aws`),
 (`@lowdefy/plugin-azure`). Download requests: `AwsS3PresignedGetObject`,
 `GcsSignedGetUrl`, `AzureBlobDownloadSas`.
 
+With `uploadPolicyEndpointId` an upload block gets the descriptor from an API
+endpoint instead, called with `{ ...uploadPolicyPayload, file }` when the file is
+chosen. The endpoint's routine can check the caller and write a record of the
+file before it returns the policy, and a `:reject` keeps the file from uploading.
+
 With `emitFileContent: true` the upload blocks skip uploading and emit
 `{ name, size, type, content }` (`content` a base64 string) as their value and
 `onChange` event, for storing the file through an API endpoint routine with a

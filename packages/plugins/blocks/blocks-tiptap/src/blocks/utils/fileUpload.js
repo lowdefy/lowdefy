@@ -19,8 +19,8 @@ import getLegacyObjectUrl from '@lowdefy/blocks-files/utils/getLegacyObjectUrl.j
 import getUploadPolicy from '@lowdefy/blocks-files/utils/getUploadPolicy.js';
 import uploadFile from '@lowdefy/blocks-files/utils/uploadFile.js';
 
-// Uploads a file through the app's upload-policy request (any storage
-// provider) and resolves the src of the inline image. Inline images persist in
+// Uploads a file through the app's upload-policy endpoint or request (any
+// storage provider) and resolves the src of the inline image. Inline images persist in
 // saved markdown, so the src must keep working after the upload: either a
 // public URL (a download request with public: true, and the upload request
 // setting the provider's public-read acl), or a stable app URL from imageSrc,
@@ -28,7 +28,14 @@ import uploadFile from '@lowdefy/blocks-files/utils/uploadFile.js';
 // presigned URL, which lets the bucket stay private. imageSrc takes precedence:
 // when it is set, no download request runs. With neither, the legacy unsigned
 // object URL is used (S3-shaped, deprecated).
-async function fileUpload({ file, methods, hasDownloadRequest, imageSrc }) {
+async function fileUpload({
+  file,
+  methods,
+  hasDownloadRequest,
+  imageSrc,
+  uploadPolicyEndpointId,
+  uploadPolicyPayload,
+}) {
   if (type.isNone(file)) {
     return;
   }
@@ -39,7 +46,12 @@ async function fileUpload({ file, methods, hasDownloadRequest, imageSrc }) {
       )}.`
     );
   }
-  const descriptor = await getUploadPolicy({ methods, file });
+  const descriptor = await getUploadPolicy({
+    methods,
+    file,
+    uploadPolicyEndpointId,
+    uploadPolicyPayload,
+  });
   file.bucket = descriptor.bucket;
   file.key = descriptor.key;
 

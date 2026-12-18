@@ -46,7 +46,8 @@
     "clean": "rm -rf dist",
     "e2e": "playwright test --config e2e/playwright.config.js",
     "e2e:ui": "playwright test --config e2e/playwright.config.js --ui",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "pnpm build",
+    "test": "vitest run"
   },
   "dependencies": {
     "@lowdefy/block-utils": "8.0.0",
@@ -66,7 +67,8 @@
     "@swc/core": "1.16.22",
     "antd": "6.7.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "vitest": "5.1.0"
   },
   "publishConfig": {
     "access": "public"

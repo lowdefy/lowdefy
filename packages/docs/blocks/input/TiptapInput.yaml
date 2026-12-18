@@ -25,8 +25,11 @@ _ref:
     description: >
       Rich-text editor built on TipTap. Supports bold, italic, strike-through,
       highlights, headings, lists, tables, links, and drag/drop or paste image
-      uploads via a configurable upload-policy request (`uploadPolicyRequestId`) —
+      uploads via a configurable upload-policy request (`uploadPolicyRequestId`) or
+      API endpoint (`uploadPolicyEndpointId`) —
       any storage provider (S3, GCS, Azure). Configure `downloadPolicyRequestId`
       to resolve inserted image URLs through a download request, or `imageSrc`
       to save a stable app URL such as a [link endpoint](/api#link-endpoints),
       which lets the bucket stay private.
+    guide:
+      _ref: blocks/input/TiptapUploadEndpointGuide.md
