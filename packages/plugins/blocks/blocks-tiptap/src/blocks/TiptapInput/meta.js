@@ -29,7 +29,7 @@ export default {
   events: {
     onChange: 'Trigger action when the editor content is changed.',
     onUpload:
-      'Trigger action when a pasted or dropped image has uploaded, once per file and before the image is inserted. _event.file is { id, key, bucket, name, type, size }, with id only when the upload policy returned one. A failed upload does not trigger it. Use it to confirm the upload, such as calling an endpoint that marks the file record no longer pending.',
+      'Trigger action when a pasted or dropped image has uploaded, once per file, just before the image is inserted. _event.file is { id, key, bucket, name, type, size }, with id only when the upload policy returned one. A failed upload, or an editor closed before the image could be inserted, does not trigger it. If its actions fail, the image is not inserted. Use it to confirm the upload, such as calling an endpoint that marks the file record no longer pending.',
   },
   properties: {
     type: 'object',

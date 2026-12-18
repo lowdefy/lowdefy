@@ -176,7 +176,7 @@ test.describe('TiptapInput upload by file id', () => {
     await expect(editor.locator('img')).toHaveCount(2);
 
     // onUpload is awaited before each image is inserted, so both confirms have been sent once both
-    // images show, and no more follow.
+    // images show.
     expect(confirmed).toEqual(['file-1', 'file-2']);
     const files = page.locator('#tiptap_upload_id_files');
     await expect

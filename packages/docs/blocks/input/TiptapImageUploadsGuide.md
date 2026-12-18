@@ -4,9 +4,9 @@ An app that keeps a record per file can have the editor store a reference to tha
 
 - An upload endpoint (`uploadPolicyEndpointId`) writes a record marked `pending`, signs the upload, and returns the policy with the record's `id`.
 - `imageSrc` receives that `id` and saves an app link built from it.
-- `onUpload` fires once per file, after it has uploaded and before the image is inserted. `_event.file` is `{ id, key, bucket, name, type, size }`. Call an endpoint from it to mark the record uploaded.
+- `onUpload` fires once per file, after it has uploaded and just before the image is inserted. `_event.file` is `{ id, key, bucket, name, type, size }`. Call an endpoint from it to mark the record uploaded. If its actions fail, the image is not inserted.
 
-When the upload policy returns an `id`, the `fileList` entry in the editor's value is `{ file_id, url }`. Without an `id`, `imageSrc` receives `{ key, bucket, name, type }` and the entry keeps the upload's details as before. A failed upload does not trigger `onUpload` and inserts nothing.
+When the upload policy returns an `id`, the `fileList` entry in the editor's value is `{ file_id, url }`. Without an `id`, `imageSrc` receives `{ key, bucket, name, type }` and the entry keeps the upload's details as before. A failed upload, or an editor closed before the image could be inserted, does not trigger `onUpload` and inserts nothing, so a record left `pending` is one no content refers to.
 
 ```yaml
 id: notes

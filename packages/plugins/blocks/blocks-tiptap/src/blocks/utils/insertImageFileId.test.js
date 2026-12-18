@@ -91,6 +91,14 @@ function onUploadCalls(methods) {
 
 const imageSrc = vi.fn(({ id, key }) => `/api/endpoints/files/file/${id ?? key}`);
 
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe.each([
   ['TiptapInput', useTiptapState],
   ['TiptapMentionInput', useTiptapMentionState],
@@ -203,6 +211,55 @@ describe.each([
     await expect(insertImage(editor, createFile(), 0)).rejects.toThrow('Upload failed.');
 
     expect(onUploadCalls(methods)).toEqual([]);
+    expect(methods.setValue).not.toHaveBeenCalled();
+    expect(editor.getHTML()).not.toContain('<img');
+  });
+  test('an editor closed during the upload fires no onUpload and stores nothing', async () => {
+    mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
+    const upload = deferred();
+    mockUploadFile.mockReturnValue(upload.promise);
+    const editor = createEditor();
+    const methods = createMethods();
+    const { insertImage } = useState({ value: null, methods, hasDownloadRequest: false, imageSrc });
+
+    const inserting = insertImage(editor, createFile(), 0);
+    editor.destroy();
+    upload.resolve();
+    await inserting;
+
+    expect(onUploadCalls(methods)).toEqual([]);
+    expect(methods.setValue).not.toHaveBeenCalled();
+  });
+
+  test('an imageSrc that fails fires no onUpload', async () => {
+    mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
+    const editor = createEditor();
+    const methods = createMethods();
+    const { insertImage } = useState({
+      value: null,
+      methods,
+      hasDownloadRequest: false,
+      imageSrc: () => null,
+    });
+
+    await expect(insertImage(editor, createFile(), 0)).rejects.toThrow(
+      'Tiptap "imageSrc" must return a non-empty string.'
+    );
+
+    expect(onUploadCalls(methods)).toEqual([]);
+    expect(methods.setValue).not.toHaveBeenCalled();
+  });
+
+  test('a failed onUpload inserts and stores nothing', async () => {
+    mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
+    const editor = createEditor();
+    const methods = createMethods();
+    methods.triggerEvent.mockResolvedValue({ success: false });
+    const { insertImage } = useState({ value: null, methods, hasDownloadRequest: false, imageSrc });
+
+    await expect(insertImage(editor, createFile(), 0)).rejects.toThrow('Tiptap onUpload failed');
+
+    expect(onUploadCalls(methods)).toHaveLength(1);
     expect(methods.setValue).not.toHaveBeenCalled();
     expect(editor.getHTML()).not.toContain('<img');
   });
