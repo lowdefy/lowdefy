@@ -36,7 +36,5 @@ _ref:
         - _ref: blocks/input/TiptapMentionInputGuide.md
         - "\n\n"
         - _ref: blocks/input/TiptapUploadEndpointGuide.md
-        - "
-
-"
+        - "\n\n"
         - _ref: blocks/input/TiptapImageUploadsGuide.md
