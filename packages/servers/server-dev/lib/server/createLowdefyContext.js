@@ -14,7 +14,7 @@
   limitations under the License.
 */
 
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import {
   createApiContext,
@@ -67,6 +67,10 @@ import steps from '../../build/plugins/steps.js';
 import websockets from '../../build/plugins/websockets.js';
 
 const secrets = getSecretsFromEnv();
+// Signs a detached CallApi's caller and checks it on the /api/detached route. The dev server's
+// detached hops always loop back to this same process, so a key made at startup is enough, and a
+// dev app needs no auth secret or LOWDEFY_DETACHED_SECRET to make detached calls.
+const detachedSigningKey = randomBytes(32);
 
 // The MCP route authenticates by access token alone - the mcp option switches
 // resolveAuthentication onto its bearer branch, so it is set only for the MCP
@@ -113,6 +117,7 @@ async function createLowdefyContext({
     configDirectory: process.env.LOWDEFY_DIRECTORY_CONFIG || process.cwd(),
     config,
     connections,
+    detachedSigningKey,
     // The dev server: environment-specific fallbacks that would be unsafe in
     // production (a request-derived notification link origin) are allowed.
     dev: true,

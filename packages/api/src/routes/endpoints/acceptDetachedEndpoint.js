@@ -14,8 +14,11 @@
   limitations under the License.
 */
 
+import { type } from '@lowdefy/helpers';
+
 import runDetachedEndpoint from './runDetachedEndpoint.js';
 import scheduleBackground from './scheduleBackground.js';
+import verifyDetachedCall from './verifyDetachedCall.js';
 
 // Accept a detached call and run it AFTER the response. The /api/detached route
 // answers 202 at once and the endpoint runs under this invocation's own
@@ -34,7 +37,21 @@ import scheduleBackground from './scheduleBackground.js';
 //
 // The outcome exists only in the logs (`detached_run_done` with the routine's
 // status, or `detached_run_failed`), as it already did for the dispatcher.
-function acceptDetachedEndpoint(context, { credentials, endpointId, payload, principal }) {
+//
+// Only a call this deployment signed is run (verifyDetachedCall): the route's CRON_SECRET says the
+// request may knock, the signature says the caller in the body was built by this deployment's
+// server. A refused call is logged at warn and answered 401 by the route; it never runs.
+function acceptDetachedEndpoint(context, { body, endpointId }) {
+  const { call, refusal } = verifyDetachedCall({
+    body,
+    endpointId,
+    key: context.detachedSigningKey,
+  });
+  if (!type.isNone(refusal)) {
+    context.logger.warn({ event: 'detached_unauthorized', endpointId, reason: refusal });
+    return { accepted: false };
+  }
+  const { credentials, payload, principal } = call;
   // The run outlives the 202, so the request closing must not cancel it.
   context.signal = undefined;
   scheduleBackground(context, { event: 'detached_run', endpointId }, () =>

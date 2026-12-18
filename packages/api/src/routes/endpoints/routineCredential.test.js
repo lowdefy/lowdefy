@@ -254,14 +254,14 @@ test('A credential the dispatcher marked is redacted in a detached target that r
   delete process.env.CRON_SECRET;
   expect(dispatcher.res.status).toEqual('continue');
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-  expect(body.credentials).toEqual([newKey]);
+  const call = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).call);
+  expect(call.credentials).toEqual([newKey]);
 
   // The target runs as a new request, in a scope of its own.
   const target = await runInCredentialScope(async () => {
     const lines = [];
     const context = createContext(lines);
-    const result = await runDetachedEndpoint(context, { endpointId: 'use_key', ...body });
+    const result = await runDetachedEndpoint(context, { ...call });
     return { lines, result };
   });
   expect(target.result.success).toBe(true);

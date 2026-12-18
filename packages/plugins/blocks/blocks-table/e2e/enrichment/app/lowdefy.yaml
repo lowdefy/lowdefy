@@ -33,7 +33,8 @@
 # Secrets (LOWDEFY_SECRET_<name>): ENRICHMENT_MONGODB_URI (a replica set, for change streams),
 # ENRICHMENT_API_URL (the enrichment services), TREG_TOKEN, ANTHROPIC_API_KEY and
 # ANTHROPIC_BASE_URL. The CRON_SECRET environment variable secures the cron route and detached
-# endpoint calls. The e2e run points all services at local mocks
+# endpoint calls, and LOWDEFY_DETACHED_SECRET signs detached calls, since the app has no auth
+# secret to sign them with. The e2e run points all services at local mocks
 # (e2e/enrichment/mocks/mockServices.mjs).
 #
 # The app has no auth, so every Api endpoint is public. A real app protects enrichment_run and

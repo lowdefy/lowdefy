@@ -43,7 +43,7 @@ It gives a test level below journeys, for logic, permissions and writes, which n
 
 `openTestApp({ configDirectory, serverDirectory, secrets })` (`src/openTestApp.js`):
 
-1. `removeSecretsFromEnv` deletes `LOWDEFY_SECRET_*` and `CRON_SECRET` from `process.env`, before
+1. `removeSecretsFromEnv` deletes `LOWDEFY_SECRET_*`, `CRON_SECRET` and `LOWDEFY_DETACHED_SECRET` from `process.env`, before
    any package or plugin loads.
 2. `getDirectories` resolves the config directory (default: the working directory) and the server
    directory (default: `<config>/.lowdefy/server`). The build does not record where its config

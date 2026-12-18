@@ -44,10 +44,12 @@ vi.doMock('@lowdefy/api', () => ({
   createSystemContext: vi.fn((options) => options),
   ensureMcpOauthResource: vi.fn(async () => {}),
   resolveAuthentication: vi.fn(async () => {}),
+  resolveDetachedSigningKey: vi.fn(() => Buffer.from('test-detached-signing-key')),
   resolvePinnedOrganization: vi.fn(async () => {}),
   resolveTenantPreflight: vi.fn(async () => {}),
 }));
 vi.doMock('../../lib/build/appMeta.js', () => ({ default: {} }));
+vi.doMock('../../lib/build/auth.js', () => ({ default: { configured: false } }));
 vi.doMock('../../lib/build/config.js', () => ({ default: {} }));
 vi.doMock('../../lib/build/i18n.js', () => ({ default: {} }));
 vi.doMock('../../lib/build/logger.js', () => ({ default: { sentry: {} } }));

@@ -29,8 +29,11 @@ import validatePayload from './validatePayload.js';
 // Runs an endpoint invoked through the detached route (a CallApi step with
 // `detached: true` fire-and-forgets an HTTP call back to the deployment, so the
 // target runs in its OWN function invocation with a fresh duration budget).
-// The transport is authorized by CRON_SECRET, which proves the loopback request
-// originated from the deployment (an ORIGIN proof, not an identity). A detached
+// The route lets the request in on CRON_SECRET, and runs it only when the call is
+// signed with the deployment's detached signing key (acceptDetachedEndpoint), so
+// the principal here was built by this deployment's server. Entries that run in
+// process (the dev server's agent tool, test hosts) build the principal
+// themselves and never cross the route. A detached
 // call is a fresh invocation, not a fresh principal (Decision 4): it runs with
 // the SAME identity the dispatching run had, carried across the hop and
 // rehydrated here. There is no detached-specific authorization rule - the target
@@ -51,8 +54,8 @@ async function runDetachedEndpoint(
 
   context.endpointId = endpointId;
 
-  // Rehydrate the dispatcher's identity carried across the CRON_SECRET-gated
-  // hop BEFORE deriving authorizeOutcome and evaluateOperators, so both the auth check
+  // Rehydrate the dispatcher's identity carried across the signed hop BEFORE
+  // deriving authorizeOutcome and evaluateOperators, so both the auth check
   // and the `_user` operator see the carried identity. This is a sanctioned
   // substitute writer for resolveAuthentication - the principal was resolved
   // upstream and built server-side, never from user input. A stale principal
