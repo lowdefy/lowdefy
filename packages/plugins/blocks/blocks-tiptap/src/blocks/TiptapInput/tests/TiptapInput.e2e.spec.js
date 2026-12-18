@@ -179,8 +179,11 @@ test.describe('TiptapInput upload by file id', () => {
     // images show, and no more follow.
     expect(confirmed).toEqual(['file-1', 'file-2']);
     const files = page.locator('#tiptap_upload_id_files');
-    await expect(files).toContainText('{"file_id":"file-1","url":"/e2e-file/file-1"}');
-    await expect(files).toContainText('{"file_id":"file-2","url":"/e2e-file/file-2"}');
-    await expect(files).not.toContainText('"key"');
+    await expect
+      .poll(async () => JSON.parse(await files.textContent()))
+      .toEqual([
+        { file_id: 'file-1', url: '/e2e-file/file-1' },
+        { file_id: 'file-2', url: '/e2e-file/file-2' },
+      ]);
   });
 });
