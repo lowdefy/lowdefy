@@ -628,7 +628,7 @@ Each provider endpoint `enrich_<provider id>` takes `{ inputs, prompt, output }`
 
 The AI provider (`enrich_ai`) fills the prompt's `{{ input }}` and `{{ input.path }}` placeholders (a dot path reads into the input's value, the pattern the Table accepts) with the cell's inputs by plain string replacement, in one pass, so a row value that looks like a template stays text, and asks the model for an answer of the column's `output.type`.
 
-The endpoint the table's run events call queues the cells, then starts the worker without waiting for it (a detached call needs the `CRON_SECRET` environment variable):
+The endpoint the table's run events call queues the cells, then starts the worker without waiting for it (a detached call needs the `CRON_SECRET` environment variable, and in an app without auth `LOWDEFY_DETACHED_SECRET`):
 
 ```yaml
 api:
