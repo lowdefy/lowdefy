@@ -23,6 +23,8 @@ function testContext({
   config = {},
   configDirectory,
   connections = {},
+  // The servers derive it from the auth secret or LOWDEFY_DETACHED_SECRET (resolveDetachedSigningKey).
+  detachedSigningKey = Buffer.from('test-detached-signing-key'),
   headers = {},
   logger = {
     child() {
@@ -53,6 +55,7 @@ function testContext({
     config,
     configDirectory,
     connections,
+    detachedSigningKey,
     organization,
     system,
     // Mirrors the servers' createHandleError contract: the sink logs the error

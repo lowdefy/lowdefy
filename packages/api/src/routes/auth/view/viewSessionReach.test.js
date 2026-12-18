@@ -831,8 +831,8 @@ describe('endpoints', () => {
       const result = await callEndpoint(context, { ...endpointParams, endpointId: 'spawns' });
       expect(result.success).toBe(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-      expect(body.principal.viewSession).toEqual({
+      const call = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).call);
+      expect(call.principal.viewSession).toEqual({
         clientId: 'client_1',
         grantedScopes: ['mcp:read'],
       });
@@ -841,7 +841,9 @@ describe('endpoints', () => {
       browser.origin = 'https://app.test';
       await callEndpoint(browser, { ...endpointParams, endpointId: 'spawns' });
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(JSON.parse(fetchMock.mock.calls[1][1].body).principal.viewSession).toBeNull();
+      expect(
+        JSON.parse(JSON.parse(fetchMock.mock.calls[1][1].body).call).principal.viewSession
+      ).toBeNull();
     } finally {
       global.fetch = originalFetch;
       delete process.env.CRON_SECRET;

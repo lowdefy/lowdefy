@@ -67,6 +67,7 @@ import resolveTenantPreflight, {
 } from './routes/connections/resolveTenantPreflight.js';
 import forwardScheduledEndpoint from './routes/endpoints/forwardScheduledEndpoint.js';
 import acceptDetachedEndpoint from './routes/endpoints/acceptDetachedEndpoint.js';
+import resolveDetachedSigningKey from './routes/endpoints/resolveDetachedSigningKey.js';
 import runDetachedEndpoint from './routes/endpoints/runDetachedEndpoint.js';
 import runLinkEndpoint from './routes/endpoints/runLinkEndpoint.js';
 import runWebhookEndpoint from './routes/endpoints/runWebhookEndpoint.js';
@@ -125,6 +126,7 @@ export {
   resolveTenantPreflight,
   forwardScheduledEndpoint,
   acceptDetachedEndpoint,
+  resolveDetachedSigningKey,
   runDetachedEndpoint,
   runLinkEndpoint,
   runWebhookEndpoint,

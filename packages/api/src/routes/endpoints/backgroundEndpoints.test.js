@@ -25,6 +25,7 @@ import runDetachedEndpoint from './runDetachedEndpoint.js';
 import runScheduledEndpoint from './runScheduledEndpoint.js';
 import runWebhookEndpoint from './runWebhookEndpoint.js';
 import scheduleBackground from './scheduleBackground.js';
+import signedDetachedBody from '../../test/signedDetachedBody.js';
 import testContext from '../../test/testContext.js';
 
 const logger = {
@@ -118,8 +119,11 @@ test('acceptDetachedEndpoint logs a payload refused by the payloadSchema at erro
   context.waitUntil = waitUntil;
   acceptDetachedEndpoint(context, {
     endpointId: 'typed_child',
-    payload: serializer.serialize({ count: 'three' }),
-    principal: { user: serializer.serialize(null), system: true },
+    body: signedDetachedBody({
+      context,
+      endpointId: 'typed_child',
+      payload: serializer.serialize({ count: 'three' }),
+    }),
   });
   await waitUntil.mock.calls[0][0];
   expect(logger.info).toHaveBeenCalledWith({
@@ -188,8 +192,7 @@ test.each([
     (context) =>
       acceptDetachedEndpoint(context, {
         endpointId: 'bg_ep',
-        payload: {},
-        principal: { user: serializer.serialize(null), system: true },
+        body: signedDetachedBody({ context, endpointId: 'bg_ep', payload: {} }),
       }),
   ],
 ])('%s runs without the request signal', async (_, start) => {
@@ -260,10 +263,11 @@ test('detached: true dispatches to /api/detached with CRON_SECRET and continues'
       headers: expect.objectContaining({ authorization: 'Bearer shhh' }),
     })
   );
-  // The dispatcher's resolved identity is serialized into the loopback body.
-  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-  expect(body.principal.system).toBe(false);
-  expect(serializer.deserialize(body.principal.user)).toEqual({ id: 'user_1', roles: ['admin'] });
+  // The dispatcher's resolved identity is serialized into the signed loopback call.
+  const call = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).call);
+  expect(call.endpointId).toEqual('child_ep');
+  expect(call.principal.system).toBe(false);
+  expect(serializer.deserialize(call.principal.user)).toEqual({ id: 'user_1', roles: ['admin'] });
   delete process.env.CRON_SECRET;
 });
 
@@ -363,6 +367,54 @@ test('detached: true without CRON_SECRET throws a ConfigError', async () => {
   expect(logger.error).toHaveBeenCalledWith(
     expect.objectContaining({ name: 'ConfigError', configKey: 'spawn_key' })
   );
+});
+
+test('detached: true without a signing key throws a ConfigError and sends nothing', async () => {
+  process.env.CRON_SECRET = 'shhh';
+  const fetchMock = vi.fn();
+  global.fetch = fetchMock;
+  const mockReadConfigFile = vi.fn((path) => {
+    if (path === 'api/parent_ep.json') {
+      return {
+        endpointId: 'parent_ep',
+        type: 'Api',
+        auth: { public: true },
+        routine: [
+          {
+            id: 'endpoint:parent_ep:spawn',
+            stepId: 'spawn',
+            '~k': 'spawn_key',
+            type: 'CallApi',
+            properties: { endpointId: 'child_ep', detached: true },
+          },
+        ],
+      };
+    }
+    return null;
+  });
+  // An app with no auth and no LOWDEFY_DETACHED_SECRET.
+  const context = testContext({
+    detachedSigningKey: null,
+    logger,
+    readConfigFile: mockReadConfigFile,
+  });
+  context.origin = 'https://app.test';
+  const result = await callEndpoint(context, {
+    blockId: 'b',
+    endpointId: 'parent_ep',
+    pageId: 'p',
+    payload: {},
+  });
+  delete process.env.CRON_SECRET;
+  expect(result.success).toBe(false);
+  expect(logger.error).toHaveBeenCalledWith(
+    expect.objectContaining({
+      name: 'ConfigError',
+      configKey: 'spawn_key',
+      message: expect.stringContaining('LOWDEFY_DETACHED_SECRET'),
+    })
+  );
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test('a detached dispatch the route does not accept is reported as a fault', async () => {
@@ -1192,8 +1244,7 @@ test('acceptDetachedEndpoint accepts at once and runs the routine after, under w
   context.waitUntil = waitUntil;
   const accepted = acceptDetachedEndpoint(context, {
     endpointId: 'slow_child',
-    payload: {},
-    principal: { user: serializer.serialize(null), system: true },
+    body: signedDetachedBody({ context, endpointId: 'slow_child', payload: {} }),
   });
   // The route replies with this before the routine has finished.
   expect(accepted).toEqual({ accepted: true });
@@ -1210,6 +1261,38 @@ test('acceptDetachedEndpoint accepts at once and runs the routine after, under w
   });
 });
 
+test('acceptDetachedEndpoint never runs a call with a hand-built principal', async () => {
+  const readConfigFile = vi.fn(() => ({
+    endpointId: 'internal_ep',
+    type: 'InternalApi',
+    auth: { public: false },
+    routine: { ':return': 'ran' },
+  }));
+  const waitUntil = vi.fn();
+  const context = testContext({ logger, operators: operatorsServer, readConfigFile });
+  context.waitUntil = waitUntil;
+  const signed = signedDetachedBody({
+    context,
+    endpointId: 'internal_ep',
+    principal: { user: serializer.serialize(null), system: false },
+  });
+  const forged = JSON.parse(signed.call);
+  forged.principal = { user: serializer.serialize(null), system: true, organizationId: 'org_b' };
+  expect(
+    acceptDetachedEndpoint(context, {
+      endpointId: 'internal_ep',
+      body: { ...signed, call: JSON.stringify(forged) },
+    })
+  ).toEqual({ accepted: false });
+  expect(logger.warn).toHaveBeenCalledWith({
+    event: 'detached_unauthorized',
+    endpointId: 'internal_ep',
+    reason: 'bad_signature',
+  });
+  expect(waitUntil).not.toHaveBeenCalled();
+  expect(readConfigFile).not.toHaveBeenCalled();
+});
+
 test('acceptDetachedEndpoint never rejects: a missing endpoint is logged, not thrown', async () => {
   const context = testContext({
     logger,
@@ -1221,8 +1304,7 @@ test('acceptDetachedEndpoint never rejects: a missing endpoint is logged, not th
   expect(
     acceptDetachedEndpoint(context, {
       endpointId: 'missing',
-      payload: {},
-      principal: { user: serializer.serialize(null), system: true },
+      body: signedDetachedBody({ context, endpointId: 'missing', payload: {} }),
     })
   ).toEqual({ accepted: true });
   await waitUntil.mock.calls[0][0];

@@ -26,6 +26,7 @@ function createSecretScrubber({ secrets, env = process.env }) {
   const values = collectStringLeaves(secrets);
   if (!type.isNone(env.CRON_SECRET)) values.push(env.CRON_SECRET);
   if (!type.isNone(env.BETTER_AUTH_SECRET)) values.push(env.BETTER_AUTH_SECRET);
+  if (!type.isNone(env.LOWDEFY_DETACHED_SECRET)) values.push(env.LOWDEFY_DETACHED_SECRET);
   const scrubValues = createValueScrubber(values);
 
   return function scrub(value) {

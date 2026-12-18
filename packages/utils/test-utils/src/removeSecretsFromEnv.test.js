@@ -18,9 +18,10 @@ import { expect, test } from 'vitest';
 
 import removeSecretsFromEnv from './removeSecretsFromEnv.js';
 
-test('removeSecretsFromEnv removes every LOWDEFY_SECRET_ value and CRON_SECRET, and nothing else', () => {
+test('removeSecretsFromEnv removes every LOWDEFY_SECRET_ value, CRON_SECRET and LOWDEFY_DETACHED_SECRET, and nothing else', () => {
   const env = {
     CRON_SECRET: 'cron',
+    LOWDEFY_DETACHED_SECRET: 'detached',
     LOWDEFY_SECRET_MONGODB_URI: 'mongodb+srv://real',
     LOWDEFY_SECRET_API_KEY: 'key',
     LOWDEFY_LOG_LEVEL: 'info',
@@ -28,6 +29,7 @@ test('removeSecretsFromEnv removes every LOWDEFY_SECRET_ value and CRON_SECRET, 
   };
   expect(removeSecretsFromEnv({ env }).sort()).toEqual([
     'CRON_SECRET',
+    'LOWDEFY_DETACHED_SECRET',
     'LOWDEFY_SECRET_API_KEY',
     'LOWDEFY_SECRET_MONGODB_URI',
   ]);

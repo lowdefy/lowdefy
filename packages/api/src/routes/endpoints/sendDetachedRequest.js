@@ -14,12 +14,13 @@
   limitations under the License.
 */
 
-import { serializer } from '@lowdefy/helpers';
+import { serializer, type } from '@lowdefy/helpers';
 import { ConfigError, LowdefyInternalError } from '@lowdefy/errors';
 import { getMarkedCredentials } from '@lowdefy/node-utils';
 
 import dispatchDetached from './dispatchDetached.js';
 import scheduleBackground from './scheduleBackground.js';
+import signDetachedCall from './signDetachedCall.js';
 
 // How a server sends a detached CallApi: fire-and-forget the call back through the deployment's
 // /api/detached route, so the target runs in its OWN function invocation with a fresh duration
@@ -40,6 +41,12 @@ function sendDetachedRequest(context, { callContext, endpointId, payload, routin
       'Detached endpoint calls require the request origin on context.'
     );
   }
+  if (type.isNone(context.detachedSigningKey)) {
+    throw new ConfigError(
+      'CallApi with "detached: true" requires a key to sign the call with. Configure auth (its secret signs detached calls) or set the LOWDEFY_DETACHED_SECRET environment variable.',
+      { configKey: step['~k'] }
+    );
+  }
   scheduleBackground(context, { event: 'detached_dispatch', endpointId }, () =>
     dispatchDetached(`${context.origin}/api/detached/${endpointId}`, {
       method: 'POST',
@@ -56,23 +63,31 @@ function sendDetachedRequest(context, { callContext, endpointId, payload, routin
       // context.system from this snapshot and authorizes nested calls against it through the
       // normal path - so a user-dispatched detached run reaches nothing the user could not reach
       // synchronously, and a cron/hook/verified-webhook run blanket-passes like its dispatcher.
-      // Built server-side from the resolved context, never from user input; the CRON_SECRET
-      // proves origin, which is what lets the receiver trust the assertion.
-      body: JSON.stringify({
-        payload: serializer.serialize(payload),
-        principal: {
-          user: serializer.serialize(callContext.user ?? null),
-          system: callContext.system === true,
-          organizationId: callContext.boundOrganizationId ?? null,
-          agent: routineContext.agent ?? null,
-          // A detached run of a view session is still that view session's: it is held to its
-          // grant's scopes as the dispatching run is.
-          viewSession: callContext.viewSession ?? null,
-        },
-        // The values this request marked with _credential, so the target's logs scrub them too:
-        // the target runs as a new request with a scope of its own.
-        credentials: getMarkedCredentials(),
-      }),
+      // CRON_SECRET only gets the call through the route's door. The call is signed with the
+      // deployment's detached signing key (resolveDetachedSigningKey), which is what lets the
+      // receiver trust the principal: a body whose principal was written anywhere else is refused.
+      body: JSON.stringify(
+        signDetachedCall({
+          key: context.detachedSigningKey,
+          call: {
+            endpointId,
+            issuedAt: Date.now(),
+            payload: serializer.serialize(payload),
+            principal: {
+              user: serializer.serialize(callContext.user ?? null),
+              system: callContext.system === true,
+              organizationId: callContext.boundOrganizationId ?? null,
+              agent: routineContext.agent ?? null,
+              // A detached run of a view session is still that view session's: it is held to its
+              // grant's scopes as the dispatching run is.
+              viewSession: callContext.viewSession ?? null,
+            },
+            // The values this request marked with _credential, so the target's logs scrub them
+            // too: the target runs as a new request with a scope of its own.
+            credentials: getMarkedCredentials(),
+          },
+        })
+      ),
     })
   );
 }

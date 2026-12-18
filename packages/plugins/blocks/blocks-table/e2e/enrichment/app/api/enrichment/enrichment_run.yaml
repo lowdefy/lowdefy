@@ -79,7 +79,8 @@ routine:
       user:
         _user: true
   # Starts a worker in its own invocation without waiting for it, so results start at once and
-  # this call returns. Needs the CRON_SECRET environment variable.
+  # this call returns. Needs the CRON_SECRET environment variable, and LOWDEFY_DETACHED_SECRET in
+  # an app without auth.
   - :if:
       _gt:
         - _step: enqueue.queued

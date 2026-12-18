@@ -115,17 +115,18 @@ test('createSecretScrubber collects a secret with a nested name', () => {
   expect(scrub('value PLANTEDNESTED123')).toEqual('value [REDACTED]');
 });
 
-test('createSecretScrubber collects CRON_SECRET and BETTER_AUTH_SECRET from env', () => {
+test('createSecretScrubber collects CRON_SECRET, BETTER_AUTH_SECRET and LOWDEFY_DETACHED_SECRET from env', () => {
   const scrub = createSecretScrubber({
     secrets: {},
     env: {
       CRON_SECRET: 'PLANTEDCRONSECRET',
       BETTER_AUTH_SECRET: 'PLANTEDAUTHSECRET',
+      LOWDEFY_DETACHED_SECRET: 'PLANTEDDETACHEDSECRET',
       OTHER: 'PLANTEDOTHER',
     },
   });
-  expect(scrub('PLANTEDCRONSECRET PLANTEDAUTHSECRET PLANTEDOTHER')).toEqual(
-    '[REDACTED] [REDACTED] PLANTEDOTHER'
+  expect(scrub('PLANTEDCRONSECRET PLANTEDAUTHSECRET PLANTEDDETACHEDSECRET PLANTEDOTHER')).toEqual(
+    '[REDACTED] [REDACTED] [REDACTED] PLANTEDOTHER'
   );
 });
 

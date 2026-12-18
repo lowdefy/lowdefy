@@ -405,8 +405,8 @@ test('a detached CallApi from a tool endpoint carries the agent to the detached 
     messages: [],
     pageId: 'chat',
   });
-  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-  expect(body.principal.agent).toEqual({
+  const call = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).call);
+  expect(call.principal.agent).toEqual({
     id: 'support_agent',
     conversationId: 'conv_1',
     files: [],
@@ -416,8 +416,8 @@ test('a detached CallApi from a tool endpoint carries the agent to the detached 
   const detachedContext = createContext();
   const result = await runDetachedEndpoint(detachedContext, {
     endpointId: 'whoami',
-    payload: body.payload,
-    principal: body.principal,
+    payload: call.payload,
+    principal: call.principal,
   });
   expect(result.response).toEqual(supportAgent);
   delete process.env.CRON_SECRET;

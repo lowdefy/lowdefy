@@ -21,6 +21,9 @@ const mockDispatchDetached = vi.fn(async () => ({ status: 202 }));
 vi.doMock('./dispatchDetached.js', () => ({ default: mockDispatchDetached }));
 
 const { default: sendDetachedRequest } = await import('./sendDetachedRequest.js');
+const { default: verifyDetachedCall } = await import('./verifyDetachedCall.js');
+
+const key = Buffer.from('test-detached-signing-key');
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -34,6 +37,7 @@ test('sendDetachedRequest carries the dispatcher principal, view session include
   vi.stubEnv('CRON_SECRET', 'shhh');
   const waitUntil = vi.fn();
   const context = {
+    detachedSigningKey: key,
     logger: { info: vi.fn(), warn: vi.fn() },
     origin: 'https://app.test',
     waitUntil,
@@ -57,8 +61,11 @@ test('sendDetachedRequest carries the dispatcher principal, view session include
   expect(url).toEqual('https://app.test/api/detached/child_ep');
   expect(init.headers.authorization).toEqual('Bearer shhh');
   const body = JSON.parse(init.body);
-  expect(serializer.deserialize(body.payload)).toEqual({ a: 1 });
-  expect(body.principal).toEqual({
+  // The receiver trusts the principal only because the call is signed with the deployment's key.
+  expect(verifyDetachedCall({ body, endpointId: 'child_ep', key }).refusal).toBeUndefined();
+  const call = JSON.parse(body.call);
+  expect(serializer.deserialize(call.payload)).toEqual({ a: 1 });
+  expect(call.principal).toEqual({
     user: serializer.serialize({ id: 'user_1', roles: ['admin'] }),
     system: false,
     organizationId: 'org_1',
@@ -71,7 +78,12 @@ test('sendDetachedRequest carries a null view session for a dispatcher that has 
   vi.stubEnv('CRON_SECRET', 'shhh');
   const waitUntil = vi.fn();
   sendDetachedRequest(
-    { logger: { info: vi.fn(), warn: vi.fn() }, origin: 'https://app.test', waitUntil },
+    {
+      detachedSigningKey: key,
+      logger: { info: vi.fn(), warn: vi.fn() },
+      origin: 'https://app.test',
+      waitUntil,
+    },
     {
       callContext: { user: null, system: true },
       endpointId: 'child_ep',
@@ -81,6 +93,6 @@ test('sendDetachedRequest carries a null view session for a dispatcher that has 
     }
   );
   await waitUntil.mock.calls[0][0];
-  const body = JSON.parse(mockDispatchDetached.mock.calls[0][1].body);
-  expect(body.principal.viewSession).toBeNull();
+  const call = JSON.parse(JSON.parse(mockDispatchDetached.mock.calls[0][1].body).call);
+  expect(call.principal.viewSession).toBeNull();
 });

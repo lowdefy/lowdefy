@@ -17,13 +17,14 @@
 const SECRET_PREFIX = 'LOWDEFY_SECRET_';
 
 // Takes the app's real secrets out of the environment, before any plugin loads: every
-// LOWDEFY_SECRET_* value, and CRON_SECRET, which the detached route and a `detached: true`
-// CallApi read from the environment directly. An endpoint test must never reach a real
+// LOWDEFY_SECRET_* value, and CRON_SECRET and LOWDEFY_DETACHED_SECRET, which the detached
+// route and a `detached: true` CallApi read from the environment directly. An endpoint test must never reach a real
 // database or service, so nothing in the test process can read a real secret, whatever the
 // shell or a .env file put there. Returns the names it removed.
 function removeSecretsFromEnv({ env }) {
   const removed = Object.keys(env).filter(
-    (key) => key.startsWith(SECRET_PREFIX) || key === 'CRON_SECRET'
+    (key) =>
+      key.startsWith(SECRET_PREFIX) || key === 'CRON_SECRET' || key === 'LOWDEFY_DETACHED_SECRET'
   );
   removed.forEach((key) => {
     delete env[key];

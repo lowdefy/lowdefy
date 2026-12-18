@@ -21,6 +21,7 @@ import {
   createRequestSignal,
   ensureMcpOauthResource,
   resolveAuthentication,
+  resolveDetachedSigningKey,
   resolvePinnedOrganization,
   resolveTenantPreflight,
 } from '@lowdefy/api';
@@ -28,6 +29,7 @@ import { getSecretsFromEnv } from '@lowdefy/node-utils';
 
 import agents from '../../build/plugins/agents.js';
 import appMeta from '../../lib/build/appMeta.js';
+import authJson from '../../lib/build/auth.js';
 import config from '../../lib/build/config.js';
 import connections from '../../build/plugins/connections.js';
 import captureSentryError from '../../lib/server/sentry/captureSentryError.js';
@@ -54,6 +56,9 @@ import steps from '../../build/plugins/steps.js';
 import websockets from '../../build/plugins/websockets.js';
 
 const secrets = getSecretsFromEnv();
+// Signs a detached CallApi's caller and checks it on the /api/detached route; null when the app
+// has neither auth nor LOWDEFY_DETACHED_SECRET, and then detached calls fail at their step.
+const detachedSigningKey = resolveDetachedSigningKey({ appMeta, authJson, secrets });
 
 // Charset/length guard so a hostile x-request-id can't inject into logs.
 const REQUEST_ID_REGEX = /^[\w.:-]{1,128}$/;
@@ -95,6 +100,7 @@ function apiContext({ clientAddressHeader } = {}) {
       buildDirectory: path.join(process.cwd(), 'build'),
       config,
       connections,
+      detachedSigningKey,
       fileCache,
       headers: c.req.header(),
       // The deployment's own origin — detached endpoint calls loop back

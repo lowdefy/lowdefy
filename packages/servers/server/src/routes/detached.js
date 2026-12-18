@@ -21,12 +21,14 @@ import getPathSegments from '../lib/getPathSegments.js';
 // Target of a CallApi step with `detached: true`: the calling invocation
 // fire-and-forgets a POST here, so the endpoint runs in its OWN function
 // invocation with a fresh duration budget (chainable bounded work without a
-// queue). Transport auth is CRON_SECRET (fails closed), which proves the
-// request originated from the deployment. The run carries the DISPATCHER'S
-// identity (Decision 4): the request body carries a server-built principal
-// snapshot that runDetachedEndpoint rehydrates, so nested calls authorize
-// against the dispatcher, not a forced system context. Delivery is at-most-once
-// with no retry: targets must be idempotent.
+// queue). Two gates, both failing closed: CRON_SECRET lets the request in, and
+// the call must be signed with the deployment's detached signing key, which
+// proves the caller in it was built by this deployment's server. CRON_SECRET
+// alone proves nothing about the caller: it is sent whole on every hop and held
+// by whatever fires the crons. The run carries the DISPATCHER'S identity
+// (Decision 4): runDetachedEndpoint rehydrates the signed principal, so nested
+// calls authorize against the dispatcher, not a forced system context. Delivery
+// is at-most-once with no retry: targets must be idempotent.
 //
 // The route answers 202 as soon as the call is authorized and parsed; the
 // endpoint runs after the response under this invocation's waitUntil
@@ -49,12 +51,14 @@ async function detachedHandler(c) {
   }
 
   const endpointId = getPathSegments(c, '/api/detached/').join('/');
-  const { credentials, payload, principal } = parseRequestBody({ text: await c.req.text() });
+  const body = parseRequestBody({ text: await c.req.text() });
+  const { accepted } = acceptDetachedEndpoint(context, { body, endpointId });
+  if (!accepted) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+  // Logged only once the call is accepted, so a refused call is never counted as a call.
   context.logger.info({ event: 'call_detached_endpoint', endpointId });
-  return c.json(
-    acceptDetachedEndpoint(context, { credentials, endpointId, payload, principal }),
-    202
-  );
+  return c.json({ accepted }, 202);
 }
 
 export default detachedHandler;

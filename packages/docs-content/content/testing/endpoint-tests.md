@@ -255,7 +255,7 @@ test('a stub answers for the outside service', async () => {
 
 ### Secrets
 
-Real secrets are never read. When the app opens, `LOWDEFY_SECRET_*` and `CRON_SECRET` are removed from the test process's environment. Every secret the build names gets the value `test-secret-<NAME>`, so connections still pass their schema. `openTestApp({ secrets: { NAME: 'value' } })` replaces a value by name, for a routine that reads one.
+Real secrets are never read. When the app opens, `LOWDEFY_SECRET_*`, `CRON_SECRET` and `LOWDEFY_DETACHED_SECRET` are removed from the test process's environment. Every secret the build names gets the value `test-secret-<NAME>`, so connections still pass their schema. `openTestApp({ secrets: { NAME: 'value' } })` replaces a value by name, for a routine that reads one.
 
 ### System runs and races
 

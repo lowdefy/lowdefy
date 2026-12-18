@@ -27,7 +27,20 @@ const mongoUri = externalMongoUri ?? `mongodb://127.0.0.1:${mongoPort}/enrichmen
 
 const mockUrl = `http://127.0.0.1:${mockPort}`;
 const cronSecret = process.env.CRON_SECRET ?? 'enrichment-e2e-cron-secret';
+// Signs detached calls: the app has no auth, so there is no auth secret to sign them with.
+const detachedSecret =
+  process.env.LOWDEFY_DETACHED_SECRET ?? 'enrichment-e2e-detached-secret-0123456789';
 // The secret the app's e2e-only api/test endpoints require (LOWDEFY_SECRET_ENRICHMENT_E2E_SECRET).
 const e2eSecret = process.env.LOWDEFY_SECRET_ENRICHMENT_E2E_SECRET ?? 'enrichment-e2e-test-secret';
 
-export { appPort, cronSecret, e2eSecret, externalMongoUri, mockPort, mockUrl, mongoPort, mongoUri };
+export {
+  appPort,
+  cronSecret,
+  detachedSecret,
+  e2eSecret,
+  externalMongoUri,
+  mockPort,
+  mockUrl,
+  mongoPort,
+  mongoUri,
+};

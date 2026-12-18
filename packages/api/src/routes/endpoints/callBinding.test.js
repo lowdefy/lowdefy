@@ -355,7 +355,7 @@ test('a detached CallApi carries the binding and the stand-in caller to the deta
   });
   expect(result.body).toEqual({ user: null });
   await new Promise((resolve) => setImmediate(resolve));
-  const { principal } = JSON.parse(fetchMock.mock.calls[0][1].body);
+  const { principal } = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).call);
   expect(principal.system).toBe(true);
   expect(principal.organizationId).toBe('org-1');
   expect(serializer.deserialize(principal.user)).toEqual(standIn);
