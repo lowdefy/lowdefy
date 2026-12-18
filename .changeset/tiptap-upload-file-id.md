@@ -1,5 +1,6 @@
 ---
 '@lowdefy/blocks-tiptap': minor
+'@lowdefy/docs-content': patch
 ---
 
 feat(blocks-tiptap): Tiptap editors report finished uploads and store files by id
