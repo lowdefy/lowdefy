@@ -1,0 +1,37 @@
+# Copyright 2020-2026 Lowdefy, Inc
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+#     http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# TiptapInput uploading images through an upload-policy endpoint, on a page whose own config
+# uses no CallAPI and no _event: the block's meta must bring both in, also on a cold load.
+id: tiptap-input-endpoint
+type: Box
+
+blocks:
+  - id: tiptap_endpoint
+    type: TiptapInput
+    properties:
+      uploadPolicyEndpointId: image-upload-policy
+      uploadPolicyPayload:
+        noteId: n1
+      imageSrc:
+        _function:
+          __string.concat:
+            - /e2e-image/
+            - __args: 0.key
+
+  - id: tiptap_endpoint_html
+    type: Span
+    properties:
+      content:
+        _state: tiptap_endpoint.html

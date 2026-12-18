@@ -136,3 +136,35 @@ test('uses "unknown" as fieldName when instancePath is empty and no missingPrope
   });
   expect(result).toBe('Block "List" property "unknown" must NOT have fewer than 1 items.');
 });
+
+test('formats a schema errorMessage about the whole object without a field name', () => {
+  const result = formatSchemaError({
+    ajvError: {
+      keyword: 'errorMessage',
+      instancePath: '',
+      message: 'must set exactly one of uploadPolicyEndpointId or uploadPolicyRequestId',
+      params: { errors: [] },
+    },
+    pluginLabel: 'Block',
+    typeName: 'Upload',
+    fieldLabel: 'property',
+  });
+  expect(result).toBe(
+    'Block "Upload" must set exactly one of uploadPolicyEndpointId or uploadPolicyRequestId.'
+  );
+});
+
+test('formats a schema errorMessage on a field with the field name', () => {
+  const result = formatSchemaError({
+    ajvError: {
+      keyword: 'errorMessage',
+      instancePath: '/data',
+      message: 'must be an array of rows',
+      params: { errors: [] },
+    },
+    pluginLabel: 'Block',
+    typeName: 'TableLight',
+    fieldLabel: 'property',
+  });
+  expect(result).toBe('Block "TableLight" property "data" must be an array of rows.');
+});

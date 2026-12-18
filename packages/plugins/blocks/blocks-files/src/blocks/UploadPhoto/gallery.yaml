@@ -37,6 +37,15 @@
         uploadPolicyRequestId: upload_policy_request
         maxCount: 3
 
+- title: Upload Through An Endpoint
+  blocks:
+    - id: photo_policy_endpoint
+      type: UploadPhoto
+      properties:
+        uploadPolicyEndpointId: attachment-upload-policy
+        uploadPolicyPayload:
+          recordId: abc123
+
 - title: Emit File Content
   blocks:
     - id: emit_file_content

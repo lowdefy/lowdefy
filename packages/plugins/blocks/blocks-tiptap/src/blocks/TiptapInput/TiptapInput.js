@@ -20,6 +20,7 @@ import { type } from '@lowdefy/helpers';
 import { EditorContent } from '@tiptap/react';
 
 import Label from '@lowdefy/blocks-antd/blocks/Label/Label.js';
+import registerUploadPolicyEvent from '@lowdefy/blocks-files/utils/registerUploadPolicyEvent.js';
 
 import PopoverMenu from '../utils/PopoverMenu.js';
 import computeHeightStyle from '../utils/computeHeightStyle.js';
@@ -48,10 +49,13 @@ const TiptapInput = ({
     methods,
     hasDownloadRequest: !type.isNone(downloadPolicyRequestId),
     imageSrc: properties.imageSrc,
+    uploadPolicyEndpointId: properties.uploadPolicyEndpointId,
+    uploadPolicyPayload: properties.uploadPolicyPayload,
   });
 
   const disabled = properties.disabled === true || loading;
-  const uploadEnabled = !type.isNone(uploadPolicyRequestId);
+  const uploadEnabled =
+    !type.isNone(properties.uploadPolicyEndpointId) || !type.isNone(uploadPolicyRequestId);
 
   const heightStyle = computeHeightStyle({
     rows: properties.rows,
@@ -76,15 +80,10 @@ const TiptapInput = ({
         'TiptapInput property "s3PostPolicyRequestId" is deprecated. Use "uploadPolicyRequestId" instead.'
       );
     }
-    methods.registerEvent({
-      name: '__getUploadPolicy',
-      actions: [
-        {
-          id: '__getUploadPolicy',
-          type: 'Request',
-          params: [uploadPolicyRequestId],
-        },
-      ],
+    registerUploadPolicyEvent({
+      methods,
+      uploadPolicyEndpointId: properties.uploadPolicyEndpointId,
+      uploadPolicyRequestId,
     });
     if (!type.isNone(downloadPolicyRequestId)) {
       methods.registerEvent({

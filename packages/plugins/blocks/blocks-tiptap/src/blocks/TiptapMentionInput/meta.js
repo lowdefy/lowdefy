@@ -16,7 +16,8 @@
 
 export default {
   category: 'input',
-  actions: ['Request'],
+  actions: ['Request', 'CallAPI'],
+  operators: ['_event'],
   icons: ['bold', 'italic', 'strikethrough', 'highlight'],
   valueType: 'object',
   initValue: {
@@ -31,6 +32,21 @@ export default {
   },
   properties: {
     type: 'object',
+    // Reported on the property, so an operator elsewhere in the block does not hide it.
+    dependencies: {
+      uploadPolicyEndpointId: {
+        properties: {
+          uploadPolicyRequestId: {
+            not: {},
+            errorMessage: 'cannot be set with uploadPolicyEndpointId, which wins over it',
+          },
+          s3PostPolicyRequestId: {
+            not: {},
+            errorMessage: 'cannot be set with uploadPolicyEndpointId, which wins over it',
+          },
+        },
+      },
+    },
     additionalProperties: false,
     properties: {
       allowedMimeTypes: {
@@ -191,7 +207,18 @@ export default {
       uploadPolicyRequestId: {
         type: 'string',
         description:
-          'Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas). When set, images dragged or pasted into the editor are uploaded via that request.',
+          'Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas). When set, images dragged or pasted into the editor are uploaded via that request. uploadPolicyEndpointId wins over this.',
+      },
+      uploadPolicyEndpointId: {
+        type: 'string',
+        description:
+          "Id of an API endpoint that returns the upload policy. When set, images dragged or pasted into the editor are uploaded through it: the editor calls it with `{ ...uploadPolicyPayload, file: { name, lastModified, size, type, uid } }`, and its `:return` is the same descriptor an upload-policy request returns, `{ method, url, key, bucket, fields | headers }`, whose `key` imageSrc receives. Its routine can check who is asking and write a record of the file before it signs the upload. When the endpoint refuses (a `:reject` or an error), nothing is uploaded or inserted and the endpoint's message shows. Set at most one of uploadPolicyEndpointId or uploadPolicyRequestId; uploadPolicyEndpointId wins.",
+      },
+      uploadPolicyPayload: {
+        type: 'object',
+        description:
+          'Sent to the uploadPolicyEndpointId endpoint with every image, such as the record the content is for. Read when the image is pasted or dropped, so a value that resolves after the page loads is current. The editor adds `file` to it.',
+        docs: { displayType: 'yaml' },
       },
       size: {
         type: 'string',

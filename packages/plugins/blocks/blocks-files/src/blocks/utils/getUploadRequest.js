@@ -14,21 +14,47 @@
   limitations under the License.
 */
 
+import { ConfigError } from '@lowdefy/errors';
 import { type } from '@lowdefy/helpers';
 
 import getUploadPolicy from '../../utils/getUploadPolicy.js';
 import uploadFile from '../../utils/uploadFile.js';
 
-const getUploadRequest =
-  ({ methods, setFileList, setLoading = () => null }) =>
-  async ({ file }) => {
+function getUploadRequest({
+  methods,
+  properties,
+  rejectFile,
+  setFileList,
+  setLoading = () => null,
+}) {
+  return async function uploadRequest({ file }) {
     if (type.isNone(file)) {
       console.warn('File is undefined in getUploadRequest');
       return;
     }
+    setLoading(true);
+    let descriptor;
     try {
-      setLoading(true);
-      const descriptor = await getUploadPolicy({ methods, file });
+      descriptor = await getUploadPolicy({
+        methods,
+        file,
+        uploadPolicyEndpointId: properties.uploadPolicyEndpointId,
+        uploadPolicyPayload: properties.uploadPolicyPayload,
+      });
+    } catch (error) {
+      // An endpoint refusing a file is an answer, not a failure: the file leaves the list and
+      // the endpoint's message goes to onError. An endpoint that answers with no policy is a
+      // config fault, so it fails like a request does.
+      if (!type.isNone(properties.uploadPolicyEndpointId) && !(error instanceof ConfigError)) {
+        await rejectFile({ file, message: error.message });
+        setLoading(false);
+        return;
+      }
+      await setFileList({ event: 'onError', file });
+      setLoading(false);
+      throw error;
+    }
+    try {
       // Object identity comes from the descriptor top level — the PUT branch
       // has no fields object, so fields can never be the source of key/bucket.
       file.bucket = descriptor.bucket;
@@ -54,5 +80,6 @@ const getUploadRequest =
       throw error;
     }
   };
+}
 
 export default getUploadRequest;

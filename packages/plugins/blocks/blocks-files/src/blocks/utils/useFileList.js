@@ -133,6 +133,29 @@ const useFileList = ({ properties, methods, value = {} }) => {
     setValue(nextState);
     methods.setValue(nextState);
   };
+  // A file the upload-policy endpoint refused: it leaves the list, and onError carries the
+  // endpoint's message. It is taken out of the same list setFileList writes in place, since the
+  // other files of one selection share it: a copy would bring the refused file back with their
+  // next update.
+  const rejectFile = async ({ file, message }) => {
+    const { lastModified, name, size, type, uid } = file;
+    const index = state.fileList.findIndex((f) => f.uid === uid);
+    // An index of -1 would make splice drop the last file instead.
+    if (index !== -1) {
+      state.fileList.splice(index, 1);
+    }
+    const nextState = checkedValue({ file: null, fileList: state.fileList });
+    setValue(nextState);
+    methods.setValue(nextState);
+    await methods.triggerEvent({
+      name: 'onError',
+      event: {
+        file: { lastModified, name, size, status: 'error', type, uid },
+        fileList: nextState.fileList,
+        message,
+      },
+    });
+  };
   const removeFile = (file) => {
     state.fileList.splice(
       state.fileList.findIndex((f) => f.uid === file.uid),
@@ -141,7 +164,7 @@ const useFileList = ({ properties, methods, value = {} }) => {
     setValue(state);
     methods.setValue(state);
   };
-  return [state, loadFileList, setFileList, removeFile, setValue];
+  return [state, loadFileList, setFileList, removeFile, setValue, rejectFile];
 };
 
 export default useFileList;

@@ -3748,42 +3748,53 @@
         "../plugins/plugins/plugin-aws/src/blocks/S3UploadButton/meta.js",
         "../plugins/plugins/plugin-aws/src/schemas/uploadTheme.js",
         "blocks/input/S3UploadButton.yaml",
+        "blocks/input/S3UploadPolicyEndpointNote.md",
+        "blocks/input/UploadPolicyEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "06637a892726b452d811155fb34de18bd73e2944ce625578b507601339465d8e"
+      "hash": "be535147edcfd4f5c59c9132a6ee5c0694fb9b088ae2396af62951b21170d9c1"
     },
     "input-blocks/upload": {
       "files": [
         "../plugins/blocks/blocks-files/src/blocks/Upload/gallery.yaml",
         "../plugins/blocks/blocks-files/src/blocks/Upload/meta.js",
         "../plugins/blocks/blocks-files/src/schemas/showUploadList.js",
+        "../plugins/blocks/blocks-files/src/schemas/uploadPolicyEndpointProperties.js",
+        "../plugins/blocks/blocks-files/src/schemas/uploadPolicySourceSchema.js",
         "../plugins/blocks/blocks-files/src/schemas/uploadTheme.js",
         "blocks/input/Upload.yaml",
+        "blocks/input/UploadPolicyEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "c640d0b60a57aca811d5410d6ad7138ae82dfd4edc2e561b8949555df0baeedd"
+      "hash": "1687c3cd321e88f81efebd888a9fa52c013aec72691ef799b9ffec57f4943c7d"
     },
     "input-blocks/uploaddragger": {
       "files": [
         "../plugins/blocks/blocks-files/src/blocks/UploadDragger/gallery.yaml",
         "../plugins/blocks/blocks-files/src/blocks/UploadDragger/meta.js",
         "../plugins/blocks/blocks-files/src/schemas/showUploadList.js",
+        "../plugins/blocks/blocks-files/src/schemas/uploadPolicyEndpointProperties.js",
+        "../plugins/blocks/blocks-files/src/schemas/uploadPolicySourceSchema.js",
         "../plugins/blocks/blocks-files/src/schemas/uploadTheme.js",
         "blocks/input/UploadDragger.yaml",
+        "blocks/input/UploadPolicyEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "9c6bbe219928425dc96e443a38f2a02c440a69f196736f6b2ebf0a22cb0b1a28"
+      "hash": "6978b5ad0ca99832167b7b3c6e289989c8e7532173a7943f5b58e8fcd8a05f81"
     },
     "input-blocks/uploadphoto": {
       "files": [
         "../plugins/blocks/blocks-files/src/blocks/UploadPhoto/gallery.yaml",
         "../plugins/blocks/blocks-files/src/blocks/UploadPhoto/meta.js",
         "../plugins/blocks/blocks-files/src/schemas/showUploadList.js",
+        "../plugins/blocks/blocks-files/src/schemas/uploadPolicyEndpointProperties.js",
+        "../plugins/blocks/blocks-files/src/schemas/uploadPolicySourceSchema.js",
         "../plugins/blocks/blocks-files/src/schemas/uploadTheme.js",
         "blocks/input/UploadPhoto.yaml",
+        "blocks/input/UploadPolicyEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "a912183cec2c938193b6176dc1fd57421b5d1083194066a315212df9b378eceb"
+      "hash": "557f276d80c0a9c8638ab372c7764fa1428a1a6605ef377d513d07c854e90e18"
     },
     "input-blocks/s3uploaddragger": {
       "files": [
@@ -3791,9 +3802,11 @@
         "../plugins/plugins/plugin-aws/src/blocks/S3UploadDragger/meta.js",
         "../plugins/plugins/plugin-aws/src/schemas/uploadTheme.js",
         "blocks/input/S3UploadDragger.yaml",
+        "blocks/input/S3UploadPolicyEndpointNote.md",
+        "blocks/input/UploadPolicyEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "c09f692191712e6e7987b584218df8a8accdca2442a652af14f6e54a3c100f84"
+      "hash": "0b2405ae5921f14904e69c9c0970179bae700a78f926dc597b7cc28087f962a8"
     },
     "input-blocks/s3uploadphoto": {
       "files": [
@@ -3801,9 +3814,11 @@
         "../plugins/plugins/plugin-aws/src/blocks/S3UploadPhoto/meta.js",
         "../plugins/plugins/plugin-aws/src/schemas/uploadTheme.js",
         "blocks/input/S3UploadPhoto.yaml",
+        "blocks/input/S3UploadPolicyEndpointNote.md",
+        "blocks/input/UploadPolicyEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "67c02490c0f819af9702c80e8b499c2d1ecfacdfc0a2ca92b031d943926bf96f"
+      "hash": "892bf2045b36dc89d2817bbe81fa30586ce15a7951a0f07f4b668b1d9ed5fba7"
     },
     "input-blocks/selector": {
       "files": [
@@ -3910,9 +3925,10 @@
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapInput/gallery.yaml",
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapInput/meta.js",
         "blocks/input/TiptapInput.yaml",
+        "blocks/input/TiptapUploadEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "7da730fe1af0ec99d033d7ec6643bd05b760cf85516f33e473341d237716bcbb"
+      "hash": "207e59ca3c20222e916e654151e063e35ca6834419c9939d37e8b709cadee8c8"
     },
     "input-blocks/tiptapmentioninput": {
       "files": [
@@ -3920,9 +3936,10 @@
         "../plugins/blocks/blocks-tiptap/src/blocks/TiptapMentionInput/meta.js",
         "blocks/input/TiptapMentionInput.yaml",
         "blocks/input/TiptapMentionInputGuide.md",
+        "blocks/input/TiptapUploadEndpointGuide.md",
         "templates/blocks/gallery.yaml.njk"
       ],
-      "hash": "b7c12b636d9f00aae5bc6c4fa11f77999fe0083090928e644f589a48267c9067"
+      "hash": "0265bb3ffafee13908f7f6acbba9b7e2ebe43cbcc6ad32a3df7fd059ab80fad4"
     },
     "input-blocks/titleinput": {
       "files": [

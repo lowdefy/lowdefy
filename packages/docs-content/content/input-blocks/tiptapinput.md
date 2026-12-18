@@ -1,6 +1,64 @@
 # TiptapInput
 
-Rich-text editor built on TipTap. Supports bold, italic, strike-through, highlights, headings, lists, tables, links, and drag/drop or paste image uploads via a configurable upload-policy request (`uploadPolicyRequestId`) — any storage provider (S3, GCS, Azure). Configure `downloadPolicyRequestId` to resolve inserted image URLs through a download request, or `imageSrc` to save a stable app URL such as a [link endpoint](/api#link-endpoints), which lets the bucket stay private.
+Rich-text editor built on TipTap. Supports bold, italic, strike-through, highlights, headings, lists, tables, links, and drag/drop or paste image uploads via a configurable upload-policy request (`uploadPolicyRequestId`) or API endpoint (`uploadPolicyEndpointId`) — any storage provider (S3, GCS, Azure). Configure `downloadPolicyRequestId` to resolve inserted image URLs through a download request, or `imageSrc` to save a stable app URL such as a [link endpoint](/api#link-endpoints), which lets the bucket stay private.
+
+## Upload images through an endpoint
+
+Set `uploadPolicyEndpointId` to get the upload policy for pasted and dropped images from an [API endpoint](/api) instead of a request. Its routine can check who is asking and write a record of the image before it signs the upload, which a request (one connection call) cannot.
+
+When an image is pasted or dropped, the editor calls the endpoint with `{ ...uploadPolicyPayload, file: { name, lastModified, size, type, uid } }`. The endpoint's `:return` is the same descriptor an upload-policy request returns, `{ method, url, key, bucket, fields | headers }`, and `imageSrc` receives its `key`. `uploadPolicyPayload` is read when the image is pasted, so a value that resolves after the page loads is the one sent. When the endpoint refuses (a `:reject` or an error), nothing is uploaded or inserted, and the endpoint's message shows.
+
+Set at most one of `uploadPolicyEndpointId` or `uploadPolicyRequestId`; `uploadPolicyEndpointId` wins.
+
+```yaml
+- id: note_body
+  type: TiptapInput
+  properties:
+    uploadPolicyEndpointId: note-image-upload-policy
+    uploadPolicyPayload:
+      noteId:
+        _state: note._id
+    imageSrc:
+      _function:
+        __string.concat:
+          - /api/endpoints/note-image/
+          - __args: 0.key
+```
+
+```yaml
+api:
+  - id: note-image-upload-policy
+    type: Api
+    routine:
+      - id: image
+        type: MongoDBInsertOne
+        connectionId: files
+        properties:
+          doc:
+            _id:
+              _uuid: true
+            noteId:
+              _payload: noteId
+            name:
+              _payload: file.name
+            createdBy:
+              _user: id
+            created:
+              _date: now
+      - id: policy
+        type: AwsS3PresignedPostPolicy
+        connectionId: files_bucket
+        properties:
+          key:
+            _string.concat:
+              - notes/
+              - _payload: noteId
+              - /
+              - _step: image.insertedId
+          expires: 300
+      - :return:
+          _step: policy
+```
 
 ```yaml
 - id: tiptap_default
@@ -210,7 +268,9 @@ Rich-text editor built on TipTap. Supports bold, italic, strike-through, highlig
 | `imageSrc` | object | - | Optional _function that receives { key, bucket, name, type } of an uploaded image and returns the src saved for it, typically a stable app URL such as a link endpoint (/api/endpoints/&lt;endpointId>/&lt;key>) that redirects the signed-in caller to a fresh presigned URL, so the bucket can stay private. Takes precedence over downloadPolicyRequestId: when set, no download request runs. |
 | `downloadPolicyRequestId` | string | - | Id of a download request (e.g. AwsS3PresignedGetObject) used to resolve the inserted image URL after upload. Inline images persist in saved content, so the request should set public: true (and the upload request the provider public-read acl) to return a stable, non-expiring URL. Ignored when imageSrc is set, which takes precedence. When neither is set, a legacy unsigned object URL is constructed from the upload response (S3-shaped, deprecated). |
 | `s3PostPolicyRequestId` | string | - | Deprecated — use uploadPolicyRequestId instead. |
-| `uploadPolicyRequestId` | string | - | Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas). When set, images dragged or pasted into the editor are uploaded via that request and inserted as &lt;img> nodes. Leave unset to disable image uploads. |
+| `uploadPolicyRequestId` | string | - | Id of an upload-policy request (e.g. AwsS3PresignedPostPolicy, GcsSignedPostPolicy, AzureBlobUploadSas). When set, images dragged or pasted into the editor are uploaded via that request and inserted as &lt;img> nodes. Leave unset, with uploadPolicyEndpointId, to disable image uploads. uploadPolicyEndpointId wins over this. |
+| `uploadPolicyEndpointId` | string | - | Id of an API endpoint that returns the upload policy. When set, images dragged or pasted into the editor are uploaded through it: the editor calls it with `{ ...uploadPolicyPayload, file: { name, lastModified, size, type, uid } }`, and its `:return` is the same descriptor an upload-policy request returns, `{ method, url, key, bucket, fields \| headers }`, whose `key` imageSrc receives. Its routine can check who is asking and write a record of the file before it signs the upload. When the endpoint refuses (a `:reject` or an error), nothing is uploaded or inserted and the endpoint's message shows. Set at most one of uploadPolicyEndpointId or uploadPolicyRequestId; uploadPolicyEndpointId wins. |
+| `uploadPolicyPayload` | object | - | Sent to the uploadPolicyEndpointId endpoint with every image, such as the record the content is for. Read when the image is pasted or dropped, so a value that resolves after the page loads is current. The editor adds `file` to it. |
 | `size` | string | - | Label size forwarded to the Label block. Enum: `small`, `middle`, `large`. |
 | `starterKit` | object | - | Options forwarded to TipTap StarterKit (https://tiptap.dev/docs/editor/extensions/functionality/starterkit). Use this to disable bundled extensions (e.g. {heading: false, codeBlock: false}). |
 | `table` | object | - | Table extension settings. |

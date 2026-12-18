@@ -20,6 +20,24 @@ connections:
   - id: tiptap_test
     type: TestConnection
 
+api:
+  # Stands in for an app's upload-policy endpoint: it returns a policy for a key built from the
+  # payload. The spec answers the upload itself with page.route.
+  - id: image-upload-policy
+    type: Api
+    routine:
+      - :return:
+          method: PUT
+          url: /e2e-upload
+          bucket: e2e
+          key:
+            _string.concat:
+              - notes/
+              - _payload: noteId
+              - /
+              - _payload: file.name
+
 pages:
   - _ref: ../../src/blocks/TiptapInput/tests/TiptapInput.e2e.yaml
+  - _ref: ../../src/blocks/TiptapInput/tests/TiptapInputEndpoint.e2e.yaml
   - _ref: ../../src/blocks/TiptapMentionInput/tests/TiptapMentionInput.e2e.yaml

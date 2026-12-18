@@ -37,6 +37,16 @@
         uploadPolicyRequestId: upload_policy_request
         height: 30vh
 
+- title: Upload Through An Endpoint
+  blocks:
+    - id: dragger_policy_endpoint
+      type: UploadDragger
+      properties:
+        uploadPolicyEndpointId: attachment-upload-policy
+        uploadPolicyPayload:
+          recordId: abc123
+        title: Drop files to attach them to this record
+
 - title: Emit File Content
   blocks:
     - id: emit_file_content

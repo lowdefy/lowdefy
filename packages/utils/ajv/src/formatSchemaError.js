@@ -31,6 +31,13 @@ function formatSchemaError({ ajvError, pluginLabel, typeName, fieldLabel }) {
       return `${pluginLabel} "${typeName}" ${fieldLabel} "${ajvError.params.additionalProperty}" is not allowed.`;
     case 'required':
       return `${pluginLabel} "${typeName}" required ${fieldLabel} "${ajvError.params.missingProperty}" is missing.`;
+    case 'errorMessage':
+      // A schema's own message about the whole object (such as which of several properties to
+      // set) names no field.
+      if (!path) {
+        return `${pluginLabel} "${typeName}" ${ajvError.message}.`;
+      }
+      return `${pluginLabel} "${typeName}" ${fieldLabel} "${fieldName}" ${ajvError.message}.`;
     default:
       return `${pluginLabel} "${typeName}" ${fieldLabel} "${fieldName}" ${ajvError.message}.`;
   }

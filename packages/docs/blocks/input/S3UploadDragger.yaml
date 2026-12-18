@@ -32,3 +32,7 @@ _ref:
       S3UploadDragger remains as an alias so existing apps keep working.
       Drag-and-drop file upload area for AWS S3. Supports file type filtering, upload limits, custom drag zone styling, and paste-to-upload.
       Requires an `AwsS3PresignedPostPolicy` request to define the S3 upload policy.
+    guide:
+      _build.string.concat:
+        - _ref: blocks/input/UploadPolicyEndpointGuide.md
+        - _ref: blocks/input/S3UploadPolicyEndpointNote.md

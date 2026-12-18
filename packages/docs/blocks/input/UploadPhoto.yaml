@@ -25,11 +25,14 @@ _ref:
     schema: ../plugins/blocks/blocks-files/src/blocks/UploadPhoto/meta.js
     gallery: ../plugins/blocks/blocks-files/src/blocks/UploadPhoto/gallery.yaml
     note: >
-      The UploadPhoto block requires an upload-policy request (AwsS3PresignedPostPolicy, GcsSignedPostPolicy,
-      or AzureBlobUploadSas) referenced by uploadPolicyRequestId, unless emitFileContent is true.
+      The UploadPhoto block requires an upload-policy endpoint referenced by uploadPolicyEndpointId, or an
+      upload-policy request (AwsS3PresignedPostPolicy, GcsSignedPostPolicy, or AzureBlobUploadSas)
+      referenced by uploadPolicyRequestId, unless emitFileContent is true.
       The examples on this page demonstrate UI configuration only — uploads will not function without a configured storage connection.
     description: >
       Upload images to any storage provider with a picture-card interface — AWS S3 (and S3-compatible services),
       Google Cloud Storage, or Azure Blob Storage. The block calls an upload-policy request by id
-      (`uploadPolicyRequestId`) and uploads directly from the browser. Set `emitFileContent: true` to instead
+      (`uploadPolicyRequestId`), or an API endpoint (`uploadPolicyEndpointId`) whose routine can check the caller and record the file first, and uploads directly from the browser. Set `emitFileContent: true` to instead
       emit the image as a base64 payload for server-side storage through an API endpoint routine.
+    guide:
+      _ref: blocks/input/UploadPolicyEndpointGuide.md

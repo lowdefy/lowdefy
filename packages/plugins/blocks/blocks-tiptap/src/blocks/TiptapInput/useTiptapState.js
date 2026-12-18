@@ -24,9 +24,20 @@ import fileUpload from '../utils/fileUpload.js';
 // source of truth for `fileList` is the `value` prop from Lowdefy. We mirror
 // it into a ref each render so callbacks (onUpdate, insertImage) captured in
 // closures always read the current value instead of a stale render snapshot.
-function useTiptapState({ value, methods, hasDownloadRequest, imageSrc }) {
+function useTiptapState({
+  value,
+  methods,
+  hasDownloadRequest,
+  imageSrc,
+  uploadPolicyEndpointId,
+  uploadPolicyPayload,
+}) {
   const valueRef = useRef(value);
   valueRef.current = value;
+  // The editor keeps the insertImage of its first render, so the payload is read through a ref:
+  // a value that resolved after mount is the one sent when an image is pasted or dropped.
+  const uploadPolicyPayloadRef = useRef(uploadPolicyPayload);
+  uploadPolicyPayloadRef.current = uploadPolicyPayload;
 
   const turndownService = new TurndownService();
   turndownService.addRule('encodeImgUrl', {
@@ -57,7 +68,14 @@ function useTiptapState({ value, methods, hasDownloadRequest, imageSrc }) {
   };
 
   const insertImage = async (editor, file, pos) => {
-    const url = await fileUpload({ file, methods, hasDownloadRequest, imageSrc });
+    const url = await fileUpload({
+      file,
+      methods,
+      hasDownloadRequest,
+      imageSrc,
+      uploadPolicyEndpointId,
+      uploadPolicyPayload: uploadPolicyPayloadRef.current,
+    });
     // The upload is async: bail if the editor was torn down meanwhile (e.g. the
     // surrounding page navigated away before the upload resolved), otherwise the
     // chained commands run against a destroyed editor and throw.
