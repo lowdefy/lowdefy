@@ -18,6 +18,7 @@ import { useRef } from 'react';
 import TurndownService from 'turndown';
 import { type } from '@lowdefy/helpers';
 
+import fileListEntry from '../utils/fileListEntry.js';
 import fileUpload from '../utils/fileUpload.js';
 
 // Ref-tracked controller for the mention editor's value. Mirrors TiptapInput's
@@ -111,17 +112,7 @@ function useTiptapMentionState({
       ])
       .focus()
       .run();
-    const fileObj = {
-      bucket: file.bucket,
-      key: file.key,
-      lastModified: file.lastModified,
-      name: file.name,
-      size: file.size,
-      status: file.status,
-      type: file.type,
-      url,
-    };
-    emit(editor, fileObj);
+    emit(editor, fileListEntry({ file, url }));
   };
 
   return { emit, insertImage };
