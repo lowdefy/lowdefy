@@ -58,7 +58,9 @@ test('imageSrc sets the inserted src and no download request runs', async () => 
     type: 'image/png',
   });
   expect(mockUploadFile).toHaveBeenCalled();
-  expect(methods.triggerEvent).not.toHaveBeenCalled();
+  expect(methods.triggerEvent).not.toHaveBeenCalledWith(
+    expect.objectContaining({ name: '__getDownloadPolicy' })
+  );
 });
 
 test('imageSrc that returns no string throws', async () => {
@@ -85,7 +87,9 @@ test('with neither imageSrc nor a download request the legacy object URL is used
   const methods = createMethods();
   const src = await fileUpload({ file: { name: 'x.png' }, methods, hasDownloadRequest: false });
   expect(src).toBe('https://files.s3.amazonaws.com/log-events/2024/x y+z.png');
-  expect(methods.triggerEvent).not.toHaveBeenCalled();
+  expect(methods.triggerEvent).not.toHaveBeenCalledWith(
+    expect.objectContaining({ name: '__getDownloadPolicy' })
+  );
 });
 
 test('imageSrc that is not a function throws before the upload', async () => {
@@ -139,4 +143,41 @@ test('when the upload-policy endpoint refuses, nothing is uploaded and its messa
     })
   ).rejects.toThrow('You cannot add images here.');
   expect(mockUploadFile).not.toHaveBeenCalled();
+});
+
+test('a descriptor id is passed to imageSrc and set on the file', async () => {
+  mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
+  const methods = createMethods();
+  const file = { name: 'x.png', type: 'image/png', size: 4 };
+  const imageSrc = vi.fn(({ id }) => `/api/endpoints/files/file/${id}`);
+  const src = await fileUpload({ file, methods, hasDownloadRequest: false, imageSrc });
+  expect(src).toBe('/api/endpoints/files/file/file-1');
+  expect(file.id).toBe('file-1');
+  expect(imageSrc).toHaveBeenCalledWith({
+    id: 'file-1',
+    key: 'log-events/2024/x y+z.png',
+    bucket: 'files',
+    name: 'x.png',
+    type: 'image/png',
+  });
+});
+
+test('without a descriptor id the file gets none', async () => {
+  const file = { name: 'x.png', type: 'image/png', size: 4 };
+  await fileUpload({
+    file,
+    methods: createMethods(),
+    hasDownloadRequest: false,
+    imageSrc: () => '/x.png',
+  });
+  expect(file).not.toHaveProperty('id');
+});
+
+test('a failed upload throws and runs no event', async () => {
+  mockUploadFile.mockRejectedValue(new Error('Upload failed.'));
+  const methods = createMethods();
+  await expect(
+    fileUpload({ file: { name: 'x.png' }, methods, hasDownloadRequest: false })
+  ).rejects.toThrow('Upload failed.');
+  expect(methods.triggerEvent).not.toHaveBeenCalled();
 });

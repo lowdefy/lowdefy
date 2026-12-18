@@ -73,3 +73,30 @@ blocks:
     properties:
       content:
         _state: tiptap_upload.html
+
+  # The upload endpoint returns a file record id; onUpload confirms it on another endpoint.
+  - id: tiptap_upload_id
+    type: TiptapInput
+    properties:
+      uploadPolicyEndpointId: image-upload-policy-with-id
+      imageSrc:
+        _function:
+          __string.concat:
+            - /e2e-file/
+            - __args: 0.id
+    events:
+      onUpload:
+        - id: confirm_upload
+          type: CallAPI
+          params:
+            endpointId: confirm_upload
+            payload:
+              file_id:
+                _event: file.id
+
+  - id: tiptap_upload_id_files
+    type: Span
+    properties:
+      content:
+        _json.stringify:
+          - _state: tiptap_upload_id.fileList

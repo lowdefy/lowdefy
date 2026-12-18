@@ -27,7 +27,8 @@ import uploadFile from '@lowdefy/blocks-files/utils/uploadFile.js';
 // such as a link endpoint that redirects the signed-in caller to a fresh
 // presigned URL, which lets the bucket stay private. imageSrc takes precedence:
 // when it is set, no download request runs. With neither, the legacy unsigned
-// object URL is used (S3-shaped, deprecated).
+// object URL is used (S3-shaped, deprecated). A failed upload throws, so the caller inserts and
+// stores nothing.
 async function fileUpload({
   file,
   methods,
@@ -54,16 +55,26 @@ async function fileUpload({
   });
   file.bucket = descriptor.bucket;
   file.key = descriptor.key;
+  // An upload endpoint that keeps a record per file returns its id, which the editor then stores
+  // and reports in place of a copy of the upload's details.
+  const hasId = !type.isNone(descriptor.id);
+  if (hasId) {
+    file.id = descriptor.id;
+  }
 
   await uploadFile({ descriptor, file });
 
   if (type.isFunction(imageSrc)) {
-    const src = imageSrc({
+    const srcArgs = {
       key: descriptor.key,
       bucket: descriptor.bucket,
       name: file.name,
       type: file.type,
-    });
+    };
+    if (hasId) {
+      srcArgs.id = descriptor.id;
+    }
+    const src = imageSrc(srcArgs);
     if (!type.isString(src) || src === '') {
       throw new Error(
         `Tiptap "imageSrc" must return a non-empty string. Received ${JSON.stringify(src)}.`

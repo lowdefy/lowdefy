@@ -306,6 +306,8 @@ imageSrc:
 
 Encode the key, so a file name with `#`, `?` or `%` stays one path. The endpoint receives it decoded.
 
+An app that keeps a record per file can link by the record's id instead: when the upload policy returns an `id`, `imageSrc` receives it, the editor stores `{ file_id, url }`, and its `onUpload` event fires once per file to confirm the upload. See [Keeping a record of each pasted image](/TiptapInput) on the editor's page.
+
 ## Webhook Endpoints
 
 An endpoint with `webhook: true` is a receiver for third-party webhooks (AWS SNS, Azure Event Grid, Stripe, GitHub, ...). It is served on the same `POST /api/endpoints/<endpointId>` URL as every other endpoint, but the request is handled raw:

@@ -1,6 +1,3 @@
-/**
- * @vitest-environment jsdom
- */
 /*
   Copyright 2020-2026 Lowdefy, Inc
 
@@ -16,6 +13,10 @@
   See the License for the specific language governing permissions and
   limitations under the License.
 */
+
+/**
+ * @vitest-environment jsdom
+ */
 
 import { vi, afterEach, beforeEach, describe, expect, test } from 'vitest';
 
@@ -70,7 +71,7 @@ function createEditor(content = '', properties = {}) {
 const imageSrc = () => STABLE_SRC;
 
 function createMethods() {
-  return { setValue: vi.fn(), triggerEvent: vi.fn() };
+  return { setValue: vi.fn(), triggerEvent: vi.fn(async () => ({ success: true })) };
 }
 
 const file = { name: 'photo.png', type: 'image/png', size: 4 };

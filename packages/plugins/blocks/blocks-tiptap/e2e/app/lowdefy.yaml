@@ -36,6 +36,8 @@ api:
               - _payload: noteId
               - /
               - _payload: file.name
+  - _ref: ../../src/blocks/TiptapInput/tests/upload_policy_with_id_endpoint.yaml
+  - _ref: ../../src/blocks/TiptapInput/tests/confirm_upload_endpoint.yaml
 
 pages:
   - _ref: ../../src/blocks/TiptapInput/tests/TiptapInput.e2e.yaml

@@ -18,7 +18,9 @@ import { useRef } from 'react';
 import TurndownService from 'turndown';
 import { type } from '@lowdefy/helpers';
 
+import fileListEntry from '../utils/fileListEntry.js';
 import fileUpload from '../utils/fileUpload.js';
+import triggerOnUpload from '../utils/triggerOnUpload.js';
 
 // Ref-tracked controller for the editor's value. No useState — the only
 // source of truth for `fileList` is the `value` prop from Lowdefy. We mirror
@@ -80,6 +82,8 @@ function useTiptapState({
     // surrounding page navigated away before the upload resolved), otherwise the
     // chained commands run against a destroyed editor and throw.
     if (editor.isDestroyed) return;
+    await triggerOnUpload({ methods, file });
+    if (editor.isDestroyed) return;
     // An imageSrc src can answer only once the content is saved, so show the image from the
     // chosen file until then (see buildExtensions). Download-policy and legacy srcs load at once.
     if (type.isFunction(imageSrc)) {
@@ -102,17 +106,7 @@ function useTiptapState({
       ])
       .focus()
       .run();
-    const fileObj = {
-      bucket: file.bucket,
-      key: file.key,
-      lastModified: file.lastModified,
-      name: file.name,
-      size: file.size,
-      status: file.status,
-      type: file.type,
-      url,
-    };
-    emit(editor, fileObj);
+    emit(editor, fileListEntry({ file, url }));
   };
 
   return { emit, insertImage };

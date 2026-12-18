@@ -114,3 +114,57 @@ test.describe('TiptapInput image preview', () => {
     await expect(savedHtml).not.toContainText('blob:');
   });
 });
+
+async function pasteImage(editor, name) {
+  await editor.evaluate(async (element, fileName) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 100;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#1677ff';
+    context.fillRect(0, 0, 160, 100);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([blob], fileName, { type: 'image/png' }));
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+    );
+  }, name);
+}
+
+// An upload endpoint that returns a file record id: onUpload confirms each upload on an endpoint,
+// and the value stores a reference to the record instead of the upload's details.
+test.describe('TiptapInput upload by file id', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/e2e-upload', (route) => route.fulfill({ status: 200 }));
+    await page.route('**/e2e-file/**', (route) => route.fulfill({ status: 404 }));
+    await navigateToTestPage(page, 'tiptap-input');
+  });
+
+  test('onUpload calls the confirm endpoint once per pasted image', async ({ page }) => {
+    const confirmed = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/endpoints/confirm_upload')) {
+        confirmed.push(request.postDataJSON().payload.file_id);
+      }
+    });
+    const editor = editorLocator(page, 'tiptap_upload_id');
+    await editor.click();
+
+    await pasteImage(editor, 'first.png');
+    await expect(editor.locator('img')).toHaveCount(1);
+    await pasteImage(editor, 'second.png');
+    await expect(editor.locator('img')).toHaveCount(2);
+
+    // onUpload is awaited before each image is inserted, so both confirms have been sent once both
+    // images show.
+    expect(confirmed).toEqual(['file-first.png', 'file-second.png']);
+    const files = page.locator('#tiptap_upload_id_files');
+    await expect
+      .poll(async () => JSON.parse(await files.textContent()))
+      .toEqual([
+        { file_id: 'file-first.png', url: '/e2e-file/file-first.png' },
+        { file_id: 'file-second.png', url: '/e2e-file/file-second.png' },
+      ]);
+  });
+});
