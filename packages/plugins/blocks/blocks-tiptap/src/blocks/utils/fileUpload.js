@@ -27,8 +27,8 @@ import uploadFile from '@lowdefy/blocks-files/utils/uploadFile.js';
 // such as a link endpoint that redirects the signed-in caller to a fresh
 // presigned URL, which lets the bucket stay private. imageSrc takes precedence:
 // when it is set, no download request runs. With neither, the legacy unsigned
-// object URL is used (S3-shaped, deprecated). A failed upload throws before onUpload fires, so the
-// caller inserts and stores nothing.
+// object URL is used (S3-shaped, deprecated). A failed upload throws, so the caller inserts and
+// stores nothing.
 async function fileUpload({
   file,
   methods,
@@ -63,20 +63,6 @@ async function fileUpload({
   }
 
   await uploadFile({ descriptor, file });
-
-  // Fired before the image is inserted, so an app can confirm the upload (such as marking its
-  // file record no longer pending) before the content that refers to it is saved.
-  const uploaded = {
-    key: descriptor.key,
-    bucket: descriptor.bucket,
-    name: file.name,
-    type: file.type,
-    size: file.size,
-  };
-  if (hasId) {
-    uploaded.id = descriptor.id;
-  }
-  await methods.triggerEvent({ name: 'onUpload', event: { file: uploaded } });
 
   if (type.isFunction(imageSrc)) {
     const srcArgs = {

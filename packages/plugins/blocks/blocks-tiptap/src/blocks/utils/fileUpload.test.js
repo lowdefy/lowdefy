@@ -143,8 +143,9 @@ test('when the upload-policy endpoint refuses, nothing is uploaded and its messa
     })
   ).rejects.toThrow('You cannot add images here.');
   expect(mockUploadFile).not.toHaveBeenCalled();
+});
 
-test('a descriptor id is passed to imageSrc and onUpload, and set on the file', async () => {
+test('a descriptor id is passed to imageSrc and set on the file', async () => {
   mockGetUploadPolicy.mockResolvedValue({ ...descriptor, id: 'file-1' });
   const methods = createMethods();
   const file = { name: 'x.png', type: 'image/png', size: 4 };
@@ -159,57 +160,20 @@ test('a descriptor id is passed to imageSrc and onUpload, and set on the file', 
     name: 'x.png',
     type: 'image/png',
   });
-  expect(methods.triggerEvent).toHaveBeenCalledTimes(1);
-  expect(methods.triggerEvent).toHaveBeenCalledWith({
-    name: 'onUpload',
-    event: {
-      file: {
-        id: 'file-1',
-        key: 'log-events/2024/x y+z.png',
-        bucket: 'files',
-        name: 'x.png',
-        type: 'image/png',
-        size: 4,
-      },
-    },
-  });
 });
 
-test('without a descriptor id, onUpload carries no id and the file gets none', async () => {
-  const methods = createMethods();
+test('without a descriptor id the file gets none', async () => {
   const file = { name: 'x.png', type: 'image/png', size: 4 };
-  await fileUpload({ file, methods, hasDownloadRequest: false, imageSrc: () => '/x.png' });
+  await fileUpload({
+    file,
+    methods: createMethods(),
+    hasDownloadRequest: false,
+    imageSrc: () => '/x.png',
+  });
   expect(file).not.toHaveProperty('id');
-  expect(methods.triggerEvent).toHaveBeenCalledWith({
-    name: 'onUpload',
-    event: {
-      file: {
-        key: 'log-events/2024/x y+z.png',
-        bucket: 'files',
-        name: 'x.png',
-        type: 'image/png',
-        size: 4,
-      },
-    },
-  });
 });
 
-test('onUpload fires after the upload and before the download request', async () => {
-  const methods = createMethods();
-  const order = [];
-  mockUploadFile.mockImplementation(async () => order.push('upload'));
-  methods.triggerEvent.mockImplementation(async ({ name }) => {
-    order.push(name);
-    return {
-      success: true,
-      responses: { __getDownloadPolicy: { response: ['https://files.test/presigned'] } },
-    };
-  });
-  await fileUpload({ file: { name: 'x.png' }, methods, hasDownloadRequest: true });
-  expect(order).toEqual(['upload', 'onUpload', '__getDownloadPolicy']);
-});
-
-test('a failed upload throws and does not fire onUpload', async () => {
+test('a failed upload throws and runs no event', async () => {
   mockUploadFile.mockRejectedValue(new Error('Upload failed.'));
   const methods = createMethods();
   await expect(
