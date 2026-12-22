@@ -43,10 +43,10 @@ The `OpenAIAgent` supports all [common agent properties](/agents-introduction) p
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `reasoningEffort` | string | Reasoning effort for reasoning models (o3, o4-mini): `'none'`, `'minimal'`, `'low'`, `'medium'`, `'high'`, or `'xhigh'`. |
+| `reasoningEffort` | string | Reasoning effort for reasoning models (o3, gpt-5.6-terra): `'none'`, `'minimal'`, `'low'`, `'medium'`, `'high'`, or `'xhigh'`. |
 | `reasoningSummary` | string | Reasoning summary mode: `'auto'` or `'detailed'`. |
 
-> `reasoningEffort` and `reasoningSummary` only apply to OpenAI reasoning models (o3, o4-mini). They are ignored for standard models like gpt-4o.
+> `reasoningEffort` and `reasoningSummary` only apply to OpenAI reasoning models (o3, gpt-5.6-terra). They are ignored for standard models like gpt-4o.
 
 ###### Standard model:
 ```yaml
@@ -72,7 +72,7 @@ agents:
     type: OpenAIAgent
     connectionId: openai
     properties:
-      model: o4-mini
+      model: gpt-5.6-terra
       reasoningEffort: high
       reasoningSummary: detailed
       instructions: |
