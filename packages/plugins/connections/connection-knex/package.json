@@ -48,7 +48,7 @@
     "@lowdefy/helpers": "8.0.0",
     "better-sqlite3": "13.0.3",
     "knex": "3.3.0",
-    "mysql2": "3.24.6",
+    "mysql2": "3.25.0",
     "pg": "8.23.1",
     "tedious": "20.3.8"
   },
