@@ -66,7 +66,7 @@ export default {
     reasoningEffort: {
       type: 'string',
       enum: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'],
-      description: 'Reasoning effort level for reasoning models (e.g. o3, o4-mini).',
+      description: 'Reasoning effort level for reasoning models (e.g. o3, gpt-5.6-terra).',
       errorMessage: {
         type: 'OpenAIAgent agent property "reasoningEffort" should be a string.',
         enum: 'OpenAIAgent agent property "reasoningEffort" should be one of "none", "minimal", "low", "medium", "high", "xhigh".',
