@@ -53,6 +53,43 @@ test.describe('Interval source', () => {
     expect(connections).toHaveLength(2);
   });
 
+  test('a page hidden for 3 minutes disconnects, and resubscribes when it is shown', async ({
+    page,
+  }) => {
+    const connections = [];
+    await page.routeWebSocket(/\/api\/websocket/, (ws) => {
+      ws.connectToServer();
+      connections.push(ws);
+    });
+    await page.clock.install();
+    await navigateToTestPage(page, 'interval');
+    await expect(getBlock(page, 'subscribed_status')).toHaveText('connected');
+
+    // Playwright keeps every page visible, so the test reports the change as the browser would.
+    const setVisibility = (visibilityState) =>
+      page.evaluate((state) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, visibilityState);
+    await setVisibility('hidden');
+    await page.clock.fastForward('02:50');
+    await expect(getBlock(page, 'subscribed_status')).toHaveText('connected');
+    await page.clock.fastForward('00:10');
+    await expect(getBlock(page, 'subscribed_status')).toHaveText('waiting');
+    await page.clock.fastForward('10:00');
+    await expect(getBlock(page, 'subscribed_status')).toHaveText('waiting');
+    expect(connections).toHaveLength(1);
+    const countWhilePaused = readCount(await getBlock(page, 'tick_count').textContent());
+
+    await setVisibility('visible');
+    await expect(getBlock(page, 'subscribed_status')).toHaveText('connected');
+    await expect(getBlock(page, 'resubscribed_status')).toHaveText('resubscribed:true');
+    await expect
+      .poll(async () => readCount(await getBlock(page, 'tick_count').textContent()))
+      .toBeGreaterThan(countWhilePaused);
+    expect(connections).toHaveLength(2);
+  });
+
   test('channel state resets and resubscribes after navigating away and back', async ({ page }) => {
     await navigateToTestPage(page, 'interval');
     await expect(getBlock(page, 'last_tick')).not.toHaveText('tick:none', { timeout: 10000 });

@@ -9,6 +9,7 @@ Pages subscribe to websocket channels with the `subscriptions` key. The engine s
 - `events: object`: Actions for `onMessage`, `onSubscribe` and `onError`.
 - `client.maxMessages: number`: How many messages to retain in `messages` (default 100, oldest dropped first).
 - `client.throttleRender: number`: Minimum milliseconds between renders while messages stream in (default 250, minimum 100).
+- `client.pauseWhenHidden: boolean`: Close the connection when the page has been hidden for 3 minutes, and resubscribe when it is shown again (default `true`). Set `false` for a channel that must be heard while hidden. See [Hidden Tabs](#hidden-tabs).
 - `client.subscribeOnMount: boolean`: Subscribe when the page mounts (default `true`). Set `false` to open the channel only with the [`Subscribe`](/websocket-publish) action.
 
 ## Reacting to Messages
@@ -52,7 +53,7 @@ events:
           _event: messages # array of message payloads in this batch
 ```
 
-`onSubscribe` fires when the server acknowledges the subscription, again after an automatic reconnect, and again when the channel's source is back after an outage. `_event: resubscribed` says which: `false` when it answers the page's own subscribe (on mount, or a `Subscribe` action, including one with a new payload), and `true` after a reconnect or an outage, when the page was subscribed before the gap. A first subscribe that timed out on a dying connection and is acknowledged after the reconnect is `true`. `onError` fires with `_event: message` when the channel errors.
+`onSubscribe` fires when the server acknowledges the subscription, again after an automatic reconnect (including the one when a [hidden tab](#hidden-tabs) is shown again), and again when the channel's source is back after an outage. `_event: resubscribed` says which: `false` when it answers the page's own subscribe (on mount, or a `Subscribe` action, including one with a new payload), and `true` after a reconnect or an outage, when the page was subscribed before the gap. A first subscribe that timed out on a dying connection and is acknowledged after the reconnect is `true`. `onError` fires with `_event: message` when the channel errors.
 
 ## When the Source Fails
 
@@ -81,6 +82,27 @@ subscriptions:
 ```
 
 The server reports the outage's first failure as an error, to the log and Sentry, and each further failed restart as a warning.
+
+## Hidden Tabs
+
+A page that has been hidden for 3 minutes closes its connection, since an open connection keeps a serverless function running. Hidden means the tab is in the background, the window is minimised or fully covered, or a phone app is not in front. A window that is still on screen but has lost focus is not hidden.
+
+- While paused, no messages arrive and `_websocket: <id>.connected` is `false`. `onError` does not fire. The messages already received stay on the page.
+- When the page is shown again, the client reconnects at once and resubscribes every channel. `onSubscribe` fires with `_event: resubscribed` set to `true`. Messages sent while the page was paused are not delivered, so refetch there, as in the [example above](#when-the-source-fails).
+- A [`Publish`](/websocket-publish) or `Subscribe` action that runs while the page is paused reconnects first, so it works as usual. The page pauses again 3 minutes later. A publish that is waiting for its answer is never cut off by a pause.
+
+If the page already refetches in its `onVisible` event, a page that was paused refetches twice when it is shown, once for each event. Keep the `onSubscribe` refetch: it runs after the channel is listening, so nothing falls in the gap.
+
+Set `client.pauseWhenHidden: false` when `onMessage` must run while nobody is looking at the page, for example to raise a desktop notification, play a sound or count unread messages in the tab title:
+
+```yaml
+subscriptions:
+  - websocketId: my_notifications
+    client:
+      pauseWhenHidden: false
+```
+
+All channels on a page share one connection, so one subscription with `pauseWhenHidden: false` keeps every channel on that page connected, for as long as the tab is open. On Vercel that is function time for every hidden tab, so set it only where it is needed.
 
 ## Reading Channel State with `_websocket`
 

@@ -45,6 +45,10 @@ When the page loads, the client opens a websocket connection, subscribes to `tic
 
 If the connection drops — a deploy, a network blip, or a serverless function reaching its time limit — the client reconnects with backoff and resubscribes automatically. Channel state on the page is preserved across reconnects. On Vercel the server closes each connection 5 seconds before the function's `maxDuration`, so the client reconnects at once instead of noticing the dead connection about 10 seconds late.
 
+### Hidden Tabs
+
+While a tab is open, its connection keeps the server busy: on Vercel the function runs, and is billed, for as long as any tab is connected. So when a page has been hidden for 3 minutes, because its tab is in the background, its window is minimised or fully covered, or a phone app is not in front, the client closes the connection. It reconnects and resubscribes as soon as the page is shown again. Messages sent in between are not delivered, so [refetch in `onSubscribe`](/websocket-subscriptions#hidden-tabs). A page that must hear messages while hidden, to raise a notification for example, sets `client.pauseWhenHidden: false` on that subscription.
+
 ## Websocket Definition
 
 Websockets are defined in the top-level `websockets` array:

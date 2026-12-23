@@ -19,9 +19,14 @@ import { ServiceError } from '@lowdefy/errors';
 import { type } from '@lowdefy/helpers';
 
 import getAuthorizationHeaders from '../auth/getAuthorizationHeaders.js';
+import createHiddenWatcher from './createHiddenWatcher.js';
 
 const ACK_TIMEOUT_MS = 10 * 1000;
 const IDLE_CLOSE_GRACE_MS = 5 * 1000;
+// An open connection keeps a serverless function running, and billed, for as
+// long as it lasts, so a tab nobody is looking at gives its connection up. Long
+// enough that switching between tabs does not cost a reconnect each time.
+const HIDDEN_PAUSE_MS = 3 * 60 * 1000;
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_CAP_MS = 15 * 1000;
 // A connection that stays open this long resets the reconnect backoff. A
@@ -40,17 +45,19 @@ const CALLER_CHANGE_REPEAT_MS = 30 * 1000;
 // One websocket per browser tab, shared by all channels, created lazily on
 // the first subscribe or publish. Connections are ephemeral in production
 // (serverless platforms close them at function max duration), so reconnect
-// with backoff and resubscribe is the steady state, not an edge case.
+// with backoff and resubscribe is the steady state, not an edge case. The
+// connection is also closed while the page has been hidden for a while (pause),
+// and opened again when it is shown.
 // The host gives the WebSocket constructor and turns the API path into the
 // socket's URL.
 function createWebSocketClient(lowdefy) {
   const { host } = lowdefy._internal;
 
-  // websocketId → { websocketId, payload, handlers, requestId, ackTimer, pending }
+  // websocketId → { websocketId, payload, handlers, pauseWhenHidden, requestId, ackTimer, pending }
   // requestId names the last subscribe frame sent, which the server echoes in
   // its reply. ackTimer runs while that frame waits for its ack. pending holds
   // the subscribe promise's { resolve, reject } until the first ack, then is
-  // null.
+  // null. pauseWhenHidden false keeps the connection open on a hidden page.
   const subscriptions = new Map();
   // requestId → { frame, sent, resolve, reject, timer } for publishes waiting
   // for their ack. A publish made while disconnected is sent when the
@@ -68,11 +75,21 @@ function createWebSocketClient(lowdefy) {
   let openedAt = null;
   let reconnectingAfterCallerChange = false;
   // Whether the next handshake of a host that signs it with subprotocols asks
-  // for a new session first: set by a close for a caller change
-  // (createSocketWithProtocols).
+  // for a new session first: set by a close for a caller change, and after a
+  // pause, which such a close can not reach (createSocketWithProtocols).
   let renewBeforeConnect = false;
+  // Whether the connection is given up because the page is hidden. The
+  // subscriptions stay in the map, and connect() ends the pause.
+  let paused = false;
   let publishCounter = 0;
   let subscribeCounter = 0;
+
+  const hiddenWatcher = createHiddenWatcher({
+    getDocument: () => host.globals.document,
+    hiddenMs: HIDDEN_PAUSE_MS,
+    onHidden: pause,
+    onVisible: resume,
+  });
 
   function url() {
     return host.websocketUrl(`${lowdefy.apiBase ?? ''}/api/websocket`);
@@ -97,8 +114,9 @@ function createWebSocketClient(lowdefy) {
   //
   // The host keeps the session current itself: it gives a new one when the one
   // it holds has reached its expiry. renew asks for a new session whatever the
-  // expiry, and is set only after the server closed the connection for a
-  // caller change, which is how it ends a socket whose session is gone. A
+  // expiry. It is set after the server closed the connection for a caller
+  // change, which is how it ends a socket whose session is gone, and once after
+  // a pause, since the session may have ended with no socket to say so. A
   // connection that never opened says nothing about the session (a browser
   // does not say why a handshake failed), so it asks for none: an app whose
   // socket cannot open would otherwise have a new session minted for every
@@ -107,6 +125,9 @@ function createWebSocketClient(lowdefy) {
     const renew = renewBeforeConnect;
     renewBeforeConnect = false;
     const protocols = await host.websocketProtocols({ renew });
+    if (paused) {
+      throw new ServiceError('Page is hidden.', { service: 'WebSocket' });
+    }
     return new host.WebSocket(url(), protocols);
   }
 
@@ -131,6 +152,15 @@ function createWebSocketClient(lowdefy) {
     socket.close();
   }
 
+  // Closes the open connection for good: no reconnect follows.
+  function closeConnection() {
+    clearTimeout(stableTimer);
+    reconnectingAfterCallerChange = false;
+    closeFinishedSocket();
+    socket = null;
+    openPromise = null;
+  }
+
   function scheduleIdleClose() {
     clearIdleTimer();
     if (!isIdle()) {
@@ -138,12 +168,16 @@ function createWebSocketClient(lowdefy) {
     }
     // Grace period so rapid page navigation doesn't thrash connections.
     idleTimer = setTimeout(() => {
-      if (isIdle() && socket) {
-        clearTimeout(stableTimer);
-        reconnectingAfterCallerChange = false;
-        closeFinishedSocket();
-        socket = null;
-        openPromise = null;
+      if (!isIdle()) {
+        return;
+      }
+      if (socket) {
+        closeConnection();
+      }
+      // A connection still opening schedules this again once it is open.
+      if (!openPromise) {
+        hiddenWatcher.stop();
+        paused = false;
       }
     }, IDLE_CLOSE_GRACE_MS);
   }
@@ -329,10 +363,7 @@ function createWebSocketClient(lowdefy) {
     }
   }
 
-  function handleClose(event) {
-    socket = null;
-    openPromise = null;
-    clearTimeout(stableTimer);
+  function markDisconnected() {
     subscriptions.forEach((subscription) => {
       // A resubscribe lost with the connection is sent again, with a new ack
       // timer, when the connection reopens. A subscribe whose caller still
@@ -342,7 +373,50 @@ function createWebSocketClient(lowdefy) {
       }
       subscription.handlers.onDisconnected();
     });
-    if (subscriptions.size === 0 && !hasUnsentPublishes()) {
+  }
+
+  // A caller waiting for an ack is answered before the connection is given up,
+  // so a pause never drops a publish or fails a subscribe.
+  function canPause() {
+    return (
+      pendingPublishes.size === 0 &&
+      [...subscriptions.values()].every(
+        (subscription) => subscription.pauseWhenHidden && !subscription.pending
+      )
+    );
+  }
+
+  function pause() {
+    if (!canPause()) {
+      hiddenWatcher.restart();
+      return;
+    }
+    paused = true;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    if (socket) {
+      closeConnection();
+      markDisconnected();
+    }
+  }
+
+  function resume() {
+    if (!paused) {
+      return;
+    }
+    if (subscriptions.size === 0) {
+      paused = false;
+      return;
+    }
+    connect();
+  }
+
+  function handleClose(event) {
+    socket = null;
+    openPromise = null;
+    clearTimeout(stableTimer);
+    markDisconnected();
+    if (paused || (subscriptions.size === 0 && !hasUnsentPublishes())) {
       return;
     }
     // A caller change is not a failing server, so the first reconnect after
@@ -369,10 +443,22 @@ function createWebSocketClient(lowdefy) {
   }
 
   function connect() {
+    hiddenWatcher.start();
+    // The page was shown, or a hidden page subscribed or published: it gets a
+    // connection now, and a hidden page is paused again after another wait.
+    if (paused) {
+      paused = false;
+      reconnectAttempt = 0;
+      renewBeforeConnect = true;
+      hiddenWatcher.restart();
+    }
     if (openPromise) {
       return openPromise;
     }
     clearIdleTimer();
+    // This connection takes the place of a reconnect still waiting its turn.
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
     openPromise = new Promise((resolve, reject) => {
       function failConnect() {
         openPromise = null;
@@ -381,6 +467,12 @@ function createWebSocketClient(lowdefy) {
       function attach(ws) {
         ws.onopen = () => {
           socket = ws;
+          // Paused while the connection was opening.
+          if (paused) {
+            closeConnection();
+            resolve();
+            return;
+          }
           openedAt = Date.now();
           stableTimer = setTimeout(() => {
             reconnectAttempt = 0;
@@ -396,7 +488,7 @@ function createWebSocketClient(lowdefy) {
           let frame;
           try {
             frame = JSON.parse(event.data);
-          } catch (e) {
+          } catch (_) {
             return;
           }
           handleFrame(frame);
@@ -428,7 +520,7 @@ function createWebSocketClient(lowdefy) {
     return openPromise;
   }
 
-  function subscribe({ handlers, payload, websocketId }) {
+  function subscribe({ handlers, pauseWhenHidden = true, payload, websocketId }) {
     clearIdleTimer();
     const previous = subscriptions.get(websocketId);
     if (previous) {
@@ -439,6 +531,7 @@ function createWebSocketClient(lowdefy) {
         websocketId,
         payload,
         handlers,
+        pauseWhenHidden,
         ackTimer: null,
         pending: { resolve, reject },
       };

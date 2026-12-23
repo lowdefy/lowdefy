@@ -102,6 +102,15 @@ function buildSubscription({ subscription, pageContext }) {
       { received: subscription.client.subscribeOnMount, configKey }
     );
   }
+  if (type.isNone(subscription.client.pauseWhenHidden)) {
+    subscription.client.pauseWhenHidden = true;
+  }
+  if (!type.isBoolean(subscription.client.pauseWhenHidden)) {
+    throw new ConfigError(
+      `Subscription "${subscription.websocketId}" at page "${pageId}" client.pauseWhenHidden should be a boolean.`,
+      { received: subscription.client.pauseWhenHidden, configKey }
+    );
+  }
 
   if (type.isNone(subscription.events)) {
     subscription.events = {};

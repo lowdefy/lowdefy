@@ -160,6 +160,7 @@ function buildSubscription(subscription) {
     ...subscription,
     client: {
       maxMessages: 100,
+      pauseWhenHidden: true,
       subscribeOnMount: true,
       throttleRender: 250,
       ...subscription.client,
