@@ -180,6 +180,7 @@ class WebSockets {
     try {
       await this.client().subscribe({
         websocketId,
+        pauseWhenHidden: config.client?.pauseWhenHidden ?? true,
         payload: serializedPayload,
         handlers: {
           onConnected: ({ resubscribed }) => {

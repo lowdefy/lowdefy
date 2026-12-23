@@ -123,9 +123,10 @@ _ref:
 
                 ### Vercel
 
-                Websockets use Vercel's native WebSocket support for Node.js functions on Fluid compute — deploy the same project, no configuration. Two platform behaviors to know:
+                Websockets use Vercel's native WebSocket support for Node.js functions on Fluid compute — deploy the same project, no configuration. Three behaviors to know:
 
                 - Connections close when a function reaches its `maxDuration`. The server closes each connection 5 seconds before then (at half the limit when it is under 10 seconds), and the Lowdefy client reconnects and resubscribes at once. Changes a source publishes during the reconnect are not delivered; raise `maxDuration` to reduce reconnect frequency on websocket-heavy apps.
+                - An open connection keeps its function running and billed. A page that has been hidden for 3 minutes therefore closes its connection until it is shown again. See [Hidden Tabs](/websocket-subscriptions#hidden-tabs).
                 - Under load, Vercel may run multiple instances of your app. Server-driven sources run per instance, so every subscriber receives every source message regardless of which instance they land on. Client publishes, however, reach subscribers connected to the same instance. For chat-style apps at multi-instance scale, a cross-instance pubsub adapter is on the roadmap.
 
                 ### Self-Hosted

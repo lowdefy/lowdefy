@@ -2472,6 +2472,12 @@ export default {
                 type: 'Subscription "client.throttleRender" should be a number.',
               },
             },
+            pauseWhenHidden: {
+              type: 'boolean',
+              errorMessage: {
+                type: 'Subscription "client.pauseWhenHidden" should be a boolean.',
+              },
+            },
             subscribeOnMount: {
               type: 'boolean',
               errorMessage: {

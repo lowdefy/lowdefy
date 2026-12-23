@@ -3206,21 +3206,21 @@
         "version.yaml",
         "websockets/introduction.yaml"
       ],
-      "hash": "4cb3dcf88d3a35109f92c6d6c1fcb7ca6d4257f291f659014e378c90a760d4a0"
+      "hash": "e2af320c2204be8d19cef1c3e715a992ab975f1dbc841f69945984989d1b3ea6"
     },
     "websockets/websocket-subscriptions": {
       "files": [
         "version.yaml",
         "websockets/subscriptions.yaml"
       ],
-      "hash": "1c0057c38a2e1cda0789ad96345818d422549e88787707a89fc5dff64c25b0a5"
+      "hash": "18172599f93757d69471f8cb1b7b98000ff52ede05d68e20f8465038807efb11"
     },
     "websockets/websocket-publish": {
       "files": [
         "version.yaml",
         "websockets/publish.yaml"
       ],
-      "hash": "e01f81f52a3bff3493e3f31b2a43fc9e9cb93a13bb3821e5befe9666100ec1fe"
+      "hash": "3aa268c13fbf3920b3c84e342d453e46c402379a4918c4eafd87528950aa8665"
     },
     "deployment/docker": {
       "files": [

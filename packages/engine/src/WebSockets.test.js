@@ -165,6 +165,24 @@ test('duplicate subscribe to an active websocketId is a no-op', async () => {
   expect(client.subscribe).toHaveBeenCalledTimes(1);
 });
 
+test('subscribe tells the client whether the channel pauses on a hidden page, which it does by default', async () => {
+  const { client, context } = createTestContext({
+    subscriptions: [
+      { websocketId: 'ticker' },
+      { websocketId: 'alerts', client: { pauseWhenHidden: false } },
+    ],
+  });
+  const websockets = new WebSockets(context);
+
+  await websockets.subscribe({ websocketId: 'ticker' });
+  await websockets.subscribe({ websocketId: 'alerts' });
+
+  expect(client.subscribe.mock.calls.map(([params]) => params.pauseWhenHidden)).toEqual([
+    true,
+    false,
+  ]);
+});
+
 test('subscribe with non-string websocketId throws', async () => {
   const { context } = createTestContext();
   const websockets = new WebSockets(context);

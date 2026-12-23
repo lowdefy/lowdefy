@@ -154,6 +154,7 @@ test('buildSubscriptions sets payload, client and events defaults on a valid sub
         maxMessages: 100,
         throttleRender: 250,
         subscribeOnMount: true,
+        pauseWhenHidden: true,
       },
       events: {},
     },
@@ -284,6 +285,7 @@ test('buildSubscriptions keeps configured client values above the minimums', () 
     maxMessages: 5,
     throttleRender: 500,
     subscribeOnMount: true,
+    pauseWhenHidden: true,
   });
   expect(context.handleWarning).not.toHaveBeenCalled();
 });
@@ -318,6 +320,39 @@ test('buildSubscriptions throws when client.subscribeOnMount is not a boolean', 
   };
   expect(() => buildPages({ components, context })).toThrow(
     'Subscription "ws1" at page "page_1" client.subscribeOnMount should be a boolean.'
+  );
+});
+
+test('buildSubscriptions keeps client.pauseWhenHidden false', () => {
+  const context = createTestContext({ websocketIds: ['ws1'] });
+  const components = {
+    pages: [
+      {
+        id: 'page_1',
+        auth,
+        type: 'Container',
+        subscriptions: [{ websocketId: 'ws1', client: { pauseWhenHidden: false } }],
+      },
+    ],
+  };
+  const res = buildPages({ components, context });
+  expect(res.pages[0].subscriptions[0].client.pauseWhenHidden).toBe(false);
+});
+
+test('buildSubscriptions throws when client.pauseWhenHidden is not a boolean', () => {
+  const context = createTestContext({ websocketIds: ['ws1'] });
+  const components = {
+    pages: [
+      {
+        id: 'page_1',
+        auth,
+        type: 'Container',
+        subscriptions: [{ websocketId: 'ws1', client: { pauseWhenHidden: 'never' } }],
+      },
+    ],
+  };
+  expect(() => buildPages({ components, context })).toThrow(
+    'Subscription "ws1" at page "page_1" client.pauseWhenHidden should be a boolean.'
   );
 });
 

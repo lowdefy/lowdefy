@@ -2502,6 +2502,7 @@
             "maxMessages": 100,
             "throttleRender": 250,
             "subscribeOnMount": true,
+            "pauseWhenHidden": true,
             "~k": "4x"
           },
           "events": {
