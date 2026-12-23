@@ -100,7 +100,7 @@
     "better-auth": "1.7.30",
     "chokidar": "6.0.0",
     "dayjs": "1.11.23",
-    "hono": "4.13.23",
+    "hono": "4.13.26",
     "mongodb": "7.9.0",
     "opener": "1.5.2",
     "picomatch": "4.0.7",

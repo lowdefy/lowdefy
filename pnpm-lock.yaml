@@ -2306,10 +2306,10 @@ importers:
         version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(mysql2@3.24.6(@types/node@26.6.6))(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@26.6.6)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(jsdom@31.0.0(@noble/hashes@2.2.0))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.4.0)
       '@hono/mcp':
         specifier: 0.3.5
-        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.3(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
+        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.3(hono@4.13.26))(hono@4.13.26)(zod@4.6.7)
       '@hono/node-server':
         specifier: 2.1.11
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@lowdefy/actions-core':
         specifier: 8.0.0
         version: link:../../plugins/actions/actions-core
@@ -2416,8 +2416,8 @@ importers:
         specifier: 1.11.23
         version: 1.11.23
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.26
+        version: 4.13.26
       lightningcss:
         specifier: 1.33.0
         version: 1.33.0
@@ -2466,13 +2466,13 @@ importers:
         version: 1.7.30(@better-auth/core@1.7.30(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.2)(@better-fetch/fetch@1.3.3)(better-auth@1.7.30(@opentelemetry/api@1.10.0)(mongodb@7.9.0)(mysql2@3.24.6(@types/node@26.6.6))(next@16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.0)(@types/node@26.6.6)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(jsdom@31.0.0(@noble/hashes@2.2.0))(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.4.0)
       '@hono/mcp':
         specifier: 0.3.5
-        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.3(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
+        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.3(hono@4.13.26))(hono@4.13.26)(zod@4.6.7)
       '@hono/node-server':
         specifier: 2.1.11
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@hono/vite-dev-server':
         specifier: 0.26.1
-        version: 0.26.1(hono@4.13.23)
+        version: 0.26.1(hono@4.13.26)
       '@lowdefy/actions-core':
         specifier: 8.0.0
         version: link:../../plugins/actions/actions-core
@@ -2615,8 +2615,8 @@ importers:
         specifier: 1.11.23
         version: 1.11.23
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.26
+        version: 4.13.26
       mongodb:
         specifier: 7.9.0
         version: 7.9.0
@@ -2689,7 +2689,7 @@ importers:
         version: 2.10.0(antd@6.7.0(date-fns@2.29.3)(luxon@3.7.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@hono/node-server':
         specifier: 2.1.11
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@lowdefy/actions-core':
         specifier: 8.0.0
         version: link:../../plugins/actions/actions-core
@@ -2778,8 +2778,8 @@ importers:
         specifier: 1.11.23
         version: 1.11.23
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.26
+        version: 4.13.26
       lightningcss:
         specifier: 1.33.0
         version: 1.33.0
@@ -9777,6 +9777,10 @@ packages:
     resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
     engines: {node: '>=16.9.0'}
 
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
+    engines: {node: '>=16.9.0'}
+
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
 
@@ -15072,11 +15076,11 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.3(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)':
+  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.3(hono@4.13.26))(hono@4.13.26)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
-      hono: 4.13.23
-      hono-rate-limiter: 0.5.3(hono@4.13.23)
+      hono: 4.13.26
+      hono-rate-limiter: 0.5.3(hono@4.13.26)
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
@@ -15084,10 +15088,14 @@ snapshots:
     dependencies:
       hono: 4.13.23
 
-  '@hono/vite-dev-server@0.26.1(hono@4.13.23)':
+  '@hono/node-server@2.1.11(hono@4.13.26)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.23)
-      hono: 4.13.23
+      hono: 4.13.26
+
+  '@hono/vite-dev-server@0.26.1(hono@4.13.26)':
+    dependencies:
+      '@hono/node-server': 2.1.11(hono@4.13.26)
+      hono: 4.13.26
       minimatch: 9.0.9
 
   '@humanfs/core@0.19.2':
@@ -20037,11 +20045,13 @@ snapshots:
 
   highlightjs-vue@1.0.0: {}
 
-  hono-rate-limiter@0.5.3(hono@4.13.23):
+  hono-rate-limiter@0.5.3(hono@4.13.26):
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
 
   hono@4.13.23: {}
+
+  hono@4.13.26: {}
 
   hookified@1.15.1: {}
 
