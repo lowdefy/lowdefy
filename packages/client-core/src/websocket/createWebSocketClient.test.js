@@ -1043,6 +1043,96 @@ describe('a hidden page', () => {
     expect(currentSocket().close).not.toHaveBeenCalled();
   });
 
+  test('a publish that connects during a backoff leaves no reconnect behind to end the pause', () => {
+    const { client, close, document, sockets, subscribed } = createPage();
+    subscribed('chat');
+    // A server that keeps refusing: the backoff before the next attempt grows to 15 seconds.
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    close();
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      vi.advanceTimersByTime(15 * 1000);
+      close();
+    }
+    document.show('hidden');
+    vi.advanceTimersByTime(HIDDEN_PAUSE_MS - 11 * 1000);
+    if (sockets[sockets.length - 1].readyState !== 3) {
+      close();
+    }
+    track(client.publish({ payload: {}, websocketId: 'chat' }));
+    close();
+    vi.advanceTimersByTime(11 * 1000);
+    const opened = sockets.length;
+    vi.advanceTimersByTime(60 * 1000);
+    expect(sockets).toHaveLength(opened);
+  });
+
+  test('a page shown after its timers were suspended for longer than the wait reconnects', () => {
+    const { currentSocket, document, open, receive, sockets, subscribed } = createPage();
+    const chat = subscribed('chat');
+    const stale = currentSocket();
+    document.show('hidden');
+    // The clock moves on and no timer runs, as in a suspended phone app.
+    vi.setSystemTime(Date.now() + HIDDEN_PAUSE_MS);
+    document.show('visible');
+    expect(stale.close).toHaveBeenCalledTimes(1);
+    expect(sockets).toHaveLength(2);
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat' });
+    expect(chat.onConnected).toHaveBeenLastCalledWith({ resubscribed: true });
+  });
+
+  test('a host that signs the handshake is asked for a new session once after a pause', async () => {
+    const document = createDocument();
+    const websocketProtocols = vi.fn(async () => ['lowdefy', 'token']);
+    const { client, close, open, receive, sockets } = createTestClient({
+      host: { globals: { document }, websocketProtocols },
+    });
+    client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'chat' });
+    await flushPromises();
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat' });
+    document.show('hidden');
+    vi.advanceTimersByTime(HIDDEN_PAUSE_MS);
+    document.show('visible');
+    await flushPromises();
+    expect(sockets).toHaveLength(2);
+    close();
+    vi.advanceTimersByTime(0);
+    await flushPromises();
+    expect(websocketProtocols.mock.calls).toEqual([
+      [{ renew: false }],
+      [{ renew: true }],
+      [{ renew: false }],
+    ]);
+  });
+
+  test('a page that pauses while its handshake is being signed opens no socket until shown', async () => {
+    const document = createDocument();
+    const signing = [];
+    const websocketProtocols = vi.fn(() => new Promise((resolve) => signing.push(resolve)));
+    const { client, close, open, receive, sockets } = createTestClient({
+      host: { globals: { document }, websocketProtocols },
+    });
+    client.subscribe({ handlers: createHandlers(), payload: {}, websocketId: 'chat' });
+    signing[0](['lowdefy', 'token']);
+    await flushPromises();
+    open();
+    receive({ type: 'subscribed', websocketId: 'chat' });
+    document.show('hidden');
+    vi.advanceTimersByTime(HIDDEN_PAUSE_MS - 1);
+    close();
+    vi.advanceTimersByTime(1);
+    expect(signing).toHaveLength(2);
+    signing[1](['lowdefy', 'token']);
+    await flushPromises();
+    await flushPromises();
+    expect(sockets).toHaveLength(1);
+    document.show('visible');
+    signing[2](['lowdefy', 'token']);
+    await flushPromises();
+    expect(sockets).toHaveLength(2);
+  });
+
   test('a paused page whose feeds were all unsubscribed opens nothing when shown', () => {
     const { client, document, sockets, subscribed } = createPage();
     subscribed('chat');

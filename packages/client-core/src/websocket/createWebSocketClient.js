@@ -75,8 +75,8 @@ function createWebSocketClient(lowdefy) {
   let openedAt = null;
   let reconnectingAfterCallerChange = false;
   // Whether the next handshake of a host that signs it with subprotocols asks
-  // for a new session first: set by a close for a caller change
-  // (createSocketWithProtocols).
+  // for a new session first: set by a close for a caller change, and after a
+  // pause, which such a close can not reach (createSocketWithProtocols).
   let renewBeforeConnect = false;
   // Whether the connection is given up because the page is hidden. The
   // subscriptions stay in the map, and connect() ends the pause.
@@ -114,8 +114,9 @@ function createWebSocketClient(lowdefy) {
   //
   // The host keeps the session current itself: it gives a new one when the one
   // it holds has reached its expiry. renew asks for a new session whatever the
-  // expiry, and is set only after the server closed the connection for a
-  // caller change, which is how it ends a socket whose session is gone. A
+  // expiry. It is set after the server closed the connection for a caller
+  // change, which is how it ends a socket whose session is gone, and once after
+  // a pause, since the session may have ended with no socket to say so. A
   // connection that never opened says nothing about the session (a browser
   // does not say why a handshake failed), so it asks for none: an app whose
   // socket cannot open would otherwise have a new session minted for every
@@ -124,6 +125,9 @@ function createWebSocketClient(lowdefy) {
     const renew = renewBeforeConnect;
     renewBeforeConnect = false;
     const protocols = await host.websocketProtocols({ renew });
+    if (paused) {
+      throw new ServiceError('Page is hidden.', { service: 'WebSocket' });
+    }
     return new host.WebSocket(url(), protocols);
   }
 
@@ -445,12 +449,16 @@ function createWebSocketClient(lowdefy) {
     if (paused) {
       paused = false;
       reconnectAttempt = 0;
+      renewBeforeConnect = true;
       hiddenWatcher.restart();
     }
     if (openPromise) {
       return openPromise;
     }
     clearIdleTimer();
+    // This connection takes the place of a reconnect still waiting its turn.
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
     openPromise = new Promise((resolve, reject) => {
       function failConnect() {
         openPromise = null;

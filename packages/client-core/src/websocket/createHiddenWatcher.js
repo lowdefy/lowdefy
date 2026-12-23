@@ -28,20 +28,37 @@ import { type } from '@lowdefy/helpers';
 function createHiddenWatcher({ getDocument, hiddenMs, onHidden, onVisible }) {
   let watched = null;
   let timer = null;
+  let hiddenAt = null;
 
   function restart() {
     clearTimeout(timer);
     timer = null;
     if (watched?.visibilityState === 'hidden') {
-      timer = setTimeout(onHidden, hiddenMs);
+      hiddenAt = Date.now();
+      timer = setTimeout(() => {
+        timer = null;
+        onHidden();
+      }, hiddenMs);
     }
   }
 
+  // A suspended phone app or a sleeping computer runs no timers, so the wait can
+  // be over without its timer having run.
+  function isOverdue() {
+    return timer !== null && Date.now() - hiddenAt >= hiddenMs;
+  }
+
   function handleChange() {
-    restart();
-    if (watched.visibilityState !== 'hidden') {
-      onVisible();
+    if (watched.visibilityState === 'hidden') {
+      restart();
+      return;
     }
+    const overdue = isOverdue();
+    restart();
+    if (overdue) {
+      onHidden();
+    }
+    onVisible();
   }
 
   function start() {
