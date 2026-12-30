@@ -210,8 +210,8 @@ importers:
         specifier: 4.3.5
         version: 4.3.5
       tar:
-        specifier: 8.1.5
-        version: 8.1.5
+        specifier: 8.1.9
+        version: 8.1.9
       twrnc:
         specifier: 4.16.0
         version: 4.16.0(yaml@2.9.1)
@@ -412,8 +412,8 @@ importers:
         specifier: 7.8.6
         version: 7.8.6
       tar:
-        specifier: 8.1.5
-        version: 8.1.5
+        specifier: 8.1.9
+        version: 8.1.9
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -12495,8 +12495,8 @@ packages:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
-  tar@8.1.5:
-    resolution: {integrity: sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==}
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
     engines: {node: '>=22'}
 
   tarn@3.1.2:
@@ -23295,7 +23295,7 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tar@8.1.5: {}
+  tar@8.1.9: {}
 
   tarn@3.1.2: {}
 
