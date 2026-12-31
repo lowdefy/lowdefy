@@ -27,7 +27,7 @@
     "@lowdefy/helpers": "8.0.0",
     "@lowdefy/node-utils": "8.0.0",
     "ai": "7.1.1",
-    "glob": "14.0.6",
+    "glob": "14.0.9",
     "undici": "8.14.1"
   },
   "devDependencies": {
